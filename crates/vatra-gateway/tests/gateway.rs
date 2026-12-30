@@ -54,8 +54,9 @@ fn from_enter_to_a_streamed_session_and_an_answered_question() {
 
     // Stopped showing it: the work goes on and nothing more comes.
     client.send(&ToGateway::Detach { session: "s1".into() });
-    client.say("s1", "unheard");
-    assert_eq!(client.refused("s1"), Refusal::BadMessage);
+    // Sending does not require showing, and shows nothing.
+    client.say("s1", "unshown");
+    wait_for("the message", || world.saved("s1").contains("unshown").then_some(()));
     assert!(world.info("s1").unwrap().state.is_live());
 
     // A new session appears in the list by itself.
@@ -79,6 +80,32 @@ fn from_enter_to_a_streamed_session_and_an_answered_question() {
     assert_eq!(client.refused("nothing"), Refusal::BadMessage);
     client.attach("../s1", None);
     assert_eq!(client.refused("../s1"), Refusal::BadMessage);
+}
+
+#[test]
+fn an_ended_session_that_goes_on_is_followed_again_without_gap() {
+    let world = World::new();
+    let work = world.folder("work");
+    world.session("s1", &work);
+    let gateway = world.serve();
+    let mut client = Client::enter(gateway.address, &world.window_token());
+    client.attach("s1", None);
+    client.say("s1", "quit");
+    let mut last = 0;
+    let mut next = |client: &mut Client| {
+        let (seq, event) = client.event("s1");
+        assert_eq!(seq, Some(last + 1), "{event:?}");
+        last += 1;
+        event
+    };
+    while !matches!(next(&mut client), SessionEvent::Ended { .. }) {}
+    // Nothing runs: what is sent now is refused.
+    client.say("s1", "too early");
+    assert_eq!(client.refused("s1"), Refusal::BadMessage);
+    world.resume("s1", &work);
+    while !matches!(next(&mut client), SessionEvent::State { state: SessionState::Idle }) {}
+    client.say("s1", "again");
+    while !matches!(next(&mut client), SessionEvent::GuestTool { title, .. } if title == "again") {}
 }
 
 #[test]
@@ -469,7 +496,7 @@ fn detaching_200_times_leaves_no_thread_and_no_socket() {
         client.attach("s1", None);
         client.send(&ToGateway::Detach { session: "s1".into() });
     }
-    drop(wait_for("threads and sockets to go", || (footprint(gateway.0.id()) == before).then_some(())));
+    wait_for("threads and sockets to go", || (footprint(gateway.0.id()) == before).then_some(()));
     println!("threads and sockets before and after 250 attachments: {before:?}");
     // The session has its places free again: it serves at most 32 clients.
     let direct: Vec<_> = (0..30).map(|_| vatra_host::connect(&world.sessions, "s1", None).unwrap()).collect();
@@ -494,9 +521,13 @@ fn memory_and_start_time_with_twenty_idle_sessions() {
     for n in 0..20 {
         client.attach(&format!("s{n}"), None);
     }
-    for n in 0..20 {
-        client.event(&format!("s{n}"));
-    }
+    let mut shown = std::collections::HashSet::new();
+    client.until(|m| {
+        if let FromGateway::From { session, .. } = m {
+            shown.insert(session);
+        }
+        (shown.len() == 20).then_some(())
+    });
     thread::sleep(Duration::from_secs(5));
     let pid = gateway.0.id().to_string();
     let line = ps(&["-o", "rss=,time=", "-p", &pid]);

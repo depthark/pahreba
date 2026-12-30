@@ -19,7 +19,8 @@ use serde::Deserialize;
 
 use crate::{socket, state::Shared};
 
-const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; \
+const CSP: &str = "default-src 'none'; script-src 'self'; \
+    style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
     font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; \
     form-action 'none'; frame-ancestors 'none'";
 
@@ -91,12 +92,12 @@ async fn upgrade(
     let Ok(place) = shared.connections.clone().try_acquire_owned() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    ws.max_message_size(vatra_host::MAX_CLIENT_LINE)
-        .max_frame_size(vatra_host::MAX_CLIENT_LINE)
-        .on_upgrade(move |socket| async move {
+    ws.max_message_size(vatra_host::MAX_CLIENT_LINE).max_frame_size(vatra_host::MAX_CLIENT_LINE).on_upgrade(
+        move |socket| async move {
             socket::client(socket, shared, from.ip()).await;
             drop(place);
-        })
+        },
+    )
 }
 
 #[derive(Deserialize)]

@@ -55,6 +55,7 @@ impl Body for TestBody {
             let (word, rest) = text.split_once(' ').unwrap_or((&text, ""));
             let count: usize = rest.parse().unwrap_or(0);
             match word {
+                "quit" => return Exit::Done,
                 "ask" => {
                     let question = Question::Guest { title: "may I".into(), detail: "d".into() };
                     let answer = session.ask(question);
@@ -95,7 +96,11 @@ pub fn role() {
                 task: None,
                 resume: None,
             };
-            vatra_host::serve(options, Box::new(TestBody));
+            if env("VATRA_TEST_AGAIN").is_empty() {
+                vatra_host::serve(options, Box::new(TestBody));
+            } else {
+                vatra_host::serve_again(options, Box::new(TestBody));
+            }
         }
         "gateway" => {
             let mut options = Options::new(env("VATRA_TEST_GATEWAY").into(), env("VATRA_TEST_FOLDER").into());
@@ -136,12 +141,7 @@ impl World {
     pub fn new() -> Self {
         let temp = Arc::new(tempfile::tempdir().unwrap());
         let root = temp.path().canonicalize().unwrap();
-        Self {
-            sessions: root.join("sessions"),
-            gateway: root.join("gateway"),
-            temp,
-            started: Arc::default(),
-        }
+        Self { sessions: root.join("sessions"), gateway: root.join("gateway"), temp, started: Arc::default() }
     }
 
     pub fn root(&self) -> PathBuf {
@@ -172,6 +172,25 @@ impl World {
         vatra_host::start(&self.sessions, id, command, LIMIT).unwrap();
         self.started.lock().unwrap().push(id.to_owned());
         wait_for("the body", || self.info(id).filter(|i| i.title.is_some() && i.state != SessionState::Working))
+    }
+
+    /// Starts an ended session again under its id.
+    pub fn resume(&self, id: &str, work: &Path) {
+        // The process that ended holds the session until its last lines are out.
+        wait_for("the old process to go", || {
+            let mut command = me("session");
+            command
+                .env("HOME", self.root())
+                .env("VATRA_TEST_FOLDER", &self.sessions)
+                .env("VATRA_TEST_ID", id)
+                .env("VATRA_TEST_WORK", work)
+                .env("VATRA_TEST_AGAIN", "1");
+            match vatra_host::start_again(&self.sessions, id, command, LIMIT) {
+                Err(vatra_host::Error::StillRunning) => None,
+                started => Some(started.unwrap()),
+            }
+        });
+        wait_for("the body", || self.info(id).filter(|i| i.state == SessionState::Idle));
     }
 
     pub fn info(&self, id: &str) -> Option<SessionInfo> {
@@ -293,7 +312,7 @@ pub struct Running {
 
 impl Drop for Running {
     fn drop(&mut self) {
-        drop(self.stop.take().unwrap().send(()));
+        let _ = self.stop.take().unwrap().send(());
         self.thread.take().unwrap().join().unwrap();
     }
 }

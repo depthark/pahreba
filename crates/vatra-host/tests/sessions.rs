@@ -514,6 +514,23 @@ fn stop_ends_a_question_with_unavailable() {
 }
 
 #[test]
+fn finishing_unblocks_a_waiting_client_and_loses_nothing() {
+    let world = World::new();
+    world.session("s1", "");
+    for round in 0..50 {
+        let mut connection = connect(&world.folder, "s1", None).unwrap();
+        let sender = connection.sender();
+        let reading = thread::spawn(move || while connection.recv().unwrap().is_some() {});
+        sender.send(&ToSession::Say { text: format!("kept {round}"), when: When::Now }).unwrap();
+        sender.finish();
+        wait_for("the reader to come back", || reading.is_finished().then_some(()));
+        reading.join().unwrap();
+    }
+    wait_for("every message", || (world.titles("s1").len() == 50).then_some(()));
+    assert!(world.info("s1").unwrap().state.is_live());
+}
+
+#[test]
 fn a_client_that_does_not_read_does_not_slow_the_work() {
     let world = World::new();
     world.session("s1", "");

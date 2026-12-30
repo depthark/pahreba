@@ -184,8 +184,7 @@ impl Devices {
         if name.is_empty() {
             "device".clone_into(&mut name);
         }
-        let entry =
-            Code { digest: digest(&code), name, right, expires_ms: now_ms() + CODE_LIFE.as_millis() as u64 };
+        let entry = Code { digest: digest(&code), name, right, expires_ms: now_ms() + CODE_LIFE.as_millis() as u64 };
         self.change(|book| {
             // The oldest open code gives way.
             if book.codes.len() >= MAX_CODES {

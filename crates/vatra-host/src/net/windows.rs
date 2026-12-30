@@ -103,4 +103,6 @@ pub fn write_timeout(_writer: &Writer, _limit: Option<Duration>) -> io::Result<(
     Ok(())
 }
 
+pub fn finish(_writer: &Writer) {}
+
 pub fn close(_writer: &Writer) {}

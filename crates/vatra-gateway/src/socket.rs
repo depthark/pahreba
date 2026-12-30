@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex, PoisonError,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicU8, AtomicU64, Ordering},
         mpsc as threads,
     },
     thread,
@@ -25,7 +25,7 @@ use futures_util::{
 use tokio::sync::{Semaphore, mpsc, watch};
 use vatra_contracts::{
     gateway::{FromGateway, GATEWAY, GatewayError, Query, Reply, Right, Start, ToGateway},
-    session::{FromSession, Refusal, ToSession, When},
+    session::{FromSession, Refusal, ToSession},
 };
 
 use crate::{
@@ -38,8 +38,12 @@ const ENTER_TIME: Duration = Duration::from_secs(5);
 /// A client that takes nothing for this long is dropped.
 const SEND_TIME: Duration = Duration::from_secs(30);
 const MAX_ENTER: usize = 4096;
-/// Sessions one client may show at once.
+/// Running sessions one client may show at once.
 const MAX_ATTACHED: usize = 32;
+/// Running and ended ones together.
+const MAX_SHOWN: usize = 256;
+/// How often it is looked whether an ended session goes on.
+const RESUME: Duration = Duration::from_millis(300);
 /// Messages waiting for one client.
 const OUT_QUEUE: usize = 16;
 /// Messages waiting for one session.
@@ -92,7 +96,11 @@ pub async fn client(socket: WebSocket, shared: Arc<Shared>, from: IpAddr) {
     let (mut sink, mut stream) = socket.split();
     let entered = entering(&mut stream).await.and_then(|token| {
         // Asked again here: many sockets may have been opened before the first failed.
-        if shared.may_try(from) { shared.enter(&token).ok_or(GatewayError::NotPaired) } else { Err(GatewayError::NotPaired) }
+        if shared.may_try(from) {
+            shared.enter(&token).ok_or(GatewayError::NotPaired)
+        } else {
+            Err(GatewayError::NotPaired)
+        }
     });
     let (who, right) = match entered {
         Ok(entered) => entered,
@@ -172,26 +180,43 @@ async fn write(mut sink: Sink, mut queue: mpsc::Receiver<Out>, live: Live, share
         }
     }
     (shared.log)("a removed device was disconnected");
-    drop(tokio::time::timeout(Duration::from_secs(1), async {
-        send(&mut sink, &FromGateway::Closed { why: GatewayError::NotPaired }).await;
-        drop(sink.close().await);
-    })
-    .await);
+    drop(
+        tokio::time::timeout(Duration::from_secs(1), async {
+            send(&mut sink, &FromGateway::Closed { why: GatewayError::NotPaired }).await;
+            drop(sink.close().await);
+        })
+        .await,
+    );
 }
 
-/// Makes a thread that waits for a session's next message come back. `vatra-host` offers no way to
-/// close a connection from outside, but a session ends a client that sends a line which is too long,
-/// after handing out what was queued.
-fn let_go(sender: &vatra_host::Sender) {
-    let text = "x".repeat(vatra_host::MAX_CLIENT_LINE);
-    drop(sender.send(&ToSession::Say { text, when: When::Later }));
+/// How the connection of a shown session went.
+const OPEN: u8 = 0;
+/// The session ended and everything was passed on. It may go on again under the same id.
+const OVER: u8 = 1;
+/// Nothing more will come: there is no such session, or we were too slow.
+const DROPPED: u8 = 2;
+
+/// What the thread of an attachment tells the client task.
+#[derive(Default)]
+struct Progress {
+    state: AtomicU8,
+    /// The last saved number passed on.
+    last: AtomicU64,
 }
 
 /// A shown session. Dropping it ends both threads; the session goes on.
 struct Attached {
     generation: u64,
     to_session: threads::SyncSender<ToSession>,
-    ended: Arc<AtomicBool>,
+    progress: Arc<Progress>,
+    /// Only there to carry messages of a client that does not show the session.
+    quiet: bool,
+}
+
+impl Attached {
+    fn state(&self) -> u8 {
+        self.progress.state.load(Ordering::Acquire)
+    }
 }
 
 struct Follow {
@@ -200,47 +225,62 @@ struct Follow {
     after: Option<u64>,
     generation: u64,
     out: mpsc::Sender<Out>,
-    ended: Arc<AtomicBool>,
+    progress: Arc<Progress>,
+    quiet: bool,
 }
 
 impl Follow {
-    fn pass(&self, message: FromSession) -> bool {
-        let message = FromGateway::From { session: self.session.clone(), message };
-        self.out.blocking_send(Out::Stream(self.generation, Box::new(message))).is_ok()
+    fn pass(out: &mpsc::Sender<Out>, generation: u64, session: &str, message: FromSession) -> bool {
+        let message = FromGateway::From { session: session.to_owned(), message };
+        out.blocking_send(Out::Stream(generation, Box::new(message))).is_ok()
     }
 
     /// Runs on its own thread until the session or the attachment ends.
     fn run(self, from_client: threads::Receiver<ToSession>) {
-        match vatra_host::connect(&self.folder, &self.session, self.after) {
+        let ended = match vatra_host::connect(&self.folder, &self.session, self.after) {
             Ok(connection) => self.stream(connection, from_client),
-            Err(_) => drop(self.pass(FromSession::Refused { why: Refusal::BadMessage })),
-        }
-        self.ended.store(true, Ordering::Release);
+            Err(_) => {
+                let refusal = FromSession::Refused { why: Refusal::BadMessage };
+                Self::pass(&self.out, self.generation, &self.session, refusal);
+                DROPPED
+            }
+        };
+        self.progress.state.store(ended, Ordering::Release);
     }
 
-    fn stream(&self, mut connection: vatra_host::Connection, from_client: threads::Receiver<ToSession>) {
+    fn stream(&self, mut connection: vatra_host::Connection, from_client: threads::Receiver<ToSession>) -> u8 {
         let sender = connection.sender();
-        // The connection is told how it was asked, so that the client can tell where it starts.
-        let welcome = FromSession::Welcome {
-            v: vatra_contracts::session::PROTOCOL,
-            info: Box::new(connection.info.clone()),
-        };
+        // `connect` took the welcome of the session; the client gets it from us.
+        let welcome =
+            FromSession::Welcome { v: vatra_contracts::session::PROTOCOL, info: Box::new(connection.info.clone()) };
+        let (out, generation, session) = (self.out.clone(), self.generation, self.session.clone());
         let writing = thread::Builder::new().spawn(move || {
             for message in from_client {
                 if sender.send(&message).is_err() {
-                    break;
+                    Self::pass(&out, generation, &session, FromSession::Refused { why: Refusal::BadMessage });
                 }
             }
-            let_go(&sender);
+            // The attachment is dropped: this brings the reading thread back.
+            sender.finish();
         });
-        let Ok(writing) = writing else { return };
-        let mut open = self.pass(welcome);
+        if writing.is_err() {
+            return DROPPED;
+        }
+        let mut open = self.quiet || Self::pass(&self.out, self.generation, &self.session, welcome);
+        let mut ended = OVER;
         // Read to the end even when nobody listens, so that the session can close properly.
         while let Ok(Some(message)) = connection.recv() {
-            open = open && self.pass(message);
+            match &message {
+                FromSession::Event { seq: Some(seq), .. } => self.progress.last.store(*seq, Ordering::Release),
+                // The client attaches again by itself.
+                FromSession::Refused { why: Refusal::TooSlow } => ended = DROPPED,
+                _ => {}
+            }
+            if !self.quiet || matches!(message, FromSession::Refused { .. }) {
+                open = open && Self::pass(&self.out, self.generation, &self.session, message);
+            }
         }
-        // The writer ends when the attachment is dropped; it is not waited for.
-        drop(writing);
+        ended
     }
 }
 
@@ -278,8 +318,16 @@ impl Client {
     }
 
     async fn read(mut self, mut stream: SplitStream<WebSocket>) {
+        let mut look = tokio::time::interval(RESUME);
         let why = loop {
-            let text = match stream.next().await {
+            let next = tokio::select! {
+                next = stream.next() => next,
+                _ = look.tick() => {
+                    self.resume();
+                    continue;
+                }
+            };
+            let text = match next {
                 Some(Ok(Message::Text(text))) => text,
                 Some(Ok(Message::Ping(_) | Message::Pong(_))) => continue,
                 Some(Ok(Message::Binary(_))) => break GatewayError::BadMessage,
@@ -288,7 +336,7 @@ impl Client {
             let Ok(message) = serde_json::from_str::<ToGateway>(&text) else { break GatewayError::BadMessage };
             // Looked up for every message: a removed or weakened device has no say at once.
             let Some(right) = self.shared.right_of(&self.who) else { break GatewayError::NotPaired };
-            self.retain_open();
+            self.forget();
             if let Err(why) = self.handle(message, right).await {
                 break why;
             }
@@ -322,33 +370,64 @@ impl Client {
         }
     }
 
-    /// Forgets attachments whose session has ended. What they still have queued is still delivered.
-    fn retain_open(&mut self) {
-        self.attached.retain(|_, attached| !attached.ended.load(Ordering::Acquire));
+    /// Forgets attachments from which nothing more will come.
+    fn forget(&mut self) {
+        self.attached.retain(|_, a| !(a.state() == DROPPED || (a.quiet && a.state() == OVER)));
+    }
+
+    /// An ended session can go on under the same id. Whoever still shows it gets the new events.
+    fn resume(&mut self) {
+        if !self.attached.values().any(|a| a.state() == OVER && !a.quiet) {
+            return;
+        }
+        // Read now, not the list from a moment ago, which may not know of the end yet.
+        let Ok(all) = vatra_host::list(&self.shared.sessions) else { return };
+        for info in all.into_iter().filter(|s| s.state.is_live()) {
+            let Some(old) = self.attached.get(&info.id).filter(|a| a.state() == OVER && !a.quiet) else { continue };
+            // The same generation: what the old connection passed on is still delivered, and first.
+            let (generation, after) = (old.generation, old.progress.last.load(Ordering::Acquire));
+            if let Some(new) = self.follow(info.id.clone(), Some(after), generation, false) {
+                self.attached.insert(info.id, new);
+            }
+        }
+    }
+
+    fn follow(&self, session: String, after: Option<u64>, generation: u64, quiet: bool) -> Option<Attached> {
+        let (to_session, from_client) = threads::sync_channel(IN_QUEUE);
+        let progress = Arc::new(Progress::default());
+        progress.last.store(after.unwrap_or(0), Ordering::Release);
+        let follow = Follow {
+            folder: self.shared.sessions.clone(),
+            session,
+            after,
+            generation,
+            out: self.out.clone(),
+            progress: progress.clone(),
+            quiet,
+        };
+        thread::Builder::new().spawn(move || follow.run(from_client)).ok()?;
+        Some(Attached { generation, to_session, progress, quiet })
+    }
+
+    /// Starts following a session. `false` when there is no room.
+    fn add(&mut self, session: &str, after: Option<u64>, quiet: bool) -> bool {
+        let open = self.attached.values().filter(|a| a.state() == OPEN).count();
+        if open >= MAX_ATTACHED || self.attached.len() >= MAX_SHOWN {
+            return false;
+        }
+        self.next += 1;
+        let generation = self.next;
+        self.live.lock().unwrap_or_else(PoisonError::into_inner).insert(generation);
+        let Some(attached) = self.follow(session.to_owned(), after, generation, quiet) else { return false };
+        self.attached.insert(session.to_owned(), attached);
+        true
     }
 
     async fn attach(&mut self, session: String, after: Option<u64>) {
         self.detach(&session);
-        if self.attached.len() >= MAX_ATTACHED {
-            return self.tell(refused(session, Refusal::TooMany)).await;
+        if !self.add(&session, after, false) {
+            self.tell(refused(session, Refusal::TooMany)).await;
         }
-        self.next += 1;
-        let generation = self.next;
-        let (to_session, from_client) = threads::sync_channel(IN_QUEUE);
-        let ended = Arc::new(AtomicBool::new(false));
-        let follow = Follow {
-            folder: self.shared.sessions.clone(),
-            session: session.clone(),
-            after,
-            generation,
-            out: self.out.clone(),
-            ended: ended.clone(),
-        };
-        self.live.lock().unwrap_or_else(PoisonError::into_inner).insert(generation);
-        if thread::Builder::new().spawn(move || follow.run(from_client)).is_err() {
-            return self.tell(refused(session, Refusal::TooMany)).await;
-        }
-        self.attached.insert(session, Attached { generation, to_session, ended });
     }
 
     async fn pass_on(&mut self, session: String, message: ToSession, right: Right) {
@@ -356,13 +435,21 @@ impl Client {
         if needed(&message).is_none_or(|needed| right < needed) {
             return self.tell(refused(session, Refusal::BadMessage)).await;
         }
-        let sent = match self.attached.get(&session) {
-            Some(attached) => attached.to_session.try_send(message),
-            None => return self.tell(refused(session, Refusal::BadMessage)).await,
-        };
-        if sent.is_err() {
-            self.tell(refused(session, Refusal::TooSlow)).await;
+        self.resume();
+        // Sending does not require showing: the app stops a session from its list.
+        if !self.attached.contains_key(&session) && !self.add(&session, Some(u64::MAX), true) {
+            return self.tell(refused(session, Refusal::TooMany)).await;
         }
+        let why = match self.attached.get(&session) {
+            Some(attached) if attached.state() == OPEN => match attached.to_session.try_send(message) {
+                Ok(()) => return,
+                Err(threads::TrySendError::Full(_)) => Refusal::TooSlow,
+                Err(threads::TrySendError::Disconnected(_)) => Refusal::BadMessage,
+            },
+            // The session is over.
+            _ => Refusal::BadMessage,
+        };
+        self.tell(refused(session, why)).await;
     }
 
     /// Runs `work` off the runtime and sends what it returns, without holding up other messages.

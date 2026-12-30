@@ -231,7 +231,8 @@ impl Git {
 }
 
 /// Arguments that keep every diff free of programs and submodules.
-const DIFF: [&str; 6] = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color", "--ignore-submodules=all"];
+const DIFF: [&str; 6] =
+    ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color", "--ignore-submodules=all"];
 
 /// What the diff works with: the folder of the session inside the repository.
 struct Scope<'a> {
@@ -375,11 +376,8 @@ pub fn changes(root: &Root, own_folder: &Path) -> Result<(String, bool), Gateway
     let scratch = own_folder.join(format!("git-{}", secret(8).map_err(|_| GatewayError::Failed)?));
     private_folder(&scratch).map_err(|_| GatewayError::Failed)?;
     let scratch = Scratch(fs::canonicalize(&scratch).map_err(|_| GatewayError::Failed)?);
-    let git = Git {
-        program: program(&repo.top).ok_or(GatewayError::Failed)?,
-        scratch,
-        deadline: Instant::now() + TIME,
-    };
+    let git =
+        Git { program: program(&repo.top).ok_or(GatewayError::Failed)?, scratch, deadline: Instant::now() + TIME };
     let (head, sha256) = git.head(&repo)?;
     git.set_up(head.as_deref(), sha256)?;
     if head.is_some() && !git.copy_index(&repo) {

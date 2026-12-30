@@ -196,9 +196,7 @@ impl Gateway {
             stopping: AtomicBool::new(false),
         });
         let watching = shared.clone();
-        thread::Builder::new()
-            .spawn(move || watch_folders(watching, list_in, changed_in))
-            .context("start a thread")?;
+        thread::Builder::new().spawn(move || watch_folders(watching, list_in, changed_in)).context("start a thread")?;
         let stop = Stop(shared.clone());
         Ok(Self { listener, address, shared, stop })
     }

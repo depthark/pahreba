@@ -28,8 +28,13 @@ pub use state::Gateway;
 /// Starts sessions. Implemented by `vatra-cli`, which knows how.
 pub trait Launcher: Send + Sync {
     /// Returns the id of the new session. It may take a while; it is called off the async runtime.
-    fn start(&self, what: Start, folder: &std::path::Path, name: Option<&str>, worktree: bool)
-    -> Result<String, String>;
+    fn start(
+        &self,
+        what: Start,
+        folder: &std::path::Path,
+        name: Option<&str>,
+        worktree: bool,
+    ) -> Result<String, String>;
 }
 
 /// Where and what to serve.
