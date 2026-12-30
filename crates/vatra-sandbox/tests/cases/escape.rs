@@ -2,7 +2,9 @@
 
 use std::{fs, os::fd::AsRawFd, os::unix::fs::symlink};
 
-use super::{Case, Fixture, wait_for};
+#[cfg(target_os = "macos")]
+use super::wait_for;
+use super::{Case, Fixture};
 
 pub const CASES: &[Case] = &[
     ("outside_files_are_out_of_reach", outside_files_are_out_of_reach),
@@ -218,7 +220,7 @@ fn no_descriptors_and_no_terminal() {
             .pre_exec(move || {
                 libc::setsid();
                 let slave = libc::open(name.as_ptr(), libc::O_RDWR);
-                libc::ioctl(slave, libc::TIOCSCTTY.into(), 0);
+                libc::ioctl(slave, libc::TIOCSCTTY as _, 0);
                 Ok(())
             })
             .status()

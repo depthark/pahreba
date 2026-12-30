@@ -107,6 +107,7 @@ impl Proxy {
 
     /// Listens on the same port of `127.0.0.1` and `::1`: the macOS profile allows `localhost`,
     /// which means both, so nobody else may hold the other one.
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub(crate) fn tcp(hosts: &[String], dialer: Arc<dyn Dialer>) -> io::Result<(Self, u16)> {
         let mut proxy = Self::new(hosts, dialer);
         for _ in 0..16 {

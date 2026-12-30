@@ -27,6 +27,9 @@ use crate::frame;
 /// it comes from the isolation tool, and without it nothing was started.
 pub(crate) const STARTED: u8 = 0x1e;
 
+/// The content of the `commondir` placeholder on Linux.
+pub(crate) const THIS_FOLDER: &[u8] = b".\n";
+
 /// What to start. Sent by `vatra` as one line of JSON.
 #[derive(Debug, Serialize, Deserialize)]
 pub(crate) struct Job {
@@ -39,7 +42,7 @@ pub(crate) struct Job {
     pub(crate) wall_ms: u64,
     /// macOS: the name that marks the processes of this run.
     pub(crate) marker: String,
-    /// Empty mount points made for this run, removed afterwards if still empty.
+    /// Mount points made for this run, removed afterwards if still as made.
     pub(crate) placeholders: Vec<PathBuf>,
 }
 
@@ -234,10 +237,14 @@ fn reap_all() {
 fn tidy(job: &Job) {
     for path in job.placeholders.iter().rev() {
         let Ok(meta) = path.symlink_metadata() else { continue };
-        // Only what is still empty: never remove content.
+        // Only what is still as it was made: never remove content.
+        let untouched = || {
+            meta.len() == 0
+                || meta.len() == THIS_FOLDER.len() as u64 && fs::read(path).is_ok_and(|text| text == THIS_FOLDER)
+        };
         if meta.is_dir() {
             let _ = fs::remove_dir(path);
-        } else if meta.len() == 0 {
+        } else if untouched() {
             let _ = fs::remove_file(path);
         }
     }

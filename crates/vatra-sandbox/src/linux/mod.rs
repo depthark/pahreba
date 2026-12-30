@@ -18,7 +18,7 @@ use crate::{
     HELPER_FLAG,
     proxy::{Dialer, Proxy},
     scan::Found,
-    supervisor::Job,
+    supervisor::{Job, THIS_FOLDER},
     unix::{View, proxy_env, shell},
 };
 
@@ -56,6 +56,12 @@ pub(crate) struct Prepared {
     _files: tempfile::TempDir,
 }
 
+/// Files of this run that are mounted where a repository has none.
+struct Sources {
+    empty: PathBuf,
+    this_folder: PathBuf,
+}
+
 #[derive(Default)]
 struct Mounts {
     args: Vec<OsString>,
@@ -76,7 +82,7 @@ impl Mounts {
     }
 
     /// A mount point cannot be renamed or removed, and what is below it stays as mounted.
-    fn repository(&mut self, git: &Path, empty: &Path) {
+    fn repository(&mut self, git: &Path, sources: &Sources) {
         let Ok(meta) = git.symlink_metadata() else { return };
         if meta.is_file() {
             // The pointer of a worktree or a submodule.
@@ -99,21 +105,23 @@ impl Mounts {
             let path = git.join(name);
             if path.symlink_metadata().is_ok() {
                 self.read_only(&path);
-            } else if *name != "commondir" {
-                self.add(&[&"--ro-bind", &empty, &path]);
+            } else {
+                // An empty `commondir` breaks git; "this folder" means the same as no file.
+                let source = if *name == "commondir" { &sources.this_folder } else { &sources.empty };
+                self.add(&[&"--ro-bind", source, &path]);
                 self.placeholders.push(path);
             }
         }
     }
 
     /// Repositories and Vatra's data at the root must not appear during the run either.
-    fn control(&mut self, workspace: &Path, found: &Found, empty: &Path) {
+    fn control(&mut self, workspace: &Path, found: &Found, sources: &Sources) {
         let mut git = found.git.clone();
         git.sort();
         let mut outer: Vec<&PathBuf> = Vec::new();
         for path in &git {
             if !outer.iter().any(|done| path.starts_with(done)) {
-                self.repository(path, empty);
+                self.repository(path, sources);
                 outer.push(path);
             }
         }
@@ -154,7 +162,7 @@ fn system_folders(mounts: &mut Mounts) {
     }
 }
 
-fn mounts(view: &View, empty: &Path) -> Result<Mounts, Refusal> {
+fn mounts(view: &View, sources: &Sources) -> Result<Mounts, Refusal> {
     // Hard links only matter where the command can write or where the user's files are.
     let mut found = Found::default();
     found.scan(&view.workspace, true)?;
@@ -177,7 +185,7 @@ fn mounts(view: &View, empty: &Path) -> Result<Mounts, Refusal> {
     for folder in [&view.scratch, &view.workspace] {
         mounts.add(&[&"--bind", folder, folder]);
     }
-    mounts.control(&view.workspace, &found, empty);
+    mounts.control(&view.workspace, &found, sources);
     mounts.hide(&found);
     mounts.hide(&toolchains);
     Ok(mounts)
@@ -200,9 +208,10 @@ pub(crate) fn prepare(
     let program = find_tool(tool)?;
     let setup = |error: std::io::Error| Refusal::Setup(error.to_string());
     let files = tempfile::Builder::new().prefix("vatra-run-").tempdir().map_err(setup)?;
-    let empty = files.path().join("empty");
-    fs::write(&empty, "").map_err(setup)?;
-    let mut mounts = mounts(view, &empty)?;
+    let sources = Sources { empty: files.path().join("empty"), this_folder: files.path().join("this-folder") };
+    fs::write(&sources.empty, "").map_err(setup)?;
+    fs::write(&sources.this_folder, THIS_FOLDER).map_err(setup)?;
+    let mut mounts = mounts(view, &sources)?;
     let own = std::env::current_exe().map_err(setup)?;
     mounts.add(&[&"--ro-bind", &own, &HELPER]);
 
