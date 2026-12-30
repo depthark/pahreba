@@ -41,6 +41,10 @@ cargo build --workspace
 - Vatra does not judge whether an answer is true, or whether an approved change is good.
 
 **Your own computer**
+- Every session listens on a local socket that only your user can open. Commands in the sandbox cannot
+  reach it. Any other program that runs as you can: it can read the session and answer its questions.
+- The history of sessions stays in `~/.vatra/sessions` until you remove it with `vatra end --remove`.
+  Secrets that Vatra recognises are left out of it.
 - Other programs of the same user can change Vatra's files. The journal finds damage and naive edits, not
   a full rewrite.
 - Copies for undo are kept in `~/.vatra`, readable only by you. They hold the contents of files, secret

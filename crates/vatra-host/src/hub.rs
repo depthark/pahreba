@@ -47,6 +47,8 @@ struct State {
     stopping: bool,
     /// The history could not be written; nothing more happens.
     broken: bool,
+    /// Why nothing can be saved any more, for clients that come after it happened.
+    failure: Option<String>,
     ended: bool,
 }
 
@@ -141,6 +143,7 @@ impl State {
         drop(store::write_info(&self.dir, &self.info));
         let detail = format!("the history of the session cannot be written, so the work was stopped: {error}");
         drop(writeln!(io::stderr(), "vatra: {detail}"));
+        self.failure = Some(detail.clone());
         self.send_live(SessionEvent::Task { event: Failure::Other { detail }.into() });
         self.send_live(SessionEvent::State { state: SessionState::Error });
     }
@@ -190,6 +193,7 @@ impl Hub {
             pending: None,
             stopping: false,
             broken: false,
+            failure: None,
             ended: false,
         };
         let hub = Arc::new(Self {
@@ -251,6 +255,11 @@ impl Hub {
         }
         if let Some(screen) = &self.screen
             && let Ok(line) = line(None, screen())
+        {
+            client.push(line.into());
+        }
+        if let Some(detail) = state.failure.clone()
+            && let Ok(line) = line(None, SessionEvent::Task { event: Failure::Other { detail }.into() })
         {
             client.push(line.into());
         }

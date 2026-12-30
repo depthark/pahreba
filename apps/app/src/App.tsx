@@ -18,7 +18,7 @@ import { Workspace } from "./views/Workspace.tsx";
 
 const TOKEN = "vatra.token";
 const mac = /Mac|iP(hone|ad)/.test(navigator.platform);
-const gateway = () => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
+const gateway = () => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1`;
 
 export function App() {
   const [client] = useState(() => new Client({ url: gateway() }));

@@ -44,8 +44,8 @@ export class Client {
   private readonly listeners = new Set<() => void>();
   private readonly liveListeners = new Set<(session: string, event: SessionEvent) => void>();
   private readonly feeds = new Map<string, TerminalFeed>();
-  // Events newer than what the session had when it was attached are news; the rest is history.
-  private readonly news = new Map<string, number>();
+  // Sessions whose history has been received; what they send from then on is news.
+  private readonly current = new Set<string>();
 
   constructor(private readonly options: ClientOptions) {
     this.delay = options.firstDelayMs ?? 500;
@@ -85,7 +85,7 @@ export class Client {
     this.drop();
     this.attached.clear();
     this.feeds.clear();
-    this.news.clear();
+    this.current.clear();
     this.set({ status: { kind: "off" }, sessions: [], data: new Map() });
   }
 
@@ -229,8 +229,12 @@ export class Client {
   private receiveFrom(session: string, message: FromSession): void {
     const data = this.snapshot.data.get(session) ?? emptySession(session);
     if (message.type === "welcome") {
-      this.news.set(session, message.info.changed_ms);
+      this.current.delete(session);
       this.put(welcomed(data, message.v));
+      return;
+    }
+    if (message.type === "current") {
+      this.current.add(session);
       return;
     }
     if (message.type === "refused") {
@@ -248,7 +252,7 @@ export class Client {
     const next = apply(data, message);
     if (!next) return;
     this.put(next);
-    if (message.at_ms > (this.news.get(session) ?? Number.POSITIVE_INFINITY)) {
+    if (this.current.has(session)) {
       for (const listener of this.liveListeners) listener(session, event);
     }
   }

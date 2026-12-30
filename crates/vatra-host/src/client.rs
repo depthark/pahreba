@@ -24,6 +24,8 @@ enum Source {
     Live(BufReader<net::Reader>),
     /// The process is gone: what it wrote.
     Saved(History, u64),
+    /// Nothing more will come.
+    End,
 }
 
 /// A session being followed. Dropping it leaves the session running.
@@ -74,8 +76,12 @@ impl Connection {
             }
             Source::Saved(history, after) => match history.line(*after, u64::MAX).context("read the history")? {
                 Some(line) => line.into_bytes(),
-                None => return Ok(None),
+                None => {
+                    self.source = Source::End;
+                    return Ok(Some(FromSession::Current));
+                }
             },
+            Source::End => return Ok(None),
         };
         serde_json::from_slice(&line).map(Some).map_err(io::Error::from).context("understand the session")
     }

@@ -19,7 +19,9 @@ use vatra_contracts::{
     Answer, Body, Exit, Session, SessionEvent, SessionInfo, SessionKind, SessionState,
     session::{FromSession, GuestStep, Input, PROTOCOL, Question, Refusal, ToSession, When},
 };
-use vatra_host::{Connection, Error, Options, connect, find, list, remove, serve, start, watch};
+use vatra_host::{
+    Connection, Error, Options, connect, find, list, remove, serve, serve_again, start, start_again, watch,
+};
 
 const LIMIT: Duration = Duration::from_secs(20);
 
@@ -145,7 +147,12 @@ fn role() {
                 task: None,
                 resume: None,
             };
-            serve(options, Box::new(TestBody(env("VATRA_TEST_BODY"))));
+            let body = Box::new(TestBody(env("VATRA_TEST_BODY")));
+            if env("VATRA_TEST_AGAIN").is_empty() {
+                serve(options, body)
+            } else {
+                serve_again(options, body)
+            };
         }
         "client" => {
             let mut connection = connect(Path::new(&env("VATRA_TEST_FOLDER")), &env("VATRA_TEST_ID"), None).unwrap();
@@ -298,6 +305,7 @@ fn until<T>(connection: &mut Connection, mut wanted: impl FnMut(Option<u64>, &Se
                     return value;
                 }
             }
+            Some(FromSession::Current) => {}
             other => panic!("unexpected {other:?}"),
         }
     }
@@ -427,6 +435,42 @@ fn a_killed_session_is_lost_and_its_history_is_whole() {
     assert!(matches!(connection.sender().send(&ToSession::Stop), Err(Error::NotRunning)));
     remove(&world.folder, "s1").unwrap();
     assert!(world.info("s1").is_none());
+}
+
+#[test]
+fn a_session_that_died_goes_on_with_its_history() {
+    let world = World::new();
+    let first = world.session("s1", "ask");
+    let mut before = connect(&world.folder, "s1", None).unwrap();
+    say(&before, "ask");
+    let asked = open_question(&mut before);
+    let again = || {
+        let mut command = world.command("s1", "another name", "say");
+        command.env("VATRA_TEST_AGAIN", "yes");
+        start_again(&world.folder, "s1", command, LIMIT)
+    };
+    assert!(matches!(again(), Err(Error::StillRunning)));
+
+    signal(world.pid("s1"), libc::SIGKILL);
+    wait_for("lost", || (world.info("s1")?.state == SessionState::Lost).then_some(()));
+    let log = world.folder.join("s1/events.jsonl");
+    let old = world.history("s1").len() as u64;
+    // The process died in the middle of a line.
+    std::fs::OpenOptions::new().append(true).open(&log).unwrap().write_all(br#"{"type":"ev"#).unwrap();
+
+    let info = again().unwrap();
+    assert_eq!((info.id.as_str(), info.name.as_str()), ("s1", "s1"));
+    assert_eq!(info.started_ms, first.started_ms);
+    let mut connection = connect(&world.folder, "s1", None).unwrap();
+    say(&connection, "hello again");
+    tool_title(&mut connection, "hello again");
+    let events = world.history("s1");
+    assert!(events.iter().enumerate().all(|(i, (seq, _))| *seq == i as u64 + 1), "numbers go on");
+    // Nobody can answer the question of the process that died.
+    let next = &events.iter().find(|(seq, _)| *seq == old + 1).unwrap().1;
+    assert!(matches!(next, SessionEvent::Answered { ask, answer: Answer::Unavailable } if *ask == asked), "{next:?}");
+    answer(&connection, asked, Answer::Approved);
+    assert_eq!(refusal(&mut connection), Refusal::NotOpen);
 }
 
 #[test]

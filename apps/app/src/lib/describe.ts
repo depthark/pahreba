@@ -8,7 +8,8 @@ export function where(effect: Effect): string {
     case "read":
     case "search":
     case "edit":
-      return oneLine(effect.target.shown);
+      // The name that was asked for, and the real one when a link makes them differ.
+      return effect.target.asked ? `${oneLine(effect.target.asked)} \u2192 ${oneLine(effect.target.shown)}` : oneLine(effect.target.shown);
     case "run":
       return oneLine(effect.command);
     case "fetch":
@@ -45,6 +46,7 @@ export function notice(value: Notice, t: Translate): string {
   const params: Record<string, string | number> = { files };
   if ("provider" in value) params.provider = oneLine(value.provider);
   if ("file" in value) params.file = oneLine(value.file);
+  if (value.code === "reverted" && value.kept_in) return `${t("notice.reverted", params)}. ${t("notice.kept", { folder: oneLine(value.kept_in) })}`;
   if ("total" in value) params.total = value.total;
   return t(`notice.${value.code}`, params);
 }

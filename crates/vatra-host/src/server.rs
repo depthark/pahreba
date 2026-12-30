@@ -101,6 +101,10 @@ fn run(options: Options, body: Box<dyn Body>, again: bool) -> Result<Exit, Error
 
     let log =
         store::private_file().append(true).create(true).open(dir.join(store::EVENTS)).context("make the history")?;
+    if again {
+        // A killed process leaves its socket behind. We hold the lock, so nobody uses it.
+        net::clean_up(&dir);
+    }
     let listener = net::Listener::bind(&dir).context("open the socket of the session")?;
     let info = publish(&options, &dir, before)?;
     let hub = Hub::new(options.sessions, dir.clone(), info, log, tail, body.screen());
@@ -305,6 +309,7 @@ fn write_client(hub: &Hub, outbox: &Arc<Outbox>, writer: &mut net::Writer, after
             break;
         }
     }
+    write_now(writer, &FromSession::Current)?;
     loop {
         match outbox.next() {
             Next::Line(line) => write_patiently(writer, outbox, line.as_bytes())?,
