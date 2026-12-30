@@ -1,12 +1,10 @@
 # Wrong or unnatural texts
 
-The replacements in `replacements/{en,sk,cs}.ftl` are ready to paste: same keys, whole lines.
-`python3 evals/access/apply.py` puts them into `crates/vatra-cli/locales`. Tried on 2026-12-30:
-`cargo test -p vatra-cli` then fails in two places only, both because they hold the old words
-(`golden_approvals`, and the Slovak `Zakázané: Čítanie .env` line in
-`every_model_line_on_a_terminal_has_the_prefix`, render.rs). Changing them needs the owner's yes.
+All of this is applied in `crates/vatra-cli/locales` since the fixes of 2026-12-30, except where
+"What was fixed" in `docs/crisp/0.1/3-access.md` says otherwise. The tables are kept as the record of
+why.
 
-## In the replacement files
+## Replaced texts
 
 | Key | Lang | Now | Why it is wrong |
 |---|---|---|---|
@@ -28,7 +26,7 @@ The replacements in `replacements/{en,sk,cs}.ftl` are ready to paste: same keys,
 | exam-progress | en, sk, cs | Hotové testy skúšky: 1 | No total. |
 | doctor-model, doctor-keys, doctor-journal, journal-none | en, sk, cs | Model: Model v tomto počítači; Denník: Denník je celý | Said twice. |
 
-## Need code or a new key (not in the replacement files)
+## Needed code or a new key
 
 | Text now | Where | Proposed key and text (en; sk; cs) |
 |---|---|---|

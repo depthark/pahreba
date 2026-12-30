@@ -46,8 +46,8 @@ every language.
 
 | Step | Do | Expected |
 |---|---|---|
-| 1 | `vatra --help` | You hear what the program does and the commands. Note whether the English help is a problem in the Slovak and Czech run. |
-| 2 | `vatra doctor` | One line each for model, isolation, key store, journal. |
+| 1 | `vatra --help` | You hear what the program does, then one line for each command and option, in the chosen language. |
+| 2 | `vatra doctor` | One line each for model, isolation, key store, journal. Nothing is said twice. |
 | 3 | `vatra`, type `sumarize`, fix it with Backspace to `summarize notes.md`, Enter | Typing is echoed correctly. Then "Model", one step line, sentences that start with "answer", "Done", and the question for the next task. The list numbers stay with their items. |
 | 4 | Type `outside`, Enter | One bell and the whole approval block without navigating. The question comes last. |
 | 5 | Press Enter on the empty line | "Not confirmed" and the question again. |
@@ -59,10 +59,10 @@ every language.
 | 11 | `vatra tasks` | One line per task. Note how long the number at the start takes. |
 | 12 | `vatra slow` and wait; after about 35 seconds press Ctrl-C | "Still working" once, then "Stopped". Nothing else in the silence. |
 | 13 | `vatra busy` | An error that says to try again in 3 seconds. |
-| 14 | `echo yes \| vatra outside` (PowerShell: `"yes" \| vatra outside`) | Nothing is read. You hear that nobody can answer and the command to use. |
+| 14 | `echo yes \| vatra outside` (PowerShell: `"yes" \| vatra outside`) | Nothing is read. You hear that nobody can answer and the command to use, with and without the number. |
 | 15 | `vatra approve`, listen, answer `no` | The same block, then "Refused". |
-| 16 | `vatra edit \| tee log.txt` (PowerShell: `vatra edit \| Tee-Object log.txt`), answer `no` | The question is heard last and nothing is glued to it. |
-| 17 | `vatra models --exam` (last, it lowers the grade of the scripted model) | Progress lines and a grade. Note whether 24 progress lines are too many. |
+| 16 | `vatra edit \| tee log.txt` (PowerShell: `vatra edit \| Tee-Object log.txt`), answer `no` | Model sentences start with "answer" although of the pipe. The question is heard after them. |
+| 17 | `vatra undoo`, then `vatra models --exam` (last, it lowers the grade of the scripted model) | First you hear that "undoo" is not a command and what to type. Then progress lines and a grade. Note whether 24 progress lines are too many. |
 
 Pass: every step works without sighted help, in Slovak and English.
 

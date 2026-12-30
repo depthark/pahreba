@@ -3,6 +3,7 @@
 mod approval;
 mod args;
 mod commands;
+mod help;
 mod lang;
 mod render;
 mod safe;
@@ -12,7 +13,7 @@ mod terminal;
 
 use std::{
     env,
-    io::{IsTerminal, Read},
+    io::{IsTerminal, Read, Write},
     path::PathBuf,
     process::ExitCode,
     sync::Arc,
@@ -40,7 +41,7 @@ pub struct App {
 
 impl App {
     fn new(options: Options, code: Code) -> Self {
-        let lang = Arc::new(Lang::new(code));
+        let lang = Arc::new(Lang::new(code).detailed(options.verbose));
         let level = if options.quiet {
             Level::Quiet
         } else if options.verbose {
@@ -48,12 +49,14 @@ impl App {
         } else {
             Level::Normal
         };
-        let streams = Streams {
-            out: Box::new(std::io::stdout()),
-            err: Box::new(std::io::stderr()),
-            out_is_terminal: std::io::stdout().is_terminal(),
-        };
+        // A pipe that a person reads, as with `| tee`, is marked like the terminal. A file is not.
+        let out_is_file = terminal::stdout_is_file();
+        let marked = std::io::stdout().is_terminal() || (std::io::stderr().is_terminal() && !out_is_file);
+        let streams =
+            Streams { out: Box::new(std::io::stdout()), err: Box::new(std::io::stderr()), out_is_terminal: marked };
         let screen = Screen::new(streams, Arc::clone(&lang), level, options.json);
+        screen.lock().set_out_is_file(out_is_file);
+        screen.lock().set_width(terminal::width);
         let user = env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
         let home = user.filter(|user| !user.is_empty()).map(|user| PathBuf::from(user).join(".vatra"));
         Self { options, lang, screen, home }
@@ -87,27 +90,24 @@ fn main() -> ExitCode {
     code(match runtime {
         Ok(runtime) => runtime.block_on(dispatch(&app, args.task, args.command)),
         Err(error) => {
-            app.screen.lock().error(&error.to_string());
+            app.screen.lock().failure(&app.lang.detail(app.lang.t("failure-internal"), &error.to_string()));
             Exit::Error
         }
     })
 }
 
-/// Prints what `clap` has to say. A wrong line with `--key` may hold a key, so it is not repeated.
+/// Prints help, or what is wrong with the command line, in the user's language. A wrong line with
+/// `--key` may hold a key, so it is not repeated.
 fn refuse(error: &clap::Error) -> Exit {
-    if !error.use_stderr() {
-        let _ = error.print();
-        return Exit::Done;
-    }
-    if env::args_os().any(|arg| arg.to_string_lossy().starts_with("--key")) {
-        let app_lang = Lang::new(lang::choose(None, |name| env::var(name).ok()));
-        let mut stderr = std::io::stderr();
-        let _ = std::io::Write::write_all(&mut stderr, format!("{}\n", app_lang.t("usage-key")).as_bytes());
-    } else {
-        let _ = error.print();
-    }
-    // `clap` would use 2, which means "waiting for approval" here.
-    Exit::Usage
+    let args: Vec<String> = env::args_os().skip(1).map(|arg| arg.to_string_lossy().into_owned()).collect();
+    let lang = Lang::new(lang::choose(help::requested_lang(&args), |name| env::var(name).ok()));
+    let (text, exit) = help::answer(&lang, error, &args);
+    // A reader that went away is not a failure.
+    let _ = match exit {
+        Exit::Done => writeln!(std::io::stdout(), "{text}"),
+        _ => writeln!(std::io::stderr(), "{text}"),
+    };
+    exit
 }
 
 fn code(exit: Exit) -> ExitCode {
@@ -119,7 +119,10 @@ async fn dispatch(app: &App, task: Option<String>, command: Option<Command>) -> 
         (Some(_), Some(_)) => app.usage("usage-task-and-command"),
         (Some(task), None) if task == "-" => from_stdin(app).await,
         (Some(task), None) if task.trim().is_empty() => app.usage("empty-task"),
-        (Some(task), None) => task::run(app, &task).await,
+        (Some(task), None) => match mistyped(&task) {
+            Some(command) => mistyped_command(app, &task, command),
+            None => task::run(app, &task).await,
+        },
         (None, None) => prompt(app).await,
         (None, Some(command)) => match command {
             Command::Approve { id } => task::approve(app, id.as_deref()).await,
@@ -136,10 +139,29 @@ async fn dispatch(app: &App, task: Option<String>, command: Option<Command>) -> 
     }
 }
 
+/// The command a single word was probably meant to be. `--` in front of the word sends it as it is.
+fn mistyped(task: &str) -> Option<&'static str> {
+    if task.contains(char::is_whitespace) || env::args_os().any(|arg| arg == "--") {
+        return None;
+    }
+    help::close_command(task)
+}
+
+fn mistyped_command(app: &App, word: &str, command: &str) -> Exit {
+    let lang = &app.lang;
+    let values = [("word", word), ("command", command)].map(|(name, value)| (name, safe::safe(value, false)));
+    let args: Vec<(&str, lang::Arg<'_>)> = values.iter().map(|(name, value)| (*name, lang::Arg::Text(value))).collect();
+    let mut screen = app.screen.lock();
+    screen.failure(&lang.with("usage-mistyped", &args));
+    screen.say(&lang.with("usage-as-task", &args));
+    Exit::Usage
+}
+
 async fn from_stdin(app: &App) -> Exit {
     let mut task = String::new();
     if let Err(error) = std::io::stdin().read_to_string(&mut task) {
-        app.screen.lock().error(&error.to_string());
+        let text = app.lang.detail(app.lang.t("stdin-unreadable"), &error.to_string());
+        app.screen.lock().failure(&text);
         return Exit::Error;
     }
     if task.trim().is_empty() {

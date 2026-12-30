@@ -22,7 +22,6 @@ use crate::{
     approval::TerminalApprover,
     args::ModelChoice,
     render::Screen,
-    safe::safe,
     terminal::{self, Tty},
 };
 
@@ -57,13 +56,13 @@ fn cloud_notice(info: &ModelInfo) -> Option<Notice> {
 }
 
 /// Ticks the screen and passes Ctrl-C on. A thread, because tools block the only other one.
-struct Ticker {
+pub struct Ticker {
     done: Option<mpsc::Sender<()>>,
     thread: Option<thread::JoinHandle<()>>,
 }
 
 impl Ticker {
-    fn start(screen: Screen, stop: StopFlag) -> Self {
+    pub fn start(screen: Screen, stop: StopFlag) -> Self {
         let (done, waiting) = mpsc::channel::<()>();
         let thread = thread::spawn(move || {
             while waiting.recv_timeout(Duration::from_millis(100)) == Err(mpsc::RecvTimeoutError::Timeout) {
@@ -89,6 +88,11 @@ impl Drop for Ticker {
 /// Runs the future to its end, or drops it when the task is stopped; then it gives `None`. Dropping
 /// cancels the request to the model.
 async fn unless_stopped(work: impl Future<Output = Exit>, stop: &StopFlag) -> Option<Exit> {
+    or_stopped(work, stop).await
+}
+
+/// The same for work of any kind.
+pub async fn or_stopped<T>(work: impl Future<Output = T>, stop: &StopFlag) -> Option<T> {
     let stopped = async {
         while !stop.is_stopped() {
             tokio::time::sleep(Duration::from_millis(50)).await;
@@ -112,7 +116,9 @@ struct Prepared {
 }
 
 async fn prepare(app: &App, choice: &ModelChoice, folder: &Path) -> Result<Prepared, String> {
-    let workspace = Workspace::open(folder).map_err(|error| safe(&error.to_string(), false))?;
+    let lang = &app.lang;
+    let workspace =
+        Workspace::open(folder).map_err(|error| lang.detail(lang.t("folder-unusable"), &error.to_string()))?;
     let (model, info) = connect(app, choice).await?;
     Ok(Prepared { model, info, workspace })
 }
@@ -148,7 +154,7 @@ async fn drive(app: &App, ready: Prepared, mut journal: Journal, work: Work<'_>)
     // Home and temporary folder of the commands. Removed when the task ends.
     let scratch = match tempfile::Builder::new().prefix("vatra-").tempdir() {
         Ok(scratch) => scratch,
-        Err(error) => return fail(app, &safe(&error.to_string(), false)),
+        Err(error) => return fail(app, &app.lang.detail(app.lang.t("failure-internal"), &error.to_string())),
     };
     let tools = tools(&ready.workspace, scratch.path(), &stop);
     let agent = Agent {

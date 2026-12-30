@@ -156,8 +156,9 @@ impl Request {
 
 fn in_full(label: &str, text: &str, lang: &Lang) -> Vec<String> {
     let pieces = pieces(text);
+    let said = |piece: &str| if piece.is_empty() { lang.t("empty-line") } else { shown(piece, lang) };
     if let [only] = pieces.as_slice() {
-        return vec![format!("{label}: {}", shown(only, lang))];
+        return vec![format!("{label}: {}", said(only))];
     }
     let line = |(index, piece): (usize, &String)| {
         lang.with(
@@ -166,7 +167,7 @@ fn in_full(label: &str, text: &str, lang: &Lang) -> Vec<String> {
                 ("label", Arg::Text(label)),
                 ("n", Arg::Number(index as u64 + 1)),
                 ("total", Arg::Number(pieces.len() as u64)),
-                ("value", Arg::Text(&shown(piece, lang))),
+                ("value", Arg::Text(&said(piece))),
             ],
         )
     };
@@ -208,6 +209,10 @@ fn shown(text: &str, lang: &Lang) -> String {
                 let count = run.chars().count();
                 if count >= SPACES {
                     out.push_str(&lang.with("spaces", &[("n", Arg::Number(count as u64))]));
+                    // The note stands apart from the word that follows it.
+                    if ch.is_some() {
+                        out.push(' ');
+                    }
                 } else {
                     out.push_str(&run);
                 }
@@ -217,6 +222,21 @@ fn shown(text: &str, lang: &Lang) -> String {
         }
     }
     safe(&out, false)
+}
+
+/// The word without Slovak and Czech marks, whether they were typed as one character or two.
+fn plain(word: &str) -> String {
+    word.chars()
+        .filter(|ch| !('\u{300}'..='\u{36f}').contains(ch))
+        .map(|ch| match ch {
+            'á' => 'a',
+            'í' => 'i',
+            'ř' => 'r',
+            'ť' => 't',
+            'ě' => 'e',
+            other => other,
+        })
+        .collect()
 }
 
 /// Asks until there is a clear yes or no. There is no time limit, and nothing but the whole word
@@ -236,17 +256,17 @@ fn dialog(request: &Request, lang: &Lang, keyboard: &mut dyn Keyboard, say: &mut
             say(&lang.t("no-answer"));
             return false;
         };
-        let typed = line.trim().to_lowercase();
-        if typed == lang.t(request.word) || request.also.is_some_and(|key| typed == lang.t(key)) {
+        let typed = plain(&line.trim().to_lowercase());
+        if typed == plain(&lang.t(request.word)) || request.also.is_some_and(|key| typed == lang.t(key)) {
             if read_all {
                 say(&lang.t("approved"));
                 return true;
             }
             say(&lang.with("read-first", &[("more", Arg::Text(&more))]));
-        } else if typed == no || typed == "no" {
+        } else if typed == plain(&no) || typed == "no" {
             say(&lang.t("refused"));
             return false;
-        } else if typed == more {
+        } else if typed == plain(&more) {
             request.full(lang).iter().for_each(|line| say(line));
             read_all = true;
         } else {
@@ -280,8 +300,14 @@ impl<K: Keyboard> Approver for TerminalApprover<K> {
             None => {
                 request.lines(lang).iter().for_each(|line| say(line));
                 say(&lang.t("nobody-can-answer"));
+                if crate::terminal::errors_redirected() {
+                    say(&lang.t("errors-redirected"));
+                }
                 match &self.saved {
-                    Some(id) => say(&lang.about("continue-with", "id", id)),
+                    Some(id) => {
+                        say(&lang.about("continue-with", "id", id));
+                        say(&lang.t("approve-shorter"));
+                    }
                     None => say(&lang.t("not-saved")),
                 }
                 Answer::Unavailable
@@ -291,7 +317,13 @@ impl<K: Keyboard> Approver for TerminalApprover<K> {
                     screen.lock().bell();
                 }
                 request.lines(lang).iter().for_each(|line| say(line));
-                if dialog(&request, lang, keyboard, &mut say) { Answer::Approved } else { Answer::Refused }
+                if dialog(&request, lang, keyboard, &mut say) {
+                    Answer::Approved
+                } else {
+                    // The dialog has said it; the events that follow do not say it again.
+                    screen.lock().refusal_said();
+                    Answer::Refused
+                }
             }
         };
         screen.lock().set_waiting(false);
@@ -511,5 +543,32 @@ mod tests {
                 assert_eq!(text, std::fs::read_to_string(&file).unwrap().replace("\r\n", "\n"), "{}", file.display());
             }
         }
+    }
+
+    #[test]
+    fn words_count_without_diacritics_and_in_two_code_points() {
+        let run = command("git push origin main");
+        assert_eq!(ask(Code::Sk, &run, &["spustit"]).0, Answer::Approved);
+        assert_eq!(ask(Code::Sk, &run, &["SPUSTIT"]).0, Answer::Approved);
+        assert_eq!(ask(Code::Sk, &send(), &["odoslat"]).0, Answer::Approved);
+        assert_eq!(ask(Code::Sk, &edit(), &["a\u{301}no"]).0, Answer::Approved);
+        let long = command(&"a".repeat(700));
+        for (code, more, run) in [(Code::Cs, "vice", "spustit"), (Code::Sk, "viac", "spustit")] {
+            let (answer, text) = ask(code, &long, &[more, run]);
+            assert_eq!(answer, Answer::Approved, "{text}");
+        }
+        for wrong in ["spust", "spustitt", "s p u s t i t"] {
+            assert_eq!(ask(Code::Sk, &run, &[wrong]).0, Answer::Refused, "{wrong}");
+        }
+    }
+
+    #[test]
+    fn an_empty_line_is_said_and_a_run_of_spaces_stands_apart() {
+        let request = edit();
+        let lang = Lang::new(Code::En);
+        let preview = Preview { removed: String::new(), added: "a\n\n        echo\n".into() };
+        let lines = Request::new(&request, &preview, &lang).lines(&lang);
+        assert!(lines.contains(&"Adds, line 2 of 3: empty line".to_owned()), "{lines:?}");
+        assert!(lines.contains(&"Adds, line 3 of 3: [8 spaces] echo".to_owned()), "{lines:?}");
     }
 }

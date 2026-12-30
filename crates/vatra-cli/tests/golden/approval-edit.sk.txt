@@ -5,10 +5,10 @@ Zmena: pridané riadky: 3, odstránené: 1
 Odstráni: port = 80
 Pridá, riadok 1 z 2: port = 443
 Pridá, riadok 2 z 2: host = "a"
-Odíde: nič neopustí počítač
-Prečo sa pýtame: iné programy spúšťajú tento súbor bez opýtania
+Údaje na odoslanie: žiadne
+Dôvod otázky: iné programy spúšťajú tento súbor bez opýtania
 V úlohe sa čítal cudzí obsah: áno
-Dá sa vrátiť: áno, cez vatra undo
+Dá sa vrátiť: áno, príkazom vatra undo
 Napíšte áno, nie alebo viac. Potom stlačte Enter.
 Nepotvrdené.
 Napíšte áno, nie alebo viac. Potom stlačte Enter.

@@ -150,6 +150,8 @@ def scenarios(lang):
     s["63-undo-new-file"] = dict(runs=[dict(args=["do it"], turns=[call("edit", path="new.txt", new="hello\n"), say("Made.")], steps=[]), cmd("undo")])
     s["64-key-prompt-empty"] = dict(runs=[dict(args=["models", "--key", "anthropic"], turns=None, steps=[("sleep", 0.5), ("send", "\n")])])
     s["65-slow-exam"] = dict(runs=[dict(args=["models", "--exam"], turns=[say("late", delay=40)], steps=[])])
+    s["66-help-and-journal"] = dict(runs=[cmd("help", "models"), cmd("journal"), cmd("journal", "verify", "--help"), cmd("--", "undoo"), cmd("--port")])
+    s["67-redirect-to-file"] = one([say("Plain answer.")], shell_suffix="> out.txt")
     return {name: value for name, value in s.items() if value}
 
 

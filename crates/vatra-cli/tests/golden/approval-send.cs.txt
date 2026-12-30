@@ -1,9 +1,9 @@
 Je potřeba schválení.
 Vatra chce odeslat data.
 Komu: api.example.net
-Odejde: 12288 bajtů
+Údaje k odeslání: 12288 bajtů
 Obsah: Hello Bob
-Proč se ptáme: posílá data pryč z tohoto počítače
+Důvod dotazu: posílá data pryč z tohoto počítače
 V úloze se četl cizí obsah: ano
 Lze vrátit: ne
 Napište odeslat, ne nebo více. Potom stiskněte Enter.
