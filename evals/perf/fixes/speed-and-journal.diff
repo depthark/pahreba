@@ -1,0 +1,200 @@
+diff --git a/crates/vatra-core/src/act.rs b/crates/vatra-core/src/act.rs
+index 4ea9f20..41c4f99 100644
+--- a/crates/vatra-core/src/act.rs
++++ b/crates/vatra-core/src/act.rs
+@@ -156,7 +156,9 @@ impl Agent<'_> {
+                 let folder = state.journal.folder();
+                 let tree = snapshot::take(root, folder.as_deref(), &mut state.journal.blobs, *undoable)
+                     .map_err(|error| error.to_string())?;
+-                let snapshot = Snapshot { intent_seq: seq, workspace: root.to_path_buf(), tree };
++                let bytes = serde_json::to_vec(&tree).map_err(|error| error.to_string())?;
++                let tree_blob = state.journal.blobs.put(&bytes).map_err(|error| error.to_string())?;
++                let snapshot = Snapshot { intent_seq: seq, workspace: root.to_path_buf(), tree, tree_blob };
+                 state.journal.note(chain::SNAPSHOT, &snapshot).map_err(|error| error.to_string())?;
+                 Ok(Some(snapshot))
+             }
+@@ -264,7 +266,8 @@ impl Agent<'_> {
+                 .iter()
+                 .filter_map(|payload| serde_json::from_slice::<Snapshot>(payload).ok())
+                 .find(|snapshot| snapshot.intent_seq == seq);
+-            if let Some(snapshot) = snapshot {
++            if let Some(mut snapshot) = snapshot {
++                snapshot.load_tree(&state.journal.blobs).map_err(|error| error.to_string())?;
+                 check(state, &snapshot, true)?;
+             }
+         }
+diff --git a/crates/vatra-core/src/blobs.rs b/crates/vatra-core/src/blobs.rs
+index 9fae111..2d0df13 100644
+--- a/crates/vatra-core/src/blobs.rs
++++ b/crates/vatra-core/src/blobs.rs
+@@ -11,29 +11,65 @@ use vatra_contracts::Hash;
+ use crate::files::{hash, hash_file, hex, set_mode};
+ 
+ #[derive(Debug)]
+-pub(crate) enum Blobs {
++pub(crate) enum Store {
+     /// For the journal in memory.
+     Memory(HashMap<Hash, Vec<u8>>),
+     Folder(PathBuf),
+ }
+ 
+-impl Default for Blobs {
++impl Default for Store {
+     fn default() -> Self {
+         Self::Memory(HashMap::new())
+     }
+ }
+ 
++#[derive(Debug, Default)]
++pub(crate) struct Blobs {
++    store: Store,
++    cache: HashMap<String, (crate::snapshot::Stamp, Hash)>,
++}
++
+ impl Blobs {
++    pub fn folder(path: PathBuf) -> Self {
++        Self { store: Store::Folder(path), cache: HashMap::new() }
++    }
++
++    pub fn known(&self, path: &str, stamp: crate::snapshot::Stamp) -> Option<Hash> {
++        self.cache.get(path).filter(|(old, _)| *old == stamp).map(|(_, hash)| *hash)
++    }
++
++    pub fn remember(&mut self, path: &str, stamp: crate::snapshot::Stamp, hash: Hash) {
++        self.cache.insert(path.to_owned(), (stamp, hash));
++    }
++
++    /// FIX C: keeps bytes under their hash, so that equal snapshots are stored once.
++    pub fn put(&mut self, bytes: &[u8]) -> io::Result<Hash> {
++        let name = hash(bytes);
++        match &mut self.store {
++            Store::Memory(map) => drop(map.insert(name, bytes.to_vec())),
++            Store::Folder(folder) => {
++                let to = folder.join(hex(&name));
++                if !to.exists() {
++                    let temporary = folder.join(format!("tmp-{}", std::process::id()));
++                    let _ = fs::remove_file(&temporary);
++                    crate::files::write_new(&temporary, bytes, 0o600)?;
++                    fs::rename(&temporary, to)?;
++                }
++            }
++        }
++        Ok(name)
++    }
++
+     /// Keeps the content of a file and returns its hash. Uses a reflink where the system has one.
+     pub fn save(&mut self, source: &Path) -> io::Result<Hash> {
+-        match self {
+-            Self::Memory(map) => {
++        match &mut self.store {
++            Store::Memory(map) => {
+                 let bytes = fs::read(source)?;
+                 let name = hash(&bytes);
+                 map.insert(name, bytes);
+                 Ok(name)
+             }
+-            Self::Folder(folder) => {
++            Store::Folder(folder) => {
+                 let name = hash_file(source)?;
+                 if folder.join(hex(&name)).exists() {
+                     return Ok(name);
+@@ -51,9 +87,9 @@ impl Blobs {
+     }
+ 
+     pub fn load(&self, name: &Hash) -> io::Result<Vec<u8>> {
+-        let bytes = match self {
+-            Self::Memory(map) => map.get(name).cloned().ok_or_else(|| io::Error::other("content was not saved"))?,
+-            Self::Folder(folder) => fs::read(folder.join(hex(name)))?,
++        let bytes = match &self.store {
++            Store::Memory(map) => map.get(name).cloned().ok_or_else(|| io::Error::other("content was not saved"))?,
++            Store::Folder(folder) => fs::read(folder.join(hex(name)))?,
+         };
+         if hash(&bytes) == *name { Ok(bytes) } else { Err(io::Error::other("the saved copy is damaged")) }
+     }
+diff --git a/crates/vatra-core/src/journal.rs b/crates/vatra-core/src/journal.rs
+index 444b09f..e8b15a4 100644
+--- a/crates/vatra-core/src/journal.rs
++++ b/crates/vatra-core/src/journal.rs
+@@ -86,7 +86,7 @@ impl Journal {
+     }
+ 
+     pub(crate) fn on_disk(disk: Disk, entries: Vec<Entry>) -> Self {
+-        let blobs = Blobs::Folder(disk.folder.join("blobs"));
++        let blobs = Blobs::folder(disk.folder.join("blobs"));
+         Self { entries, disk: Some(disk), blobs, ..Self::default() }
+     }
+ 
+diff --git a/crates/vatra-core/src/snapshot.rs b/crates/vatra-core/src/snapshot.rs
+index e38cc52..3f36ad3 100644
+--- a/crates/vatra-core/src/snapshot.rs
++++ b/crates/vatra-core/src/snapshot.rs
+@@ -91,7 +91,17 @@ pub(crate) struct ChangeSet {
+ pub(crate) struct Snapshot {
+     pub intent_seq: u64,
+     pub workspace: PathBuf,
++    /// Kept in the journal as the hash of a blob (FIX C).
++    #[serde(skip)]
+     pub tree: Tree,
++    pub tree_blob: Hash,
++}
++
++impl Snapshot {
++    pub(crate) fn load_tree(&mut self, blobs: &Blobs) -> io::Result<()> {
++        self.tree = serde_json::from_slice(&blobs.load(&self.tree_blob)?).map_err(io::Error::other)?;
++        Ok(())
++    }
+ }
+ 
+ fn is_git(name: &str) -> bool {
+@@ -234,7 +244,11 @@ fn walk(root: &Path, skip: Option<&Path>, rules: Option<&[(String, String)]>) ->
+ pub(crate) fn fits(root: &Path, caps: Caps) -> bool {
+     let Ok(tree) = walk(root, None, None) else { return false };
+     let (mut files, mut bytes) = (0, 0);
+-    for node in tree.nodes.values().filter(|node| !node.ignored && matches!(node.kind, Kind::File { .. })) {
++    for (path, node) in &tree.nodes {
++        // FIX A: commands cannot write git objects, so they are not saved and do not count.
++        if node.ignored || !matches!(node.kind, Kind::File { .. }) || is_git_object(path) {
++            continue;
++        }
+         files += 1;
+         bytes += node.size;
+     }
+@@ -332,7 +346,18 @@ pub(crate) fn take(root: &Path, skip: Option<&Path>, blobs: &mut Blobs, undoable
+         if let Kind::File { hash, .. } = &mut node.kind {
+             let protected = protected(path, &linked) && !(is_git_object(path) && node.stamp.is_some());
+             if protected || (undoable && !node.ignored) {
+-                *hash = Some(blobs.save(&root.join(path))?);
++                // FIX B: an unchanged stamp means unchanged content.
++                let cached = node.stamp.and_then(|stamp| blobs.known(path, stamp));
++                *hash = Some(match cached {
++                    Some(known) => known,
++                    None => {
++                        let saved = blobs.save(&root.join(path))?;
++                        if let Some(stamp) = node.stamp {
++                            blobs.remember(path, stamp, saved);
++                        }
++                        saved
++                    }
++                });
+             }
+         }
+     }
+diff --git a/crates/vatra-core/src/store.rs b/crates/vatra-core/src/store.rs
+index 945b09f..b37aa8b 100644
+--- a/crates/vatra-core/src/store.rs
++++ b/crates/vatra-core/src/store.rs
+@@ -192,11 +192,12 @@ impl Store {
+                 _ => None,
+             })
+             .collect();
+-        let mut blobs = Blobs::Folder(self.folder.join("blobs"));
++        let mut blobs = Blobs::folder(self.folder.join("blobs"));
+         for (seq, task, found) in self.effects(&conn, &undone)? {
+             let set = match found {
+                 Found::Changes(set) => set,
+-                Found::Interrupted(snapshot) => {
++                Found::Interrupted(mut snapshot) => {
++                    snapshot.load_tree(&blobs)?;
+                     let quarantine = self.folder.join("quarantine").join(seq.to_string());
+                     let (_, mut set) = snapshot::settle(Some(&self.folder), &snapshot, &blobs, Some(&quarantine))?;
+                     set.unsure = true;
