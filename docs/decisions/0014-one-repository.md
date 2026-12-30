@@ -7,7 +7,10 @@ what people see. Both live in this repository: a Cargo workspace in `crates/` an
 ```text
 crates/
   vatra-contracts, vatra-guard, vatra-core, vatra-sandbox, vatra-models, vatra-cli, vatra-evals   now
-  vatra-host        sessions, terminals, history, local API                                      0.2
+  vatra-host        session process, history, sockets, client                                    0.2
+  vatra-terminal    real terminals and their screen                                              0.3
+  vatra-guests      other agents through ACP, inside our sandbox                                 0.3
+  vatra-gateway     one local address for window, phone and browser                              0.4
   vatra-net         pairing, connection to other devices                                         0.5
 packages/
   protocol          TypeScript types, generated from Rust, never edited by hand                  0.4

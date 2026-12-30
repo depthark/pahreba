@@ -2,8 +2,7 @@
 
 Vatra is an AI agent for the terminal. Its promise: even a model controlled by an attacker cannot
 leak data during a run. Read `docs/crisp/0.1/STATUS.md` for the current state and
-`docs/decisions/` before changing a design. What comes after 0.1 is in `docs/roadmap.md`; do not build it
-before its release starts.
+`docs/decisions/` before changing a design. What comes after 0.1 is in `docs/roadmap.md`.
 
 ## Layout
 
@@ -14,6 +13,9 @@ before its release starts.
 | `vatra-core` | Agent loop, journal, undo, tools read, search, edit, run | contracts, guard |
 | `vatra-sandbox` | Isolation of commands, network proxy | contracts, guard |
 | `vatra-models` | Model adapters, vault, exam, metering | contracts |
+| `vatra-host` | Session process, history, sockets, client side of them | contracts |
+| `vatra-terminal` | Real terminals and their screen, a `Body` | contracts |
+| `vatra-guests` | Other agents through ACP, a `Body` | contracts, guard, sandbox |
 | `vatra-cli` | The `vatra` program, approvals, languages | all but evals |
 | `vatra-evals` | Attacks, benign twins, fake servers, measurements | all but cli |
 

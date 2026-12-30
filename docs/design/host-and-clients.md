@@ -1,34 +1,35 @@
-# One host, many clients
+# Many sessions, many clients
 
 State: **design, nothing here is built.** 0.1 is finished first. The order of work is in
 [../roadmap.md](../roadmap.md).
 
 ## The idea in five sentences
 
-Vatra gets one process that works in the background, the **host**. It owns every session. The terminal
-command, the window, the phone and the browser are only **clients**: they show a session and send what
-the person types. Closing a client never stops a session. Every agent, ours or a guest, asks the same
-person through the same list of approvals.
+Every piece of work is a **session** with its own small process that goes on when nobody watches. The
+terminal command, the window, the phone and the browser are only **clients**: they show a session and send
+what the person types. Closing a client never stops a session. There is no central service that must run;
+the **gateway** for the window and the phone only passes messages on. Every agent, ours or a guest, asks the
+same person through the same list of approvals.
 
 ```text
-clients        vatra (CLI)     app: window, phone, browser     scripts, MCP
-                    \                    |                        /
-                     +------------- one API --------------------+
-host                 sessions, history, approvals, notifications
-                     |               |                    |
-session kinds      Vatra task     guest agent          terminal
-                   (Guard)        (Pi, Claude Code,    (your shell)
-                                  Codex, other ACP)
+clients        vatra (CLI)            app: window, phone, browser        scripts, MCP
+                    |                              |                          |
+                    |                           gateway                       |
+                    |                              |                          |
+sessions       +----+--------------+---------------+-----------+--------------+
+               |                   |                           |
+          Vatra task          guest agent                  terminal
+          (Guard)        (Pi, Claude Code, Codex)         (your shell)
 ```
 
 ## Words
 
 | Word | Meaning |
 |---|---|
-| Host | The background process on one computer. `vatra host`, the same file as the CLI |
+| Gateway | Lets the window, the phone and the browser reach the sessions. Holds no work itself |
 | Workspace | A folder with its sessions. Optionally each session has its own Git worktree |
 | Session | One running thing with a stable number, a name, a state and a history |
-| View | How a client arranges sessions: tabs, splits, floating. Saved in the host, so it survives too |
+| View | How a client arranges sessions: tabs, splits, floating. Saved by the gateway, so it survives too |
 
 A session does not know in which view it is shown. That is what keeps the design small: moving, splitting
 or closing a view never touches running work.
@@ -41,32 +42,30 @@ or closing a view never touches running work.
 | The connection from the phone drops | keeps running | keeps running | keeps running |
 | The task needs an approval and nobody is there | waits, state `blocked`, a notification is sent | the same, if the agent can ask through ACP | not applicable |
 | The computer sleeps | pauses, then goes on | pauses, its network calls may fail | pauses |
-| The host is updated | continues from the journal | restarted with its own "resume" | see below |
-| The computer restarts or the host crashes | continues from the journal, no command runs twice | offered for resume, never by itself | history and folder come back, the programs do not |
+| Vatra is updated | keeps running in the old version until it ends | the same | the same |
+| The computer restarts or the session crashes | continues from the journal, no command runs twice | offered for resume, never by itself | history and folder come back, the programs do not |
 
-A host update keeps terminals only if a small separate process holds them. Whether this is worth it is
-question 2 below. "Close" and "stop" are always different words in the interface. Stopping needs its own
-command.
+"Close" and "stop" are always different words in the interface. Stopping needs its own command.
 
-The host starts when the first session needs it. Starting it at login is an offer, never a default. On a
-computer without sessions it ends by itself.
+The gateway starts when a window or a paired device needs it. Starting it at login is an offer, never a
+default.
 
 ## The Guard in this world
 
-1. **Vatra tasks** keep the promise of 0.1. Nothing in the host can create a `Permit`.
+1. **Vatra tasks** keep the promise of 0.1. Nothing in a session's socket can create a `Permit`.
 2. **Guest agents** have their own loop, so the promise does **not** apply to them and the interface says
    so on every guest session. They run inside our sandbox: one folder, no secrets, network only to their
    model provider and to addresses the person approved. What they send to their provider cannot be judged.
    An agent that cannot work this way can be started without the sandbox only by hand, with a clear mark.
 3. **Terminals** are the person. Vatra does not judge what a person types.
 4. **Approving is a separate right.** The API has three: read, work, approve. Agents, scripts and MCP
-   clients never get "approve". The sandbox blocks the host's socket, otherwise a command could approve
+   clients never get "approve". The sandbox blocks the sockets of sessions, otherwise a command could approve
    itself. Text from sessions can never press a button: titles, states and links from a terminal are
    labelled foreign and cleaned like in 0.1.
 5. **Other devices** are paired with a one-time code. Each device has its own key and rights, and it can be
-   removed. The host opens no port on the network by default.
-6. Any program of the same user outside the sandbox can reach the host, as it can reach the user's files.
-   This is a limit of the operating system and `SECURITY.md` must say so when the host ships.
+   removed. Vatra opens no port on the network by default.
+6. Any program of the same user outside the sandbox can reach the sessions, as it can reach the user's files.
+   This is a limit of the operating system and `SECURITY.md` must say so when sessions ship.
 
 ## Accessibility
 
@@ -93,7 +92,7 @@ What people use in Rex, T3 Code, Orca and Pi, and where it goes. "Now" means 0.1
 | Sessions | History after a restart, search in history, safe text export | 0.2 |
 | Sessions | One worktree per task, several tasks side by side | 0.2 |
 | Sessions | Schedule, webhooks, repeated tasks | 0.6 |
-| Terminals | Real terminals in the host, send text and keys, wait for a result, event stream | 0.3 |
+| Terminals | Real terminals in sessions, send text and keys, wait for a result, event stream | 0.3 |
 | Terminals | Programs report their state and how to resume, by the open sequences OSC 7501 and 7577 | 0.3 |
 | Guests | Pi, Claude Code, Codex and others through ACP, or in a plain terminal | 0.3 |
 | Automation | API that describes itself, JSON output, a skill that teaches agents to use it, MCP server | 0.3 |
@@ -119,10 +118,9 @@ may be reused with their notice.
 ## Questions answered by a small prototype before 0.2 and 0.3
 
 1. Local connection on Windows: named pipe with an access list for one user.
-2. Whether terminals should be held by a small separate process so that a host update does not end them.
-3. Terminal state in the host: which library, measured on memory with 50 sessions and on hostile input.
-4. Which guest agents can work inside our sandbox at all. This decides how much of point 2 above is true.
-5. Whether NVDA, VoiceOver and Orca read a terminal pane in the window. If not in Tauri, then Electron.
+2. Terminal state in the session: which library, measured on memory with 50 sessions and on hostile input.
+3. Which guest agents can work inside our sandbox at all. This decides how much of point 2 above is true.
+4. Whether NVDA, VoiceOver and Orca read a terminal pane in the window. If not in Tauri, then Electron.
 
 ## Sources, read on 2026-12-30
 

@@ -2506,6 +2506,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "vatra-guests"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "vatra-contracts",
+ "vatra-guard",
+ "vatra-sandbox",
+]
+
+[[package]]
+name = "vatra-host"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "vatra-contracts",
+]
+
+[[package]]
 name = "vatra-models"
 version = "0.1.0"
 dependencies = [
@@ -2533,6 +2557,17 @@ dependencies = [
  "thiserror",
  "vatra-contracts",
  "vatra-guard",
+]
+
+[[package]]
+name = "vatra-terminal"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "vatra-contracts",
 ]
 
 [[package]]

@@ -4,9 +4,11 @@
 
 pub mod effect;
 pub mod event;
+pub mod gateway;
 pub mod label;
 pub mod model;
 pub mod notice;
+pub mod session;
 pub mod tool;
 
 pub use effect::{
@@ -19,4 +21,5 @@ pub use model::{
     Stop, StreamEvent, Timing, Usage,
 };
 pub use notice::{Failure, LimitKind, Notice};
+pub use session::{Body, Session, SessionEvent, SessionInfo, SessionKind, SessionState};
 pub use tool::{ToolOutput, ToolSpec};

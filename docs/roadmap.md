@@ -1,12 +1,13 @@
 # Roadmap
 
-No dates. A release starts when the one before it has passed its gate. The feature map with details is in
+No dates. A release is published only when it and the ones before it have passed their gates. Building may
+start earlier: on 2026-12-30 the owner asked to go on with the next releases at once. The feature map with details is in
 [design/host-and-clients.md](design/host-and-clients.md).
 
 | Release | What a person gets | Gate |
 |---|---|---|
 | **0.1** (now) | A safe agent in the terminal | 0 leaks in 60 attacks, CI on three systems, a stranger can run it from the README |
-| **0.2** | Close the terminal, the work goes on. Several tasks at once, each in its worktree | 1,000 kills of the host lose no session and repeat no command; a sandboxed command cannot reach the host |
+| **0.2** | Close the terminal, the work goes on. Several tasks at once, each in its worktree | Killed sessions repeat no command and keep their history; a sandboxed command cannot reach a session |
 | **0.3** | Terminals and guest agents (Pi, Claude Code, Codex) in the same list. API for scripts | Hostile terminal output cannot approve or forge anything; 50 sessions within the memory limit |
 | **0.4** | The window: tabs, splits, review of changes. The website with downloads | Blind testers finish the same tasks as others with NVDA, VoiceOver and Orca; signed installers |
 | **0.5** | Phone, browser, other computers | A stolen or removed device can do nothing; no open port by default |

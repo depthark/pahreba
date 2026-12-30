@@ -152,7 +152,7 @@ pub struct ApprovalRequest {
 }
 
 /// What an edit removes and adds, or what is sent. Shown before an approval as foreign text.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Preview {
     pub removed: String,
     pub added: String,
