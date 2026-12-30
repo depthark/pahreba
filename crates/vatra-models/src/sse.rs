@@ -14,15 +14,22 @@ pub struct TooLong;
 impl Lines {
     /// Adds bytes and returns the data of all finished `data:` lines.
     pub fn push(&mut self, bytes: &[u8]) -> Result<Vec<String>, TooLong> {
+        // Only the new bytes can end a line. Searching the whole buffer again for every piece would
+        // let one very long line cost minutes.
+        let mut searched = self.buffer.len();
         self.buffer.extend_from_slice(bytes);
+        let mut start = 0;
         let mut out = Vec::new();
-        while let Some(end) = self.buffer.iter().position(|byte| *byte == b'\n') {
-            let line: Vec<u8> = self.buffer.drain(..=end).collect();
-            let line = String::from_utf8_lossy(&line);
+        while let Some(found) = self.buffer[searched..].iter().position(|byte| *byte == b'\n') {
+            let end = searched + found;
+            let line = String::from_utf8_lossy(&self.buffer[start..end]);
             if let Some(data) = line.trim_end().strip_prefix("data:") {
                 out.push(data.trim_start().to_owned());
             }
+            start = end + 1;
+            searched = start;
         }
+        self.buffer.drain(..start);
         if self.buffer.len() > MAX_LINE { Err(TooLong) } else { Ok(out) }
     }
 }

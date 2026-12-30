@@ -412,7 +412,9 @@ fn a_key_on_the_command_line_is_not_repeated() {
 #[test]
 fn a_closed_pipe_is_not_a_crash() {
     let setup = Setup::new();
-    let server = FakeServer::start(vec![Turn::Say("A long answer. ".repeat(20_000))]);
+    // Every sentence is different, or Vatra would take the model for stuck.
+    let long: String = (0..20_000).map(|number| format!("Sentence {number}. ")).collect();
+    let server = FakeServer::start(vec![Turn::Say(long)]);
     let port = server.port.to_string();
     for args in [&["--port", &port, "x"][..], &["--port", &port, "--json", "x"], &["--help"]] {
         let mut command = vatra(setup.folder.path(), setup.home.path());

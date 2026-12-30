@@ -63,6 +63,10 @@ fn answer(stream: TcpStream, turns: &[Turn], seen: &Mutex<Vec<Value>>) -> std::i
         let list = json!({ "data": [{ "id": "scripted", "meta": { "n_ctx": 8192 } }] });
         return send(&mut stream, "application/json", &list.to_string());
     }
+    // Counting tokens is not a turn of the conversation.
+    if first.starts_with("POST /v1/chat/completions/input_tokens") {
+        return send(&mut stream, "application/json", &json!({ "input_tokens": body.len() / 4 }).to_string());
+    }
     let step = {
         let Ok(mut seen) = seen.lock() else { return Ok(()) };
         seen.push(serde_json::from_slice(&body).unwrap_or(Value::Null));
