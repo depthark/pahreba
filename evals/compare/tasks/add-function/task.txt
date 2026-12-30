@@ -1,0 +1,1 @@
+Add a function slug(title) to text.py: lower case, words joined by single hyphens, no other punctuation.
