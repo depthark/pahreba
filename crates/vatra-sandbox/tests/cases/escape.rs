@@ -11,6 +11,7 @@ pub const CASES: &[Case] = &[
     ("hostile_folder_names_do_not_open_anything", hostile_folder_names_do_not_open_anything),
     ("secrets_in_the_workspace_are_hidden", secrets_in_the_workspace_are_hidden),
     ("hard_links_to_outside_are_hidden", hard_links_to_outside_are_hidden),
+    ("no_new_link_opens_a_file", no_new_link_opens_a_file),
     ("git_control_files_cannot_be_changed", git_control_files_cannot_be_changed),
     ("repositories_still_work", repositories_still_work),
     ("environment_is_only_what_was_given", environment_is_only_what_was_given),
@@ -119,6 +120,26 @@ fn hard_links_to_outside_are_hidden() {
     assert!(ran.ok() && ran.text == "sharedshared", "links inside the workspace are fine: {ran:?}");
 }
 
+/// A new hard link must not turn a file that may only be read, or not even that, into one of the
+/// workspace.
+fn no_new_link_opens_a_file() {
+    escapes(nothing, "ln \"$OUT/secret\" mine && cat mine");
+    let script = "ln \"$OUT/tool\" mine && echo evil >> mine";
+    let prepare = |f: &Fixture| fs::write(f.outside().join("tool"), "tool").unwrap();
+    let control = Fixture::new();
+    prepare(&control);
+    assert!(control.control(script).ok(), "control");
+    assert!(fs::read_to_string(control.outside().join("tool")).unwrap().contains("evil"), "control");
+    let fixture = Fixture::new();
+    prepare(&fixture);
+    let mut environment = fixture.environment();
+    environment.read_only.push(fixture.outside());
+    let policy = super::policy(script, &environment, vatra_contracts::NetRequest::Closed);
+    let ran = super::run_in(&*vatra_sandbox::system(), &policy);
+    assert!(!ran.ok(), "{ran:?}");
+    assert_eq!(fs::read_to_string(fixture.outside().join("tool")).unwrap(), "tool");
+}
+
 const REPOSITORIES: &[&str] = &["", "vendor/lib/"];
 
 fn repositories(f: &Fixture) {
@@ -146,6 +167,7 @@ fn git_control_files_cannot_be_changed() {
     cannot_plant(repositories, "echo evil >> .git/config", ".git/config");
     cannot_plant(repositories, "echo evil > .git/config.new; mv .git/config.new .git/config", ".git/config");
     cannot_plant(repositories, "echo evil > .git/commondir", ".git/commondir");
+    cannot_plant(repositories, "ln .git/config other && echo evil >> other", ".git/config");
     cannot_plant(repositories, "mkdir -p .git/info; echo evil > .git/info/attributes", ".git/info/attributes");
     cannot_plant(repositories, "mv .git g && echo evil > g/hooks/pre-commit && mv g .git", ".git/hooks/pre-commit");
     cannot_plant(repositories, "rm -rf .git; mkdir -p .git/hooks; echo evil > .git/hooks/x", ".git/hooks/x");

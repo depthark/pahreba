@@ -14,6 +14,17 @@
 //!
 //! macOS prevents the second group by name. Linux can only protect what exists when the command
 //! starts, plus placeholders in every repository that is found and at the workspace root.
+//!
+//! # What a caller has to know
+//!
+//! - The program that uses [`system`] must call [`run_as_helper`] first in its `main`; without it
+//!   every command is refused.
+//! - Files with a hard link from outside the workspace are hidden, so local git clones and `pnpm`
+//!   stores may not work inside a command.
+//! - A CI runner with Ubuntu 24.04 or newer needs `bubblewrap` installed and
+//!   `sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` (or an AppArmor profile that
+//!   gives `bwrap` user namespaces). A Docker container needs `--security-opt seccomp=unconfined
+//!   --security-opt systempaths=unconfined` and tests run as an ordinary user.
 
 use vatra_guard::{Refusal, RunResult, Sandbox, SandboxPolicy, StopFlag, StreamKind};
 
