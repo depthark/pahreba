@@ -202,13 +202,13 @@ pub enum Refusal {
 pub enum FromSession {
     Welcome {
         v: u32,
-        info: SessionInfo,
+        info: Box<SessionInfo>,
     },
     /// `seq` is missing for events that are not saved.
     Event {
         seq: Option<u64>,
         at_ms: u64,
-        event: SessionEvent,
+        event: Box<SessionEvent>,
     },
     Refused {
         why: Refusal,
@@ -253,7 +253,7 @@ mod tests {
         let text = serde_json::to_string(&ToSession::Say { text: "hi".into(), when: When::Now }).unwrap();
         assert_eq!(text, r#"{"type":"say","text":"hi","when":"now"}"#);
         let ask = SessionEvent::Ask { ask: 1, question: Question::Guest { title: "t".into(), detail: "d".into() } };
-        let text = serde_json::to_string(&FromSession::Event { seq: Some(1), at_ms: 2, event: ask }).unwrap();
+        let text = serde_json::to_string(&FromSession::Event { seq: Some(1), at_ms: 2, event: Box::new(ask) }).unwrap();
         assert!(text.contains(r#""event":{"type":"ask","ask":1,"question":{"from":"guest""#), "{text}");
         assert!(matches!(serde_json::from_str(&text).unwrap(), FromSession::Event { seq: Some(1), .. }));
     }
