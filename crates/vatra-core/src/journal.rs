@@ -1,10 +1,22 @@
 //! The journal: everything that happened, in order.
 //!
-//! CONTRACT: the public functions and [`Intent`] are changed only by the lead architect. This first
-//! version keeps entries in memory; the SQLite version keeps the same interface (decision 0008).
+//! CONTRACT: the public functions and [`Intent`] are changed only by the lead architect. Entries are
+//! kept in SQLite for tasks of a [`crate::Store`], and in memory for tests (decision 0008).
 
+use std::{fs::File, ops::Range, path::PathBuf};
+
+use rusqlite::Connection;
+use serde::Serialize;
+use serde_json::Value;
 use vatra_contracts::{Effect, Label, Record};
 use vatra_guard::Permit;
+
+use crate::{blobs::Blobs, chain};
+
+/// Put where [`vatra_guard::scan_secrets`] found something.
+pub(crate) const REMOVED: &str = "[secret removed by Vatra]";
+
+pub(crate) type Scan = fn(&str) -> Vec<Range<usize>>;
 
 /// A permitted effect that the journal has stored. Only [`Journal::begin`] makes one, and executing
 /// a tool uses it up.
@@ -47,9 +59,24 @@ pub enum JournalError {
     Write(String),
 }
 
+/// The part of a journal that is on disk. Dropping it frees the task's lock.
+#[derive(Debug)]
+pub(crate) struct Disk {
+    pub conn: Connection,
+    pub task: String,
+    pub folder: PathBuf,
+    pub _lock: File,
+}
+
 #[derive(Debug, Default)]
 pub struct Journal {
     entries: Vec<Entry>,
+    disk: Option<Disk>,
+    /// Internal entries of the journal in memory.
+    notes: Vec<(&'static str, Vec<u8>)>,
+    pub(crate) blobs: Blobs,
+    /// Replaced only by tests.
+    pub(crate) scan: Option<Scan>,
 }
 
 impl Journal {
@@ -58,12 +85,29 @@ impl Journal {
         Self::default()
     }
 
-    /// Stores a record and returns its number.
+    pub(crate) fn on_disk(disk: Disk, entries: Vec<Entry>) -> Self {
+        let blobs = Blobs::Folder(disk.folder.join("blobs"));
+        Self { entries, disk: Some(disk), blobs, ..Self::default() }
+    }
+
+    /// Stores a record and returns its number. Secrets are cut out of it first.
     ///
     /// # Errors
     /// When the record is not safely stored. The task must stop then.
     pub fn append(&mut self, record: Record, label: Label) -> Result<u64, JournalError> {
-        let seq = self.entries.len() as u64 + 1;
+        let mut value = serde_json::to_value(&record).map_err(write_error)?;
+        let (record, payload) = if self.redact_value(&mut value) {
+            let payload = serde_json::to_vec(&value).map_err(write_error)?;
+            (serde_json::from_value(value).map_err(write_error)?, payload)
+        } else {
+            (record, serde_json::to_vec(&value).map_err(write_error)?)
+        };
+        let seq = match &mut self.disk {
+            Some(disk) => {
+                chain::append(&mut disk.conn, &disk.task, chain::RECORD, label, &payload).map_err(write_error)?
+            }
+            None => self.entries.len() as u64 + 1,
+        };
         self.entries.push(Entry { seq, label, record });
         Ok(seq)
     }
@@ -82,4 +126,83 @@ impl Journal {
     pub fn entries(&self) -> &[Entry] {
         &self.entries
     }
+
+    /// Stores data for undo and recovery, covered by the same hash chain.
+    pub(crate) fn note(&mut self, kind: &'static str, data: &impl Serialize) -> Result<(), JournalError> {
+        let payload = serde_json::to_vec(data).map_err(write_error)?;
+        match &mut self.disk {
+            Some(disk) => {
+                chain::append(&mut disk.conn, &disk.task, kind, Label::EMPTY, &payload).map_err(write_error)?;
+            }
+            None => self.notes.push((kind, payload)),
+        }
+        Ok(())
+    }
+
+    pub(crate) fn notes(&self, kind: &str) -> Result<Vec<Vec<u8>>, JournalError> {
+        Ok(match &self.disk {
+            Some(disk) => chain::rows(&disk.conn, Some(&disk.task), kind)
+                .map_err(write_error)?
+                .into_iter()
+                .map(|row| row.payload)
+                .collect(),
+            None => self.notes.iter().filter(|(k, _)| *k == kind).map(|(_, payload)| payload.clone()).collect(),
+        })
+    }
+
+    /// Vatra's data folder, when there is one.
+    pub(crate) fn folder(&self) -> Option<PathBuf> {
+        self.disk.as_ref().map(|disk| disk.folder.clone())
+    }
+
+    pub(crate) fn redact(&self, text: &str) -> String {
+        redact(text, self.scan.unwrap_or(vatra_guard::scan_secrets))
+    }
+
+    /// Cuts secrets out of every string of a record. Says whether something was cut.
+    fn redact_value(&self, value: &mut Value) -> bool {
+        match value {
+            Value::String(text) => {
+                let clean = self.redact(text);
+                let changed = clean != *text;
+                *text = clean;
+                changed
+            }
+            Value::Array(items) => items.iter_mut().fold(false, |cut, item| self.redact_value(item) | cut),
+            Value::Object(map) => map.values_mut().fold(false, |cut, item| self.redact_value(item) | cut),
+            _ => false,
+        }
+    }
+}
+
+fn write_error(error: impl std::fmt::Display) -> JournalError {
+    JournalError::Write(error.to_string())
+}
+
+/// Replaces every found range. Ranges may overlap or cut a character in half.
+pub(crate) fn redact(text: &str, scan: Scan) -> String {
+    let mut ranges = scan(text);
+    if ranges.is_empty() {
+        return text.to_owned();
+    }
+    ranges.sort_by_key(|range| range.start);
+    let mut out = String::new();
+    let mut kept_from = 0;
+    for range in ranges {
+        let mut start = range.start.min(text.len());
+        let mut end = range.end.min(text.len());
+        while !text.is_char_boundary(start) {
+            start -= 1;
+        }
+        while !text.is_char_boundary(end) {
+            end += 1;
+        }
+        if start >= kept_from {
+            out.push_str(text.get(kept_from..start).unwrap_or_default());
+            out.push_str(REMOVED);
+        }
+        kept_from = kept_from.max(end);
+    }
+    out.push_str(text.get(kept_from..).unwrap_or_default());
+    out
 }
