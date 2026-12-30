@@ -1,8 +1,18 @@
 //! The core: agent loop, journal and tools. It has no rights of its own (decision 0004).
 #![forbid(unsafe_code)]
 
+mod act;
 pub mod agent;
+mod blobs;
+mod chain;
+mod files;
 pub mod journal;
+mod locks;
+mod resume;
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "a failed step must fail the test")]
+mod secret_tests;
+mod snapshot;
 pub mod store;
 pub mod tool;
 pub mod tools;

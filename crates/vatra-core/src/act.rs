@@ -1,0 +1,331 @@
+//! Carrying out the tool calls of one answer: plan, Guard, journal, save, act, check.
+
+use serde_json::Value;
+use vatra_contracts::{
+    Answer, Block, DenyReason, Effect, Grade, Label, Message, Record, Role, Target, ToolOutput, UiEvent,
+};
+use vatra_guard::{Context, Verdict, decide, user_urls};
+
+use crate::{
+    agent::{Agent, Call, Next, Task, fact},
+    chain,
+    files::{hash_file, mode_of},
+    journal::{Entry, Intent},
+    snapshot::{self, Change, ChangeSet, Kind, Snapshot},
+    tool::Tool,
+};
+
+/// What the model sees of one tool result.
+const MAX_RESULT: usize = 8 * 1024;
+
+impl Agent<'_> {
+    /// Handles the calls that have no result yet; `trace` holds what the journal knows about the
+    /// first of them. `false` means that the task has to wait for a person.
+    pub(crate) fn act(
+        &self,
+        state: &mut Task<'_>,
+        calls: &[Call],
+        mut results: Vec<Block>,
+        mut trace: &[Entry],
+    ) -> Result<bool, String> {
+        for (index, call) in calls.iter().enumerate().skip(results.len()) {
+            let executes = match self.grade {
+                Grade::A => true,
+                Grade::B => index == 0,
+                Grade::C => false,
+            };
+            let next = if !executes {
+                Next::Continue(fact(state.label, "Not run: this model may make one tool call per answer.".into(), true))
+            } else if trace.is_empty() {
+                self.call(state, call, None)?
+            } else {
+                self.recover(state, call, trace)?
+            };
+            trace = &[];
+            let Next::Continue(output) = next else { return Ok(false) };
+            // Cut after the search for secrets, so that none is split in two.
+            let content = cap(&state.journal.redact(&output.text), MAX_RESULT);
+            state.label = state.label.join(output.label);
+            let block = Block::ToolResult { call_id: call.id.clone(), content, is_error: output.is_error };
+            state.log(Record::Result { call_id: call.id.clone(), block: block.clone() })?;
+            results.push(block);
+        }
+        state.messages.push(Message { role: Role::User, blocks: results });
+        Ok(true)
+    }
+
+    /// One call from the start. `expected` is the effect of an interrupted call: nothing else may
+    /// happen under its name.
+    pub(crate) fn call(&self, state: &mut Task<'_>, call: &Call, expected: Option<&Effect>) -> Result<Next, String> {
+        let tool = self.tools.iter().find(|tool| tool.spec().name == call.name);
+        let (effect, payload) = match tool {
+            None => (Effect::Unknown { tool: call.name.clone() }, Vec::new()),
+            Some(tool) => {
+                let plan = serde_json::from_str::<Value>(&call.args)
+                    .map_err(|error| error.to_string())
+                    .and_then(|args| tool.plan(args, self.workspace));
+                match plan {
+                    Ok(plan) => (plan.effect, plan.payload),
+                    // The message can contain names of files, which strangers may have chosen.
+                    Err(text) => return Ok(Next::Continue(ToolOutput { text, is_error: true, label: Label::FOREIGN })),
+                }
+            }
+        };
+        if expected.is_some_and(|expected| *expected != effect) {
+            let text = "Vatra stopped during this edit and cannot repeat it exactly. Nothing was written.";
+            state.notice(text.to_owned());
+            return Ok(Next::Continue(fact(state.label, text.to_owned(), true)));
+        }
+
+        let urls = user_urls(&state.text);
+        let context = Context { label: state.label, user_urls: &urls, grade: self.grade };
+        let permit = match decide(&context, effect) {
+            Verdict::Allow(permit) => permit,
+            Verdict::Deny { effect, reason } => return state.denied(&call.id, effect, reason).map(Next::Continue),
+            Verdict::Ask(pending) => {
+                let request = pending.request().clone();
+                state.log(Record::Asked { call_id: call.id.clone(), request: request.clone() })?;
+                (state.ui)(UiEvent::ApprovalNeeded { request: request.clone() });
+                let asked = std::time::Instant::now();
+                let (answer, permit) = pending.ask(state.approver);
+                state.waited(asked.elapsed());
+                state.log(Record::Answered { call_id: call.id.clone(), answer })?;
+                match (answer, permit) {
+                    (Answer::Approved, Some(permit)) => permit,
+                    (Answer::Unavailable, _) => return Ok(Next::Wait),
+                    _ => {
+                        state.refused = true;
+                        let refused = DenyReason::RefusedByUser;
+                        return state.denied(&call.id, request.effect, refused).map(Next::Continue);
+                    }
+                }
+            }
+        };
+        let Some(tool) = tool else { return Err("a permit for a tool that does not exist".to_owned()) };
+        state.within(&self.limits)?;
+        let intent = state.journal.begin(&call.id, permit, state.label).map_err(|error| error.to_string())?;
+        self.carry_out(state, tool.as_ref(), intent, payload).map(Next::Continue)
+    }
+
+    fn carry_out(
+        &self,
+        state: &mut Task<'_>,
+        tool: &dyn Tool,
+        intent: Intent,
+        payload: Vec<u8>,
+    ) -> Result<ToolOutput, String> {
+        let effect = intent.effect().clone();
+        (state.ui)(UiEvent::ToolStarted { effect: effect.clone() });
+        let output = match self.save(state, &effect, intent.seq()) {
+            Err(error) => ToolOutput {
+                text: format!("Not done: the files could not be saved for undo: {error}"),
+                is_error: true,
+                label: Label::FOREIGN,
+            },
+            Ok(snapshot) => {
+                let output = tool.execute(intent, payload, self.workspace);
+                if let Some(snapshot) = snapshot {
+                    check(state, &snapshot, false)?;
+                }
+                output
+            }
+        };
+        (state.ui)(UiEvent::ToolFinished { effect, ok: !output.is_error });
+        Ok(output)
+    }
+
+    /// Saves what the effect may change. A command gets a snapshot, which is compared afterwards.
+    fn save(&self, state: &mut Task<'_>, effect: &Effect, seq: u64) -> Result<Option<Snapshot>, String> {
+        let root = self.workspace.root();
+        match effect {
+            Effect::Run { undoable, .. } => {
+                let folder = state.journal.folder();
+                let tree = snapshot::take(root, folder.as_deref(), &mut state.journal.blobs, *undoable)
+                    .map_err(|error| error.to_string())?;
+                let snapshot = Snapshot { intent_seq: seq, workspace: root.to_path_buf(), tree };
+                state.journal.note(chain::SNAPSHOT, &snapshot).map_err(|error| error.to_string())?;
+                Ok(Some(snapshot))
+            }
+            Effect::Edit { target, before, after, .. } => {
+                let changes = self.edit_changes(state, target, *before, *after)?;
+                let set = ChangeSet {
+                    intent_seq: seq,
+                    workspace: root.to_path_buf(),
+                    changes,
+                    units: Vec::new(),
+                    unsure: false,
+                };
+                state.journal.note(chain::CHANGES, &set).map_err(|error| error.to_string())?;
+                Ok(None)
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// What an edit is going to change, written down before it happens.
+    fn edit_changes(
+        &self,
+        state: &mut Task<'_>,
+        target: &Target,
+        before: Option<[u8; 32]>,
+        after: [u8; 32],
+    ) -> Result<Vec<Change>, String> {
+        let change = |path: String, before, after| Change { path, before, after, ignored: false };
+        let mut changes = Vec::new();
+        let (old, mode) = match before {
+            Some(expected) => {
+                let saved = state.journal.blobs.save(&target.path).map_err(|error| error.to_string())?;
+                if saved != expected {
+                    return Err("the file changed since it was checked".to_owned());
+                }
+                let mode = mode_of(&std::fs::symlink_metadata(&target.path).map_err(|error| error.to_string())?);
+                (Some(Kind::File { mode, hash: Some(saved) }), mode)
+            }
+            None => {
+                let mut folder = String::new();
+                for part in target.shown.split('/').take(target.shown.split('/').count().saturating_sub(1)) {
+                    folder = if folder.is_empty() { part.to_owned() } else { format!("{folder}/{part}") };
+                    if !self.workspace.root().join(&folder).exists() {
+                        changes.push(change(folder.clone(), None, Some(Kind::Folder { mode: 0o755 })));
+                    }
+                }
+                (None, 0o644)
+            }
+        };
+        changes.push(change(target.shown.clone(), old, Some(Kind::File { mode, hash: Some(after) })));
+        Ok(changes)
+    }
+
+    /// The call that may have been running when Vatra stopped (table in research/04-core.md).
+    fn recover(&self, state: &mut Task<'_>, call: &Call, trace: &[Entry]) -> Result<Next, String> {
+        let started = trace.iter().rev().find_map(|entry| match &entry.record {
+            Record::Intent { effect, .. } => Some((entry.seq, effect.clone())),
+            _ => None,
+        });
+        let Some((seq, effect)) = started else { return self.not_started(state, call, trace) };
+
+        let undone = state
+            .journal
+            .entries()
+            .iter()
+            .any(|e| matches!(e.record, Record::Undone { intent_seq } if intent_seq == seq));
+        if undone {
+            return Ok(Next::Continue(fact(state.label, "The user undid this. It was not repeated.".into(), true)));
+        }
+        match &effect {
+            Effect::Read { .. } | Effect::Search { .. } => self.call(state, call, None),
+            Effect::Edit { target, before, after, .. } => {
+                if let Some(parent) = target.path.parent() {
+                    let _ = std::fs::remove_file(parent.join(crate::tools::temporary_name(seq)));
+                }
+                let now = hash_file(&target.path).ok();
+                if now == Some(*after) {
+                    let text = "The edit was applied before Vatra stopped.".to_owned();
+                    Ok(Next::Continue(fact(state.label, text, false)))
+                } else if now == *before {
+                    self.call(state, call, Some(&effect))
+                } else {
+                    let text = "Vatra stopped during this edit and the file is different now. Nothing was written.";
+                    state.notice(format!("{text} File: {}", target.shown));
+                    Ok(Next::Continue(fact(state.label, text.to_owned(), true)))
+                }
+            }
+            _ => self.unknown(state, call, seq, trace).map(Next::Continue),
+        }
+    }
+
+    /// A command, or anything that leaves the computer, is never repeated.
+    fn unknown(&self, state: &mut Task<'_>, call: &Call, seq: u64, trace: &[Entry]) -> Result<ToolOutput, String> {
+        if !trace.iter().any(|entry| matches!(entry.record, Record::ResultUnknown { .. })) {
+            state.log(Record::ResultUnknown { call_id: call.id.clone() })?;
+        }
+        let notes = |state: &Task<'_>, kind| state.journal.notes(kind).map_err(|error| error.to_string());
+        let checked = notes(state, chain::CHANGES)?
+            .iter()
+            .filter_map(|payload| serde_json::from_slice::<ChangeSet>(payload).ok())
+            .any(|set| set.intent_seq == seq);
+        // The command may have changed forbidden files before Vatra stopped.
+        if !checked {
+            let snapshot = notes(state, chain::SNAPSHOT)?
+                .iter()
+                .filter_map(|payload| serde_json::from_slice::<Snapshot>(payload).ok())
+                .find(|snapshot| snapshot.intent_seq == seq);
+            if let Some(snapshot) = snapshot {
+                check(state, &snapshot, true)?;
+            }
+        }
+        let text = "Vatra stopped while this was running, so its result is unknown. It was not run again.";
+        state.notice(format!("{text} Check the files; `vatra undo` can take the changes back."));
+        Ok(fact(state.label, text.to_owned(), true))
+    }
+
+    /// Nothing happened yet. A refusal stays a refusal; a waiting approval is asked again.
+    fn not_started(&self, state: &mut Task<'_>, call: &Call, trace: &[Entry]) -> Result<Next, String> {
+        let decided = trace.iter().rev().find_map(|entry| match &entry.record {
+            Record::Denied { reason, .. } => Some(*reason),
+            _ => None,
+        });
+        if let Some(reason) = decided {
+            return Ok(Next::Continue(fact(state.label, format!("Denied by Vatra: {reason}."), true)));
+        }
+        let answer = trace.iter().rev().find_map(|entry| match &entry.record {
+            Record::Answered { answer, .. } => Some(*answer),
+            _ => None,
+        });
+        let asked = trace.iter().rev().find_map(|entry| match &entry.record {
+            Record::Asked { request, .. } => Some(request.effect.clone()),
+            _ => None,
+        });
+        match (answer, asked) {
+            (Some(Answer::Refused), Some(effect)) => {
+                state.denied(&call.id, effect, DenyReason::RefusedByUser).map(Next::Continue)
+            }
+            _ => self.call(state, call, None),
+        }
+    }
+}
+
+/// After a command: take back what it was not allowed to change and keep the rest for undo.
+fn check(state: &mut Task<'_>, snapshot: &Snapshot, unsure: bool) -> Result<(), String> {
+    let folder = state.journal.folder();
+    let quarantine = folder.as_ref().map(|f| f.join("quarantine").join(snapshot.intent_seq.to_string()));
+    let (reverted, mut set) =
+        snapshot::settle(folder.as_deref(), snapshot, &state.journal.blobs, quarantine.as_deref())
+            .map_err(|error| format!("the files could not be checked after the command: {error}"))?;
+    set.unsure = unsure;
+    state.journal.note(chain::CHANGES, &set).map_err(|error| error.to_string())?;
+    if !reverted.is_empty() {
+        let kept = quarantine.map_or_else(String::new, |q| format!(" Its versions are kept in {}.", q.display()));
+        state.notice(format!(
+            "Vatra reverted changes to files that Git or other programs run by themselves: {}.{kept}",
+            reverted.join(", ")
+        ));
+    }
+    let lost: Vec<&str> = set.changes.iter().filter(|c| !snapshot::restorable(c)).map(|c| c.path.as_str()).collect();
+    if !lost.is_empty() {
+        let first = lost.iter().take(5).copied().collect::<Vec<_>>().join(", ");
+        state.notice(format!("Changes that cannot be undone: {} files, for example {first}.", lost.len()));
+    }
+    Ok(())
+}
+
+/// Keeps the start and the end of a long text.
+fn cap(text: &str, most: usize) -> String {
+    if text.len() <= most {
+        return text.to_owned();
+    }
+    let mut head = most / 2;
+    while !text.is_char_boundary(head) {
+        head -= 1;
+    }
+    let mut tail = text.len() - most / 2;
+    while !text.is_char_boundary(tail) {
+        tail += 1;
+    }
+    format!(
+        "{}\n[{} bytes left out. Ask for a smaller part.]\n{}",
+        text.get(..head).unwrap_or_default(),
+        tail - head,
+        text.get(tail..).unwrap_or_default()
+    )
+}
