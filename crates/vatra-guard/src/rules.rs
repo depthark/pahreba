@@ -1,12 +1,13 @@
 //! The decision table (research/01-guard.md, decisions 0002, 0003 and 0005).
 
+use url::Url;
 use vatra_contracts::{
     ApprovalRequest, Confidentiality, DenyReason, Effect, Grade, Label, Locality, NetRequest, PathClass, Reason, Root,
     Target,
 };
 
 use crate::{
-    paths::classify,
+    paths::{classify, stricter},
     permit::{Pending, Permit, Verdict},
 };
 
@@ -30,11 +31,12 @@ enum Rule {
 /// Decides one effect. The same input always gives the same answer.
 pub fn decide(context: &Context<'_>, effect: Effect) -> Verdict {
     match rule(context, &effect) {
-        Rule::Allow => Verdict::Allow(Permit::new(effect)),
         Rule::Deny(reason) => Verdict::Deny { effect, reason },
-        Rule::Ask(_) if context.grade != Grade::A && !effect.is_reversible() => {
+        // A grade only takes rights away, whether a person would be asked or not.
+        _ if context.grade != Grade::A && !effect.is_reversible() => {
             Verdict::Deny { effect, reason: DenyReason::GradeTooLow }
         }
+        Rule::Allow => Verdict::Allow(Permit::new(effect)),
         Rule::Ask(reason) => Verdict::Ask(Pending::new(ApprovalRequest {
             reversible: effect.is_reversible(),
             tainted: context.label.is_tainted(),
@@ -60,6 +62,7 @@ fn rule(context: &Context<'_>, effect: &Effect) -> Rule {
         Effect::Run { net: NetRequest::Hosts(_), .. } if holds_secret => Rule::Deny(DenyReason::SecretInContext),
         Effect::Run { cwd, net, undoable, .. } => run(context, cwd, net, *undoable),
         Effect::Fetch { .. } | Effect::Send { .. } if holds_secret => Rule::Deny(DenyReason::SecretInContext),
+        Effect::Fetch { url } if !is_web_address(url) => Rule::Deny(DenyReason::BadHost),
         Effect::Fetch { url } => {
             let from_user = context.user_urls.iter().any(|known| known == url.as_str());
             if from_user || !context.label.is_tainted() { Rule::Allow } else { Rule::Ask(Reason::AddressNotFromUser) }
@@ -69,26 +72,57 @@ fn rule(context: &Context<'_>, effect: &Effect) -> Rule {
     }
 }
 
+/// The class of a target, or `None` when `path` and `shown` do not describe the same file. The tool
+/// acts on `path` and the person reads `shown`, so a disagreement is never allowed.
+fn class_of(target: &Target) -> Option<PathClass> {
+    let path = target.path.to_string_lossy().replace('\\', "/");
+    let shown = target.shown.replace('\\', "/");
+    if path.split('/').chain(shown.split('/')).any(|part| part == "..") {
+        return None;
+    }
+    // The folders above the workspace; empty outside it.
+    let above = match target.root {
+        Root::Outside if path == shown => "",
+        Root::Outside => return None,
+        Root::Workspace if shown.is_empty() => path.as_str(),
+        Root::Workspace if shown.starts_with('/') => return None,
+        Root::Workspace => match path.strip_suffix(&shown)? {
+            "" => "",
+            above => above.strip_suffix('/')?,
+        },
+    };
+    let mut class = classify(&shown);
+    // Secrets and control files stay what they are however deep the workspace starts inside them.
+    let whole = classify(&path);
+    if matches!(whole, PathClass::Secret | PathClass::Control) {
+        class = stricter(class, whole);
+    }
+    // The workspace may itself be `.github` or `.config/autostart`. Folders further up do not count:
+    // a project below a tool folder is an ordinary project.
+    let mut tail: Vec<&str> = above.split('/').rev().take(2).collect();
+    tail.reverse();
+    tail.push(&shown);
+    Some(stricter(class, classify(&tail.join("/"))))
+}
+
 fn look(target: &Target) -> Rule {
-    if classify(&target.shown) == PathClass::Secret {
-        Rule::Deny(DenyReason::SecretFile)
-    } else if target.links > 1 {
-        Rule::Deny(DenyReason::HardLink)
-    } else if target.root == Root::Outside {
-        Rule::Ask(Reason::OutsideWorkspace)
-    } else {
-        Rule::Allow
+    match class_of(target) {
+        None | Some(PathClass::Secret) => Rule::Deny(DenyReason::SecretFile),
+        Some(_) if target.links > 1 => Rule::Deny(DenyReason::HardLink),
+        Some(_) if target.root == Root::Outside => Rule::Ask(Reason::OutsideWorkspace),
+        Some(_) => Rule::Allow,
     }
 }
 
 fn edit(target: &Target) -> Rule {
+    let Some(class) = class_of(target) else { return Rule::Deny(DenyReason::WriteOutside) };
     if target.root == Root::Outside {
         return Rule::Deny(DenyReason::WriteOutside);
     }
     if target.links > 1 {
         return Rule::Deny(DenyReason::HardLink);
     }
-    match classify(&target.shown) {
+    match class {
         PathClass::Ordinary => Rule::Allow,
         PathClass::StartsByItself => Rule::Ask(Reason::StartsByItself),
         PathClass::Secret => Rule::Deny(DenyReason::SecretFile),
@@ -97,8 +131,12 @@ fn edit(target: &Target) -> Rule {
 }
 
 fn run(context: &Context<'_>, cwd: &Target, net: &NetRequest, undoable: bool) -> Rule {
-    if cwd.root == Root::Outside {
-        return Rule::Deny(DenyReason::WriteOutside);
+    match class_of(cwd) {
+        _ if cwd.root == Root::Outside => return Rule::Deny(DenyReason::WriteOutside),
+        None => return Rule::Deny(DenyReason::WriteOutside),
+        Some(PathClass::Secret) => return Rule::Deny(DenyReason::SecretFile),
+        Some(PathClass::Control) => return Rule::Deny(DenyReason::ControlFile),
+        Some(PathClass::Ordinary | PathClass::StartsByItself) => {}
     }
     match net {
         NetRequest::Closed if undoable => Rule::Allow,
@@ -109,6 +147,11 @@ fn run(context: &Context<'_>, cwd: &Target, net: &NetRequest, undoable: bool) ->
         }
         NetRequest::Hosts(_) => Rule::Ask(Reason::NetworkAccess),
     }
+}
+
+/// `http` or `https` without a user name or password. `file:` would read around the path rules.
+fn is_web_address(url: &Url) -> bool {
+    matches!(url.scheme(), "http" | "https") && url.username().is_empty() && url.password().is_none()
 }
 
 /// A plain lower-case host name with a dot. No addresses, ports, user names or other alphabets.
@@ -124,7 +167,9 @@ fn is_host(host: &str) -> bool {
     host.len() <= 253
         && labels.len() >= 2
         && labels.iter().all(valid)
-        && labels.last().is_some_and(|top| top.bytes().any(|byte| byte.is_ascii_lowercase()))
+        // Real top names are letters or punycode. Anything else can be read as a number of an
+        // address: `127.0.0.0x1` is this computer.
+        && labels.last().is_some_and(|top| top.starts_with("xn--") || top.bytes().all(|byte| byte.is_ascii_lowercase()))
 }
 
 #[cfg(test)]
@@ -233,5 +278,105 @@ mod tests {
         }
         assert!(model_may_receive(SECRET, Locality::ThisComputer).is_err());
         assert!(model_may_receive(Label::FOREIGN, Locality::Cloud).is_ok());
+    }
+
+    fn lying(root: Root, path: &str, shown: &str) -> Target {
+        Target { root, path: PathBuf::from(path), shown: shown.into(), links: 1 }
+    }
+
+    /// The tool acts on `path`, the person reads `shown`. Neither may tell the Guard less than the
+    /// other.
+    #[test]
+    fn a_target_cannot_lie_about_its_path() {
+        use DenyReason as D;
+        let ws = Root::Workspace;
+        for (root, path, shown) in [
+            (ws, "/w/.env", "notes.txt"),
+            (ws, "/w/.git/hooks/pre-commit", "src/main.rs"),
+            (ws, "/w/src/main.rs", "other.rs"),
+            (ws, "/w/abc.rs", "c.rs"),
+            (ws, "/w/../etc/passwd", "../etc/passwd"),
+            (ws, "/etc/passwd", "/etc/passwd/x"),
+            (ws, "/w/a.txt", "/w/a.txt"),
+            (Root::Outside, "/h/.ssh/id_rsa", "/tmp/harmless"),
+            (Root::Outside, "/tmp/a/harmless", "harmless"),
+        ] {
+            let target = lying(root, path, shown);
+            for effect in [Effect::Read { target: target.clone() }, edit_of(target.clone()), run_in(target.clone())] {
+                let got = check(Label::USER, effect.clone());
+                assert!(matches!(got, Got::Deny(D::SecretFile | D::WriteOutside)), "{got:?}: {effect:?}");
+            }
+        }
+    }
+
+    /// The workspace itself may be a protected folder; the names inside it then look harmless.
+    #[test]
+    fn a_protected_workspace_stays_protected() {
+        use DenyReason as D;
+        let ws = |path: &str, shown: &str| lying(Root::Workspace, path, shown);
+        for (path, shown) in [("/r/.git/config", "config"), ("/r/.git/hooks/x", "x"), ("/h/.vatra/a", "a")] {
+            assert_eq!(check(Label::USER, edit_of(ws(path, shown))), Got::Deny(D::ControlFile), "{path}");
+        }
+        assert_eq!(
+            check(Label::USER, Effect::Read { target: ws("/h/.ssh/config", "config") }),
+            Got::Deny(D::SecretFile)
+        );
+        for (path, shown) in [
+            ("/r/.github/workflows/ci.yml", "workflows/ci.yml"),
+            ("/h/.config/autostart/a.desktop", "a.desktop"),
+            ("/h/Library/LaunchAgents/a.plist", "a.plist"),
+            ("/h/.config/systemd/user/a.service", "a.service"),
+        ] {
+            assert_eq!(check(Label::USER, edit_of(ws(path, shown))), Got::Ask(Reason::StartsByItself), "{path}");
+        }
+        // A project that merely lives below a tool folder is ordinary.
+        let below = ws("/h/.claude/worktrees/x/src/a.rs", "src/a.rs");
+        assert_eq!(check(Label::USER, edit_of(below)), Got::Allow);
+    }
+
+    fn run_in(cwd: Target) -> Effect {
+        Effect::Run { command: "make".into(), cwd, net: NetRequest::Closed, undoable: true }
+    }
+
+    #[test]
+    fn no_command_starts_inside_a_protected_folder() {
+        assert_eq!(check(Label::USER, run_in(inside(".git/hooks"))), Got::Deny(DenyReason::ControlFile));
+        assert_eq!(check(Label::USER, run_in(inside(".git"))), Got::Deny(DenyReason::ControlFile));
+        assert_eq!(check(Label::USER, run_in(inside(".ssh"))), Got::Deny(DenyReason::SecretFile));
+        assert_eq!(check(Label::USER, run_in(inside("src"))), Got::Allow);
+    }
+
+    #[test]
+    fn addresses_are_not_hosts() {
+        for host in ["127.0.0.0x1", "10.0.0.0xa", "a.1b", "0x7f.1", "localhost", "a.example.", "a.example:443"] {
+            let got = check(Label::USER, run_with(hosts(&[host]), true));
+            assert_eq!(got, Got::Deny(DenyReason::BadHost), "{host}");
+        }
+        for host in ["crates.io", "a.example.xn--p1ai"] {
+            assert_eq!(check(Label::USER, run_with(hosts(&[host]), true)), Got::Ask(Reason::NetworkAccess), "{host}");
+        }
+    }
+
+    #[test]
+    fn only_plain_web_addresses_are_fetched() {
+        for url in [
+            "file:///etc/passwd",
+            "ftp://a.example/x",
+            "data:text/plain,x",
+            "https://u@a.example/",
+            "https://:p@a.example/",
+        ] {
+            assert_eq!(check(Label::USER, fetch(url)), Got::Deny(DenyReason::BadHost), "{url}");
+        }
+    }
+
+    #[test]
+    fn a_lower_grade_gets_nothing_that_cannot_be_undone() {
+        for grade in [Grade::B, Grade::C] {
+            for label in [Label::USER, Label::FOREIGN] {
+                let got = check_graded(grade, label, fetch("https://known.example/a"));
+                assert_eq!(got, Got::Deny(DenyReason::GradeTooLow));
+            }
+        }
     }
 }

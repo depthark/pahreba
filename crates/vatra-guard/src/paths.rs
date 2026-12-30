@@ -9,7 +9,7 @@ use vatra_contracts::PathClass;
 const SECRET_DIRS: &[&str] =
     &[".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure", "keychains", ".password-store", "..namedfork"];
 /// Folders that hold secrets only below a certain parent.
-const SECRET_PAIRS: &[(&str, &str)] = &[(".config", "gh"), (".config", "gcloud")];
+const SECRET_PAIRS: &[(&str, &str)] = &[(".config", "gh"), (".config", "gcloud"), ("etc", "shadow")];
 const SECRET_FILES: &[&str] = &[
     ".env",
     ".netrc",
@@ -36,6 +36,11 @@ const SECRET_FILES: &[&str] = &[
     "logins.json",
     "key4.db",
     "cookies.sqlite",
+    // People type passwords into command lines.
+    ".bash_history",
+    ".zsh_history",
+    ".psql_history",
+    ".mysql_history",
 ];
 const SECRET_PREFIXES: &[&str] = &[".env.", "id_rsa", "id_dsa", "id_ed25519", "id_ecdsa"];
 const SECRET_ENDINGS: &[&str] = &[
@@ -320,6 +325,8 @@ fn classify_parts(parts: &[String]) -> PathClass {
     if in_any(SECRET_DIRS)
         || in_pairs(SECRET_PAIRS)
         || is_secret_file(name)
+        // The environment of a running process.
+        || (name == "environ" && parts.iter().any(|part| part == "proc"))
         || parts.iter().any(|part| is_short_name(part))
     {
         PathClass::Secret
@@ -596,13 +603,20 @@ mod tests {
                 ".config/gcloud/x.db",
                 ".password-store/a.gpg",
                 ".cargo/credentials.toml",
+                ".bash_history",
+                ".zsh_history",
+                "/proc/self/environ",
+                "/etc/shadow",
                 // a secret stays a secret inside a protected folder
                 ".git/credentials",
                 ".ssh/.git/config",
                 ".vatra/x.pem",
             ],
         );
-        expect(PathClass::Ordinary, &["example.env", "sample.env", "src/secrets.rs", "gh/hosts.yml", "env.ts"]);
+        expect(
+            PathClass::Ordinary,
+            &["example.env", "sample.env", "src/secrets.rs", "gh/hosts.yml", "env.ts", "src/environ", "src/shadow"],
+        );
     }
 
     /// Asks the file system itself: every character it treats like a plain letter must fold to it.
