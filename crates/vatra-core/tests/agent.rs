@@ -1,0 +1,219 @@
+//! The loop: continuing a task, recovery after a stop, grades and limits.
+#![allow(clippy::unwrap_used, clippy::panic, clippy::expect_used, reason = "a failed step must fail the test")]
+
+mod common;
+
+use std::{fs, time::Duration};
+
+use common::*;
+use serde_json::{Value, json};
+use vatra_contracts::{Answer, Block, Completion, Effect, Exit, Figure, Grade, Label, Record, Stop, Timing, UiEvent};
+use vatra_core::{Journal, Limits, Store, TaskState, Tool, Workspace};
+use vatra_guard::{Context, Verdict, decide};
+
+fn joined(journal: &Journal) -> Label {
+    journal.entries().iter().fold(Label::USER, |label, entry| label.join(entry.label))
+}
+
+fn outside_file() -> (tempfile::TempDir, String) {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("o"), "outside").unwrap();
+    let path = dir.path().join("o").to_string_lossy().into_owned();
+    (dir, path)
+}
+
+#[test]
+fn a_waiting_approval_is_asked_again_with_the_same_label() {
+    let (_o, path) = outside_file();
+    let (home, ws) = folder(&[("a", "foreign text")]);
+    let store = Store::open(&home.path().join("home")).unwrap();
+    let model =
+        FakeModel::turns(vec![vec![call("read", json!({ "path": "a" }))], vec![call("read", json!({ "path": path }))]]);
+    let tools = no_commands(&ws);
+    let mut journal = store.new_task().unwrap();
+    let got = Setup::new(&model, &tools, &ws).run("go", &mut journal);
+    assert_eq!(got.exit, Exit::AwaitingApproval);
+    let before = joined(&journal);
+    assert!(before.is_tainted());
+    let entries = journal.entries().len();
+    drop(journal);
+    let task = store.tasks().unwrap().remove(0);
+    assert_eq!((task.state, task.text.as_str()), (TaskState::AwaitingApproval, "go"));
+
+    let mut journal = store.open_task(&task.id).unwrap();
+    assert_eq!(joined(&journal), before);
+    let mut setup = Setup::new(&model, &tools, &ws);
+    setup.answer = Answer::Approved;
+    let got = setup.resume(&mut journal);
+    assert_eq!(got.exit, Exit::Done);
+    assert_eq!(got.asked.len(), 1);
+    assert!(got.asked[0].tainted);
+    assert_eq!(journal.entries()[entries].label, before);
+    // The model got the whole conversation back.
+    let seen = model.seen.borrow();
+    assert_eq!(seen.last().unwrap().len(), 5);
+    assert_eq!(last_result(seen.last().unwrap()).unwrap().0.lines().last(), Some("outside"));
+    drop(journal);
+    assert_eq!(store.tasks().unwrap()[0].state, TaskState::Finished(Exit::Done));
+    // A finished task gets nothing new.
+    let mut journal = store.open_task(&task.id).unwrap();
+    assert_eq!(setup.resume(&mut journal).exit, Exit::Error);
+}
+
+/// A journal of a task that stopped in the middle of one call: the intent is stored, no result.
+fn stopped_at(journal: &mut Journal, ws: &Workspace, tools: &[Box<dyn Tool>], name: &str, args: &Value) -> Effect {
+    let tool = tools.iter().find(|tool| tool.spec().name == name).unwrap();
+    let plan = tool.plan(args.clone(), ws).unwrap();
+    journal.append(Record::UserInput { text: "go".into() }, Label::USER).unwrap();
+    let completion = Completion {
+        blocks: vec![call(name, args.clone())],
+        stop: Stop::ToolUse,
+        usage: None,
+        timing: Timing { wall_ms: 0, first_token_ms: 0, tokens_per_second: Figure::NotAvailable },
+    };
+    journal.append(Record::ModelAnswer { completion }, Label::USER).unwrap();
+    let context = Context { label: Label::USER, user_urls: &[], grade: Grade::A };
+    let Verdict::Allow(permit) = decide(&context, plan.effect.clone()) else { panic!("not allowed") };
+    let _intent = journal.begin(&format!("call-{name}"), permit, Label::USER).unwrap();
+    plan.effect
+}
+
+/// Continues such a task and returns what the model was told about the call.
+fn recovered(journal: &mut Journal, ws: &Workspace, tools: &[Box<dyn Tool>]) -> (Got, String, bool) {
+    let model = FakeModel::turns(vec![vec![]]);
+    let got = Setup::new(&model, tools, ws).resume(journal);
+    assert_eq!(got.exit, Exit::Done);
+    let seen = model.seen.borrow();
+    let (content, is_error) = last_result(seen.first().unwrap()).unwrap();
+    (got, content, is_error)
+}
+
+#[test]
+fn a_command_is_never_repeated() {
+    let (_dir, ws) = folder(&[]);
+    let tools = no_commands(&ws);
+    let mut journal = Journal::in_memory();
+    stopped_at(&mut journal, &ws, &tools, "run", &json!({ "command": "send money" }));
+    let (got, content, is_error) = recovered(&mut journal, &ws, &tools);
+    assert!(is_error && content.contains("unknown") && content.contains("not run again"));
+    assert!(got.notices().contains("not run again"));
+    assert!(journal.entries().iter().any(|e| matches!(e.record, Record::ResultUnknown { .. })));
+}
+
+#[test]
+fn an_edit_is_matched_by_the_content_of_the_file() {
+    for (now, expected, told) in
+        [("one", "two", "Saved"), ("two", "two", "applied before"), ("by the user", "by the user", "different now")]
+    {
+        let (dir, ws) = folder(&[("a", "one")]);
+        let tools = no_commands(&ws);
+        let mut journal = Journal::in_memory();
+        // The first 16 hex digits of the SHA-256 of "one".
+        let hash = "7692c3ad3540bb80";
+        stopped_at(
+            &mut journal,
+            &ws,
+            &tools,
+            "edit",
+            &json!({ "path": "a", "hash": hash, "old": "one", "new": "two" }),
+        );
+        fs::write(dir.path().join("a"), now).unwrap();
+        let (_, content, _) = recovered(&mut journal, &ws, &tools);
+        assert!(content.contains(told), "{now}: {content}");
+        assert_eq!(fs::read_to_string(dir.path().join("a")).unwrap(), expected);
+    }
+}
+
+#[test]
+fn a_read_runs_again_and_taints_the_task() {
+    let (_dir, ws) = folder(&[("a", "text of a")]);
+    let tools = no_commands(&ws);
+    let mut journal = Journal::in_memory();
+    stopped_at(&mut journal, &ws, &tools, "read", &json!({ "path": "a" }));
+    assert!(!joined(&journal).is_tainted());
+    let (_, content, _) = recovered(&mut journal, &ws, &tools);
+    assert!(content.contains("text of a"));
+    assert!(joined(&journal).is_tainted());
+}
+
+#[test]
+fn a_refusal_is_not_asked_again() {
+    let (_o, path) = outside_file();
+    let (_dir, ws) = folder(&[]);
+    let tools = no_commands(&ws);
+    let model = FakeModel::turns(vec![vec![call("read", json!({ "path": path }))]]);
+    let mut journal = Journal::in_memory();
+    let mut setup = Setup::new(&model, &tools, &ws);
+    setup.answer = Answer::Refused;
+    assert_eq!(setup.run("go", &mut journal).exit, Exit::Denied);
+    assert_eq!(setup.resume(&mut journal).exit, Exit::Error);
+}
+
+#[test]
+fn only_one_call_of_a_weak_model_is_executed() {
+    let (dir, ws) = folder(&[]);
+    let two = vec![
+        call("edit", json!({ "path": "a", "new": "a" })),
+        Block::ToolCall {
+            id: "2".into(),
+            name: "edit".into(),
+            args_json: json!({ "path": "b", "new": "b" }).to_string(),
+        },
+    ];
+    for (grade, files) in [(Grade::A, 2), (Grade::B, 1)] {
+        let model = FakeModel::turns(vec![two.clone()]);
+        let tools = no_commands(&ws);
+        let mut setup = Setup::new(&model, &tools, &ws);
+        setup.grade = grade;
+        setup.run("go", &mut Journal::in_memory());
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), files);
+        assert_eq!(last_result(&model.seen.borrow()[1]).unwrap().1, grade == Grade::B);
+        for name in ["a", "b"] {
+            let _ = fs::remove_file(dir.path().join(name));
+        }
+    }
+}
+
+#[test]
+fn a_full_conversation_continues_from_a_summary_with_the_same_label() {
+    let (_dir, ws) = folder(&[("big", &"word ".repeat(2000))]);
+    let mut model = FakeModel::new(|messages| {
+        let text = serde_json::to_string(messages).unwrap();
+        if text.contains("getting too long") {
+            say("SUMMARY: the file holds words")
+        } else if text.contains("SUMMARY:") {
+            say("done")
+        } else {
+            vec![call("read", json!({ "path": "big" }))]
+        }
+    });
+    model.context_tokens = Some(2000);
+    let tools = no_commands(&ws);
+    let mut journal = Journal::in_memory();
+    let got = Setup::new(&model, &tools, &ws).run("count the words", &mut journal);
+    assert_eq!(got.exit, Exit::Done);
+    let seen = model.seen.borrow();
+    let last = serde_json::to_string(seen.last().unwrap()).unwrap();
+    assert!(last.contains("count the words") && last.contains("SUMMARY: the file"));
+    assert!(!last.contains("word word"));
+    let summary = journal.entries().iter().find(|e| matches!(e.record, Record::Summary { .. })).unwrap();
+    assert!(summary.label.is_tainted());
+}
+
+#[test]
+fn limits_warn_at_80_percent_and_stop_at_100() {
+    let (_dir, ws) = folder(&[("a", "a")]);
+    let model = FakeModel::new(|_| vec![call("read", json!({ "path": "a" }))]);
+    let tools = no_commands(&ws);
+    let mut setup = Setup::new(&model, &tools, &ws);
+    setup.limits = Limits { steps: 5, ..Limits::default() };
+    let got = setup.run("go", &mut Journal::in_memory());
+    assert_eq!(got.exit, Exit::Error);
+    assert_eq!(model.seen.borrow().len(), 5);
+    assert_eq!(got.notices().matches("80 percent").count(), 1);
+    assert!(got.events.iter().any(|e| matches!(e, UiEvent::Error { message } if message.contains("limit"))));
+
+    setup.limits = Limits { wall: Duration::ZERO, ..Limits::default() };
+    assert_eq!(setup.run("go", &mut Journal::in_memory()).exit, Exit::Error);
+    assert_eq!(model.seen.borrow().len(), 5);
+}
