@@ -239,8 +239,12 @@ impl Follow {
     fn run(self, from_client: threads::Receiver<ToSession>) {
         let ended = match vatra_host::connect(&self.folder, &self.session, self.after) {
             Ok(connection) => self.stream(connection, from_client),
-            Err(_) => {
-                let refusal = FromSession::Refused { why: Refusal::BadMessage };
+            Err(error) => {
+                let why = match error {
+                    vatra_host::Error::Refused(why) => why,
+                    _ => Refusal::BadMessage,
+                };
+                let refusal = FromSession::Refused { why };
                 Self::pass(&self.out, self.generation, &self.session, refusal);
                 DROPPED
             }

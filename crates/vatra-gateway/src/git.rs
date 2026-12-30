@@ -55,7 +55,7 @@ fn find(folder: &Path) -> Option<Repo> {
         let text = fs::read_to_string(&dot).ok()?;
         let git = fs::canonicalize(top.join(text.trim().strip_prefix("gitdir:")?.trim())).ok()?;
         let back = fs::read_to_string(git.join("gitdir")).ok()?;
-        (fs::canonicalize(back.trim()).ok()? == fs::canonicalize(&dot).ok()?).then_some(git)?
+        (fs::canonicalize(git.join(back.trim())).ok()? == fs::canonicalize(&dot).ok()?).then_some(git)?
     } else {
         return None;
     };

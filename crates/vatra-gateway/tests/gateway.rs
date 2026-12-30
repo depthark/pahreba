@@ -19,7 +19,7 @@ use tungstenite::Message;
 use vatra_contracts::{
     Answer, SessionEvent, SessionState,
     gateway::{FromGateway, GATEWAY, GatewayError, Query, Reply, Right, ToGateway},
-    session::{Refusal, ToSession},
+    session::{FromSession, Refusal, ToSession},
 };
 use vatra_gateway::Devices;
 
@@ -43,6 +43,8 @@ fn from_enter_to_a_streamed_session_and_an_answered_question() {
 
     client.attach("s1", None);
     assert_eq!(client.event("s1").0, Some(1));
+    // Where the saved part ends.
+    client.until(|m| matches!(m, FromGateway::From { message: FromSession::Current, .. }).then_some(()));
     client.say("s1", "hello");
     assert_eq!(client.tool("s1", "hello"), "hello");
     client.say("s1", "ask");
@@ -406,7 +408,7 @@ fn a_client_that_does_not_read_slows_nobody() {
     let mut events = 0;
     let why = loop {
         match silent.next().unwrap() {
-            FromGateway::From { message: vatra_contracts::session::FromSession::Refused { why }, .. } => break why,
+            FromGateway::From { message: FromSession::Refused { why }, .. } => break why,
             FromGateway::From { .. } => events += 1,
             _ => {}
         }

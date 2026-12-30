@@ -3,7 +3,7 @@
 use std::{
     collections::HashMap,
     net::{IpAddr, SocketAddr},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex, PoisonError,
         atomic::{AtomicBool, Ordering},
@@ -158,11 +158,22 @@ fn own_hosts(address: SocketAddr) -> Vec<String> {
     hosts
 }
 
+/// Scratch repositories of a gateway that was killed while it answered.
+fn remove_leftovers(folder: &Path) {
+    let Ok(entries) = std::fs::read_dir(folder) else { return };
+    for entry in entries.filter_map(Result::ok) {
+        if entry.file_name().to_string_lossy().starts_with("git-") {
+            drop(std::fs::remove_dir_all(entry.path()));
+        }
+    }
+}
+
 impl Gateway {
     /// Takes the port, makes the folder and writes a new token for the window.
     pub async fn bind(options: Options, launcher: Arc<dyn Launcher>) -> Result<Self, Error> {
         private_folder(&options.folder).context("make the folder of the gateway")?;
         let devices = Devices::open(&options.folder)?;
+        remove_leftovers(&options.folder);
         let listener = TcpListener::bind(options.address).await.context("listen on the address")?;
         let address = listener.local_addr().context("listen on the address")?;
         let token = secret(32)?;
