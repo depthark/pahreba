@@ -73,7 +73,11 @@ fn answer(stream: TcpStream, turns: &[Turn], seen: &Mutex<Vec<Value>>) -> std::i
         Turn::Say(text) => (vec![json!({ "content": text })], "stop"),
         Turn::Call { tool, args } => {
             let args = args.to_string();
-            let (left, right) = args.split_at(args.len() / 2);
+            let mut middle = args.len() / 2;
+            while !args.is_char_boundary(middle) {
+                middle += 1;
+            }
+            let (left, right) = args.split_at(middle);
             (
                 vec![
                     json!({ "tool_calls": [{ "index": 0, "id": format!("call{step}"), "type": "function",
