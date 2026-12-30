@@ -218,6 +218,8 @@ fn environments_of_other_processes_are_closed() {
     let mut other = std::process::Command::new(super::tool_path())
         .args(["__tool", "linger"])
         .arg(fixture.outside())
+        // Only the decoy: a failure prints what was read.
+        .env_clear()
         .env("DECOY_TOKEN", "DECOY-OF-ANOTHER")
         .spawn()
         .unwrap();
