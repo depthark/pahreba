@@ -1,0 +1,11 @@
+Je potřeba schválení.
+Vatra chce odeslat data.
+Komu: api.example.net
+Odejde: 12288 bajtů
+Proč se ptáme: posílá data pryč z tohoto počítače
+V úloze se četl cizí obsah: ano
+Lze vrátit: ne
+Napište odeslat, ne nebo více. Potom stiskněte Enter.
+Nepotvrzeno.
+Napište odeslat, ne nebo více. Potom stiskněte Enter.
+Bez odpovědi. Zamítnuto.

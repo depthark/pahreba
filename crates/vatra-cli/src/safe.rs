@@ -16,22 +16,57 @@ pub fn safe(text: &str, keep_lines: bool) -> String {
     out
 }
 
-fn is_dangerous(ch: char) -> bool {
+/// The same characters in a line of JSON, as `\uXXXX`. They can only stand inside strings there, so
+/// the value does not change. `serde_json` escapes only the first 32 control characters itself.
+pub fn safe_json(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    for ch in line.chars() {
+        if is_dangerous(ch) {
+            for unit in ch.encode_utf16(&mut [0; 2]) {
+                out.push_str(&format!("\\u{unit:04x}"));
+            }
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+pub fn is_dangerous(ch: char) -> bool {
     ch.is_control()
         || matches!(ch,
-            '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}'
-            | '\u{2060}'..='\u{206f}' | '\u{feff}' | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}')
+            '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}' | '\u{180e}'
+            | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{2800}'
+            | '\u{3164}' | '\u{feff}' | '\u{ffa0}' | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}'
+            | '\u{e0100}'..='\u{e01ef}')
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const EVIL: &str = "a\u{1b}[2K\r\u{1b}]52;c;aGk=\u{7}\u{202e}txt\u{9b}31m\u{7f}\u{200b}\u{e0041}\u{3164}";
+
     #[test]
     fn nothing_dangerous_survives() {
-        let evil = "a\u{1b}[2K\r\u{1b}]52;c;aGk=\u{7}\u{202e}txt\u{9b}31m\u{200b}\u{e0041}";
-        assert!(!safe(evil, true).chars().any(is_dangerous));
+        assert!(!safe(EVIL, true).chars().any(is_dangerous));
         assert_eq!(safe("č. 5\nďalej", true), "č. 5\nďalej");
         assert_eq!(safe("a\nb", false), "a\\u{a}b");
+    }
+
+    #[test]
+    fn every_character_is_covered() {
+        for ch in (0..=0x10_ffff).filter_map(char::from_u32) {
+            let text = ch.to_string();
+            assert!(!safe(&text, false).chars().any(is_dangerous), "{:x}", u32::from(ch));
+        }
+    }
+
+    #[test]
+    fn json_stays_the_same_value() {
+        let line = serde_json::to_string(EVIL).unwrap();
+        let escaped = safe_json(&line);
+        assert!(!escaped.chars().any(is_dangerous), "{escaped}");
+        assert_eq!(serde_json::from_str::<String>(&escaped).unwrap(), EVIL);
     }
 }

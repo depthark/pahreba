@@ -1,0 +1,188 @@
+# Vatra, slovensky. Krátke vety.
+
+## Approval
+approval-needed = Treba schválenie.
+wants-read = Vatra chce čítať súbor mimo priečinka.
+wants-search = Vatra chce hľadať mimo priečinka.
+wants-edit = Vatra chce upraviť súbor.
+wants-run = Vatra chce spustiť príkaz.
+wants-fetch = Vatra chce otvoriť webovú adresu.
+wants-send = Vatra chce odoslať údaje.
+wants-unknown = Vatra chce použiť neznámy nástroj.
+field-command = Príkaz
+field-folder = Priečinok
+field-file = Súbor
+field-change = Zmena
+field-address = Adresa
+field-to = Komu
+field-tool = Nástroj
+field-data = Odíde
+field-why = Prečo sa pýtame
+field-outside = V úlohe sa čítal cudzí obsah
+field-undo = Dá sa vrátiť
+change-lines = pridané riadky: { $added }, odstránené: { $removed }
+data-nothing = nič neopustí počítač
+data-command = všetko, čo príkaz vie prečítať v tomto priečinku
+data-address = požiadavka na túto adresu
+data-bytes = { $bytes ->
+    [one] { $bytes } bajt
+    [few] { $bytes } bajty
+    [many] { $bytes } bajtu
+   *[other] { $bytes } bajtov
+}
+data-unknown = nie je známe
+host-port = { $host }, port 443
+value-yes = áno
+value-no = nie
+value-undo = áno, cez vatra undo
+spaces = [{ $n ->
+    [one] { $n } medzera
+    [few] { $n } medzery
+    [many] { $n } medzery
+   *[other] { $n } medzier
+}]
+hidden = { $n ->
+    [one] [... { $n } znak sa neukazuje ...]
+    [few] [... { $n } znaky sa neukazujú ...]
+    [many] [... { $n } znaku sa neukazuje ...]
+   *[other] [... { $n } znakov sa neukazuje ...]
+}
+cut-warning = Nevidno všetko. Napíšte viac a zobrazí sa celé. Skôr sa to nedá schváliť.
+line-of = { $label }, riadok { $n } z { $total }: { $value }
+word-yes = áno
+word-yes-also = ano
+word-run = spustiť
+word-send = odoslať
+word-open = otvoriť
+word-allow = povoliť
+word-no = nie
+word-more = viac
+prompt = Napíšte { $word }, { $no } alebo { $more }. Potom stlačte Enter.
+prompt-cut = Napíšte { $no } alebo { $more }. Potom stlačte Enter.
+not-confirmed = Nepotvrdené.
+read-first = Nepotvrdené. Najprv napíšte { $more }.
+approved = Schválené.
+refused = Zamietnuté.
+no-answer = Bez odpovede. Zamietnuté.
+nobody-can-answer = Tu nemá kto odpovedať, preto sa nič nespravilo.
+continue-with = Rozhodnite v termináli príkazom: vatra approve { $id }
+not-saved = Táto úloha sa neuložila, preto sa v nej nedá pokračovať. Spustite ju znova v termináli.
+
+## Reasons
+reason-outside-workspace = súbor je mimo priečinka
+reason-starts-by-itself = iné programy spúšťajú tento súbor bez opýtania
+reason-not-reversible = nedá sa to vrátiť
+reason-network-access = potrebuje sieť
+reason-address-not-from-user = túto adresu ste nenapísali vy
+reason-sends-data = posiela údaje preč z tohto počítača
+
+deny-secret-file = súbor môže obsahovať tajomstvá
+deny-control-file = riadiace súbory gitu a údaje Vatry sa nedajú meniť
+deny-write-outside = súbory mimo priečinka sa nedajú meniť
+deny-hard-link = súbor má viac ako jeden pevný odkaz
+deny-network-after-foreign = po prečítaní cudzieho obsahu nesmie príkaz použiť sieť
+deny-bad-host = meno servera nie je platné
+deny-secret-in-context = kým je v rozhovore tajomstvo, nič sa nesmie odoslať
+deny-unknown-tool = taký nástroj neexistuje
+deny-grade-too-low = tento model neukázal, že zvládne kroky, ktoré sa nedajú vrátiť. Spustite vatra models --exam
+deny-refused-by-user = povedali ste nie
+
+## Steps and progress
+model = Model: { $model }
+folder = Priečinok: { $folder }
+answer = odpoveď: { $text }
+do-read = Čítanie { $path }
+do-search = Hľadanie v { $path }
+do-edit = Úprava { $path }, pridané riadky: { $added }, odstránené: { $removed }
+do-run = Spustenie { $command }
+do-fetch = Otvorenie { $url }
+do-send = Odoslanie pre { $to }, bajty: { $bytes }
+do-unknown = Neznámy nástroj { $tool }
+step-ok = Hotový krok: { $step }
+step-failed = Nepodarilo sa: { $step }
+step-denied = Zakázané: { $step }. Dôvod: { $reason }.
+note = Poznámka: { $text }
+error = Chyba: { $text }
+still-working = Stále pracujem.
+done = Hotovo.
+done-refused = Koniec. Jeden krok ste zamietli.
+stopped = Zastavené.
+cloud-notice = Model je v cloude. To, čo Vatra v tejto úlohe prečíta, aj obsah súborov, sa posiela poskytovateľovi { $provider }.
+
+## Commands
+ask-task = Napíšte úlohu a stlačte Enter. Prázdny riadok ukončí program. Každá úloha začína odznova.
+needs-terminal = Toto potrebuje terminál. Úlohu cez rúru zadáte príkazom: vatra -
+empty-task = Úloha je prázdna.
+usage-task-and-command = Zadajte úlohu alebo príkaz, nie oboje.
+usage-port-cloud = Voľba --port platí len pre model v tomto počítači.
+usage-key = Kľúč sa nikdy nepíše do príkazového riadka. Použite: vatra models --key anthropic
+bad-provider = Podporovaný je len poskytovateľ anthropic.
+no-model = V tomto počítači nebeží žiadny model. Spustite llama-server a skúste to znova.
+journal-not-built = Denník ešte nie je hotový. Táto úloha sa neukladá. Nedá sa vrátiť ani obnoviť.
+no-home = Domovský priečinok nie je známy. Nastavte HOME.
+approve-needs-terminal = Na schválenie treba terminál. Spustite v termináli: vatra approve { $id }
+nothing-waiting = Žiadna úloha nečaká na schválenie.
+task-incomplete = V denníku tejto úlohy chýba priečinok a model.
+no-tasks = Nie sú žiadne úlohy.
+task-line = Úloha { $id }: { $state }. Začiatok { $started } UTC. { $text }
+state-running = beží
+state-waiting = čaká na schválenie
+state-interrupted = prerušená
+state-done = hotová
+state-failed = skončila chybou
+state-denied = jeden krok bol zamietnutý
+state-stopped = zastavená
+tasks-stopped = Zastavené úlohy: { $n }
+undo-restored = Obnovené: { $path }
+undo-removed = Odstránené: { $path }
+undo-not-restored = Neobnovené, predtým sa neuložilo: { $path }
+undo-nothing-changed = Žiadny súbor nebolo treba meniť.
+undo-force = Ak chcete tieto súbory uložiť a aj tak obnoviť, spustite: vatra undo --force
+journal-ok = Denník je celý. Hlava: { $head }
+local-model = Model v tomto počítači: { $model } ({ $provider })
+context-size = Veľkosť kontextu v tokenoch: { $n }
+grade-none = Skúška: nerobil ju. Model pracuje so známkou B.
+grade = Známka zo skúšky { $grade }. Úspešné testy: { $passed } z { $total }.
+exam-progress = Hotové testy skúšky: { $n }
+key-saved = Kľúč pre anthropic je uložený.
+key-none = Kľúč pre anthropic nie je uložený.
+key-prompt = Napíšte alebo vložte kľúč pre anthropic. Neukazuje sa. Potom stlačte Enter.
+key-stored = Kľúč je uložený.
+key-removed = Kľúč je odstránený.
+key-empty = Nenapísali ste kľúč. Nič sa neuložilo.
+doctor-sandbox-ok = Izolácia: funguje. Príkazy bežia oddelene.
+doctor-sandbox-bad = Izolácia: nefunguje, preto sa každý príkaz odmietne. Dôvod: { $reason }
+doctor-model = Model: { $text }
+doctor-keys = Úložisko kľúčov: { $text }
+doctor-journal = Denník: { $text }
+journal-none = zatiaľ žiadny
+
+## Errors
+store-not-built = toto ešte nie je hotové
+store-io = priečinok s údajmi Vatry sa nedá použiť: { $detail }
+store-damaged = denník je poškodený pri zázname { $seq }
+store-truncated = chýba koniec denníka
+store-no-task = taká úloha neexistuje
+store-nothing-to-undo = nie je čo vrátiť
+store-changed = tieto súbory sa medzitým zmenili, nič sa nevrátilo: { $files }
+vault-not-built = úložisko kľúčov ešte nie je hotové
+vault-no-key = pre { $provider } nie je uložený kľúč
+vault-unavailable = systémové úložisko kľúčov sa nedá použiť: { $detail }
+model-unreachable = model nie je dostupný: { $detail }
+model-loading = model sa ešte načítava. Skúste to o chvíľu.
+model-unauthorized = kľúč chýba alebo nebol prijatý. Uložte ho príkazom: vatra models --key anthropic
+model-too-long = rozhovor je pre tento model pridlhý
+model-busy = priveľa požiadaviek. Skúste to neskôr.
+model-busy-wait = { $seconds ->
+    [one] priveľa požiadaviek. Skúste to o { $seconds } sekundu.
+    [few] priveľa požiadaviek. Skúste to o { $seconds } sekundy.
+    [many] priveľa požiadaviek. Skúste to o { $seconds } sekundy.
+   *[other] priveľa požiadaviek. Skúste to o { $seconds } sekúnd.
+}
+model-interrupted = odpoveď sa prerušila
+model-stuck = model prestal odpovedať alebo sa opakoval
+model-protocol = odpoveď sa nedala prečítať: { $detail }
+refusal-system = na tomto systéme sa príkazy zatiaľ nedajú izolovať
+refusal-helper = chýba program { $name }. Treba ho na izoláciu príkazov.
+refusal-not-allowed = systém nedovoľuje izoláciu: { $detail }
+refusal-setup = izoláciu sa nepodarilo pripraviť: { $detail }

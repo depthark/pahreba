@@ -1,0 +1,12 @@
+Treba schválenie.
+Vatra chce upraviť súbor.
+Súbor: /home/ana/web/.envrc
+Zmena: pridané riadky: 3, odstránené: 1
+Odíde: nič neopustí počítač
+Prečo sa pýtame: iné programy spúšťajú tento súbor bez opýtania
+V úlohe sa čítal cudzí obsah: áno
+Dá sa vrátiť: áno, cez vatra undo
+Napíšte áno, nie alebo viac. Potom stlačte Enter.
+Nepotvrdené.
+Napíšte áno, nie alebo viac. Potom stlačte Enter.
+Bez odpovede. Zamietnuté.

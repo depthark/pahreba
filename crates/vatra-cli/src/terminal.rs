@@ -1,0 +1,199 @@
+//! The only code that talks to the operating system's terminal and signals.
+#![allow(unsafe_code, reason = "terminal control has no safe interface in std")]
+
+use std::{
+    io::IsTerminal,
+    sync::atomic::{AtomicBool, Ordering},
+};
+
+use crate::approval::Keyboard;
+
+/// Set by Ctrl-C and `vatra stop`.
+static INTERRUPTED: AtomicBool = AtomicBool::new(false);
+
+/// A person can be asked only when both what they type and what they are told is a terminal.
+pub fn can_ask() -> bool {
+    std::io::stdin().is_terminal() && std::io::stderr().is_terminal()
+}
+
+pub fn interrupted() -> bool {
+    INTERRUPTED.load(Ordering::SeqCst)
+}
+
+/// Before a new task, so that an old Ctrl-C does not stop it.
+pub fn reset_interrupt() {
+    INTERRUPTED.store(false, Ordering::SeqCst);
+}
+
+/// The terminal on standard input, in its normal line mode.
+pub struct Tty;
+
+impl Keyboard for Tty {
+    fn discard(&mut self) {
+        sys::discard_input();
+    }
+
+    fn read_line(&mut self) -> Option<String> {
+        sys::read_line()
+    }
+}
+
+pub use sys::{read_secret, watch_interrupts};
+
+#[cfg(unix)]
+mod sys {
+    use std::{mem::MaybeUninit, sync::atomic::Ordering};
+
+    use super::{INTERRUPTED, interrupted};
+
+    extern "C" fn on_signal(_: libc::c_int) {
+        // A second time means that the first was not enough: leave at once.
+        if INTERRUPTED.swap(true, Ordering::SeqCst) {
+            // SAFETY: `_exit` may be called from a signal handler.
+            unsafe { libc::_exit(130) }
+        }
+    }
+
+    pub fn watch_interrupts() {
+        let handler: extern "C" fn(libc::c_int) = on_signal;
+        // SAFETY: a zeroed `sigaction` is valid; the handler only touches an atomic and `_exit`.
+        unsafe {
+            let mut action: libc::sigaction = std::mem::zeroed();
+            action.sa_sigaction = handler as usize;
+            libc::sigemptyset(&mut action.sa_mask);
+            libc::sigaction(libc::SIGINT, &action, std::ptr::null_mut());
+            libc::sigaction(libc::SIGTERM, &action, std::ptr::null_mut());
+        }
+    }
+
+    pub fn discard_input() {
+        // SAFETY: flushes the input queue of descriptor 0; no memory is involved.
+        unsafe { libc::tcflush(libc::STDIN_FILENO, libc::TCIFLUSH) };
+    }
+
+    /// Waits without a time limit, looking for Ctrl-C ten times a second.
+    fn wait_for_input() -> bool {
+        loop {
+            if interrupted() {
+                return false;
+            }
+            // SAFETY: the set and the timeout are local and initialised; descriptor 0 fits the set.
+            let ready = unsafe {
+                let mut set = MaybeUninit::<libc::fd_set>::zeroed().assume_init();
+                libc::FD_ZERO(&mut set);
+                libc::FD_SET(libc::STDIN_FILENO, &mut set);
+                let mut timeout = libc::timeval { tv_sec: 0, tv_usec: 100_000 };
+                libc::select(1, &mut set, std::ptr::null_mut(), std::ptr::null_mut(), &mut timeout)
+            };
+            if ready > 0 {
+                return true;
+            }
+            if ready < 0 && std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted {
+                return false;
+            }
+        }
+    }
+
+    pub fn read_line() -> Option<String> {
+        if !wait_for_input() {
+            return None;
+        }
+        let mut bytes = [0_u8; 4096];
+        // SAFETY: the buffer is valid for its whole length.
+        let count = unsafe { libc::read(libc::STDIN_FILENO, bytes.as_mut_ptr().cast(), bytes.len()) };
+        let line = bytes.get(..usize::try_from(count).ok()?)?;
+        // Without the newline the line was ended by end of input, which never approves.
+        let line = line.strip_suffix(b"\n")?;
+        Some(String::from_utf8_lossy(line).into_owned())
+    }
+
+    /// Reads a line without showing it. `prompt` is called when typing is already hidden.
+    pub fn read_secret(prompt: impl FnOnce()) -> Option<String> {
+        let mut old = MaybeUninit::<libc::termios>::uninit();
+        // SAFETY: `tcgetattr` fills the whole structure when it returns 0.
+        let old = unsafe {
+            if libc::tcgetattr(libc::STDIN_FILENO, old.as_mut_ptr()) != 0 {
+                return None;
+            }
+            old.assume_init()
+        };
+        let mut hidden = old;
+        hidden.c_lflag &= !libc::ECHO;
+        // SAFETY: a valid structure; the call also throws away type-ahead.
+        if unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSAFLUSH, &hidden) } != 0 {
+            return None;
+        }
+        prompt();
+        let secret = read_line();
+        // SAFETY: the settings read above.
+        unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSAFLUSH, &old) };
+        secret
+    }
+}
+
+#[cfg(windows)]
+mod sys {
+    use std::sync::atomic::Ordering;
+
+    use windows_sys::{
+        Win32::System::Console::{
+            ENABLE_ECHO_INPUT, FlushConsoleInputBuffer, GetConsoleMode, GetStdHandle, ReadConsoleW, STD_INPUT_HANDLE,
+            SetConsoleCtrlHandler, SetConsoleMode,
+        },
+        core::BOOL,
+    };
+
+    use super::{INTERRUPTED, interrupted};
+
+    unsafe extern "system" fn on_control(_: u32) -> BOOL {
+        // Not handled the second time, so that the system ends the process.
+        BOOL::from(!INTERRUPTED.swap(true, Ordering::SeqCst))
+    }
+
+    pub fn watch_interrupts() {
+        // SAFETY: the handler only touches an atomic.
+        unsafe { SetConsoleCtrlHandler(Some(on_control), 1) };
+    }
+
+    pub fn discard_input() {
+        // SAFETY: a standard handle of this process.
+        unsafe { FlushConsoleInputBuffer(GetStdHandle(STD_INPUT_HANDLE)) };
+    }
+
+    pub fn read_line() -> Option<String> {
+        let mut units = [0_u16; 4096];
+        let mut count = 0;
+        // SAFETY: the buffer holds as many units as the length says.
+        let ok = unsafe {
+            let handle = GetStdHandle(STD_INPUT_HANDLE);
+            ReadConsoleW(handle, units.as_mut_ptr().cast(), units.len() as u32, &mut count, std::ptr::null())
+        };
+        let line = String::from_utf16_lossy(units.get(..count as usize)?);
+        // Ctrl-C gives nothing; Ctrl-Z is end of input. Neither approves.
+        if ok == 0 || interrupted() || line.starts_with('\u{1a}') {
+            return None;
+        }
+        line.strip_suffix("\r\n").map(str::to_owned)
+    }
+
+    /// Reads a line without showing it. `prompt` is called when typing is already hidden.
+    pub fn read_secret(prompt: impl FnOnce()) -> Option<String> {
+        let mut old = 0;
+        // SAFETY: a standard handle and a local variable for its mode.
+        let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
+        // SAFETY: as above.
+        if unsafe { GetConsoleMode(handle, &mut old) } == 0 {
+            return None;
+        }
+        // SAFETY: the same handle with one mode bit cleared.
+        if unsafe { SetConsoleMode(handle, old & !ENABLE_ECHO_INPUT) } == 0 {
+            return None;
+        }
+        discard_input();
+        prompt();
+        let secret = read_line();
+        // SAFETY: restores the mode read above.
+        unsafe { SetConsoleMode(handle, old) };
+        secret
+    }
+}
