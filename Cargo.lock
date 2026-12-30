@@ -2319,6 +2319,7 @@ name = "vatra-guard"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "tempfile",
  "thiserror",
  "url",
  "vatra-contracts",
