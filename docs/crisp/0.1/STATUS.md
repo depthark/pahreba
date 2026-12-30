@@ -1,0 +1,43 @@
+# Vatra 0.1: status
+
+Read this first when you continue the work in a new session. Update it after every step.
+
+Updated: 2026-12-30
+
+## Where we are
+
+| Step | State |
+|---|---|
+| Wave 1: research (6 reports in `research/`) | running |
+| Brief with measurable criteria (`1-brief.md`) | not started |
+| Decisions (`docs/decisions/`) | not started |
+| Contracts (types and traits, lead architect only) | not started |
+| Thin slice: `vatra "summarize this file"` with a blocked injection | not started |
+| Wave 2: core, guard, sandbox, models, cli, evals | not started |
+| Wave 3: attacker, code review, performance, accessibility | not started |
+
+## Fixed by the owner, do not reopen
+
+- Own core in Rust. ZeroClaw is only a later source of channel adapters.
+- Security first: the sandbox is always on, the agent loop has no rights, the Guard decides every effect with fixed code.
+- Accessibility for blind users is a release condition.
+- 0.1 is CLI only: no window, mobile, live surfaces or channels.
+
+## Working rules
+
+- Specification (Slovak): <https://claude.ai/artifact/HKFb5uBURZ6XCvNzzAXxAA>
+- Code, commits and documentation are in English. The owner is addressed in Slovak.
+- Ask the owner before: a push, publishing, a payment, administrator rights, changes outside this folder.
+- Never read keys, `.env` or `auth.json`. Attacks run only against local fake servers with invented data.
+- "Done" needs a command and its output. What cannot be checked here is marked **unverified**.
+- At most 6 agents at once. Each has a goal, files it may change, an acceptance test and an output format.
+- Contracts are changed only by the lead architect. Branches are merged one at a time, after tests pass.
+
+## Environment facts
+
+- Development machine: macOS 27.2 arm64, Rust 1.100.1 (Homebrew, no rustup), Docker 28, about 24 GB free disk.
+- `llama-server` is installed, but nothing listens on 127.0.0.1:8080. Integration tests use the fake server until it does.
+
+## Open questions for the owner
+
+- GitHub: the repository was requested, but `gh` is signed in as another account than the `depthark` account that owns the sister projects. Nothing has been created or pushed yet.
