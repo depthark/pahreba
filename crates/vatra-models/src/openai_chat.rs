@@ -1,6 +1,9 @@
 //! Chat completions as spoken by llama-server.
+//!
+//! The engine is on this computer, but any local program can listen on its port, so everything it
+//! says is untrusted: texts in errors are fixed, and every part of an answer has a size limit.
 
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -9,28 +12,39 @@ use vatra_contracts::{
     StreamEvent, Timing, Usage,
 };
 
-use crate::sse::Lines;
+use crate::{
+    metering,
+    stream::{self, Events, Limits, Open, Tail, protocol, unreachable},
+};
 
-const FIRST_BYTE: Duration = Duration::from_secs(120);
-const BETWEEN_CHUNKS: Duration = Duration::from_secs(60);
-/// The port in older llama-server versions and the current default.
+/// The port of older llama-server versions and the current default.
 const LOCAL_PORTS: [u16; 2] = [8080, 9931];
+/// Looking for an engine must not delay the start, also when something silent holds the port.
+const DISCOVERY: Duration = Duration::from_millis(900);
+const MAX_CALLS: usize = 32;
+const MAX_NAME: usize = 256;
 
 #[derive(Debug)]
 pub struct OpenAiChat {
     client: reqwest::Client,
     base: String,
+    pub(crate) limits: Limits,
 }
 
 /// Looks for a running llama-server on this computer.
 pub async fn find_local() -> Option<OpenAiChat> {
-    for port in LOCAL_PORTS {
-        let Ok(model) = OpenAiChat::local(port) else { continue };
-        if model.info().await.is_ok() {
-            return Some(model);
-        }
-    }
-    None
+    find_on(LOCAL_PORTS).await
+}
+
+/// Both ports are asked at once; the first one wins when both answer.
+pub(crate) async fn find_on(ports: [u16; 2]) -> Option<OpenAiChat> {
+    let probe = |port| async move {
+        let model = OpenAiChat::local(port).ok()?;
+        tokio::time::timeout(DISCOVERY, model.info()).await.ok()?.ok()?;
+        Some(model)
+    };
+    let (first, second) = tokio::join!(probe(ports[0]), probe(ports[1]));
+    first.or(second)
 }
 
 impl OpenAiChat {
@@ -45,24 +59,36 @@ impl OpenAiChat {
             .connect_timeout(Duration::from_millis(500))
             .build()
             .map_err(unreachable)?;
-        Ok(Self { client, base: format!("http://127.0.0.1:{port}") })
+        Ok(Self { client, base: format!("http://127.0.0.1:{port}"), limits: Limits::default() })
+    }
+
+    fn post(&self, path: &str, body: &Value) -> reqwest::RequestBuilder {
+        let url = format!("{}{path}", self.base);
+        self.client.post(url).header("content-type", "application/json").body(body.to_string())
     }
 
     async fn load_info(&self) -> Result<ModelInfo, ModelError> {
         let request = self.client.get(format!("{}/v1/models", self.base)).timeout(Duration::from_secs(5));
-        let response = request.send().await.map_err(unreachable)?;
-        if response.status().as_u16() == 503 {
-            return Err(ModelError::Loading);
-        }
-        let list: Value = read_json(response).await?;
+        let mut open = stream::send(request, self.limits).await?;
+        check(&mut open).await?;
+        let list = read_json(open).await?;
         let model = &list["data"][0];
-        let id = model["id"].as_str().ok_or_else(|| ModelError::Protocol("no model is loaded".to_owned()))?;
+        let id = model["id"].as_str().filter(|id| !id.is_empty()).ok_or_else(|| protocol("no model is loaded"))?;
         Ok(ModelInfo {
             provider: "llama-server".to_owned(),
             id: id.to_owned(),
             context_tokens: model["meta"]["n_ctx"].as_u64(),
             locality: Locality::ThisComputer,
         })
+    }
+
+    async fn count(&self, request: ModelRequest<'_>) -> Result<Option<u64>, ModelError> {
+        let request = self.post("/v1/chat/completions/input_tokens", &to_body(&request));
+        let open = stream::send(request.timeout(Duration::from_secs(30)), self.limits).await?;
+        if !open.response.status().is_success() {
+            return Ok(None);
+        }
+        Ok(read_json(open).await?["input_tokens"].as_u64())
     }
 
     async fn stream(
@@ -74,41 +100,18 @@ impl OpenAiChat {
         let mut body = to_body(&request);
         body["stream"] = json!(true);
         body["stream_options"] = json!({ "include_usage": true });
-        let send = self
-            .client
-            .post(format!("{}/v1/chat/completions", self.base))
-            .header("content-type", "application/json")
-            .body(body.to_string())
-            .send();
-        let mut response =
-            tokio::time::timeout(FIRST_BYTE, send).await.map_err(|_| ModelError::Stuck)?.map_err(unreachable)?;
-        match response.status().as_u16() {
-            200 => {}
-            503 => return Err(ModelError::Loading),
-            401 | 403 => return Err(ModelError::Unauthorized),
-            429 => return Err(ModelError::Busy { retry_after_s: None }),
-            status => {
-                let text = response.text().await.unwrap_or_default();
-                return Err(if text.contains("exceed_context_size_error") {
-                    ModelError::ContextTooLong
-                } else {
-                    ModelError::Protocol(format!("status {status}"))
-                });
-            }
-        }
+        let mut open = stream::send(self.post("/v1/chat/completions", &body), self.limits).await?;
+        check(&mut open).await?;
 
-        let mut lines = Lines::default();
+        let mut events = Events::new(open);
         let mut answer = Answer::default();
         loop {
-            let chunk = tokio::time::timeout(BETWEEN_CHUNKS, response.chunk()).await.map_err(|_| ModelError::Stuck)?;
-            let Some(chunk) = chunk.map_err(|_| ModelError::Interrupted)? else { return Err(ModelError::Interrupted) };
-            let events = lines.push(&chunk).map_err(|_| ModelError::Protocol("a line is too long".to_owned()))?;
-            for data in events {
+            for data in events.next().await? {
                 if data == "[DONE]" {
                     return answer.finish(started);
                 }
                 let part: Part =
-                    serde_json::from_str(&data).map_err(|error| ModelError::Protocol(error.to_string()))?;
+                    serde_json::from_str(&data).map_err(|_| protocol("the engine sent data that is not valid"))?;
                 answer.add(part, started, on_event)?;
             }
         }
@@ -121,16 +124,7 @@ impl Model for OpenAiChat {
     }
 
     fn count_tokens<'a>(&'a self, request: ModelRequest<'a>) -> ModelFuture<'a, Option<u64>> {
-        Box::pin(async move {
-            let url = format!("{}/v1/chat/completions/input_tokens", self.base);
-            let body = to_body(&request).to_string();
-            let request = self.client.post(url).header("content-type", "application/json").body(body);
-            let response = request.timeout(Duration::from_secs(30)).send().await.map_err(unreachable)?;
-            if !response.status().is_success() {
-                return Ok(None);
-            }
-            Ok(read_json(response).await?["input_tokens"].as_u64())
-        })
+        Box::pin(self.count(request))
     }
 
     fn complete<'a>(
@@ -142,13 +136,24 @@ impl Model for OpenAiChat {
     }
 }
 
-fn unreachable(error: reqwest::Error) -> ModelError {
-    ModelError::Unreachable(error.without_url().to_string())
+async fn check(open: &mut Open) -> Result<(), ModelError> {
+    match open.response.status().as_u16() {
+        200 => Ok(()),
+        503 => Err(ModelError::Loading),
+        401 | 403 => Err(ModelError::Unauthorized),
+        429 => Err(ModelError::Busy { retry_after_s: stream::retry_after(&open.response) }),
+        status => Err(if stream::body_text(open).await.contains("exceed_context_size_error") {
+            ModelError::ContextTooLong
+        } else {
+            ModelError::Protocol(format!("status {status}"))
+        }),
+    }
 }
 
-async fn read_json(response: reqwest::Response) -> Result<Value, ModelError> {
-    let text = response.text().await.map_err(|_| ModelError::Interrupted)?;
-    serde_json::from_str(&text).map_err(|error| ModelError::Protocol(error.to_string()))
+async fn read_json(open: Open) -> Result<Value, ModelError> {
+    let mut open = open;
+    let text = stream::body_text(&mut open).await;
+    serde_json::from_str(&text).map_err(|_| protocol("the engine sent data that is not valid"))
 }
 
 fn to_body(request: &ModelRequest<'_>) -> Value {
@@ -214,8 +219,7 @@ struct Choice {
 struct Delta {
     content: Option<String>,
     reasoning_content: Option<String>,
-    #[serde(default)]
-    tool_calls: Vec<CallDelta>,
+    tool_calls: Option<Vec<CallDelta>>,
 }
 
 #[derive(Deserialize)]
@@ -232,28 +236,39 @@ struct FunctionDelta {
     arguments: Option<String>,
 }
 
-const MAX_CALLS: usize = 32;
+#[derive(Default)]
+struct Call {
+    id: String,
+    name: String,
+    args: String,
+}
 
 #[derive(Default)]
 struct Answer {
     text: String,
-    calls: Vec<(String, String, String)>,
+    calls: Vec<Call>,
     stop: Option<Stop>,
     usage: Option<Usage>,
     tokens_per_second: Option<f64>,
     first_token_ms: Option<u64>,
+    tail: Tail,
 }
 
-fn millis(since: Instant) -> u64 {
-    u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
+/// An error sent in the middle of a stream.
+fn mid_stream(error: &Value) -> ModelError {
+    match error["type"].as_str() {
+        Some("exceed_context_size_error") => ModelError::ContextTooLong,
+        Some("unavailable_error") => ModelError::Loading,
+        _ => ModelError::Interrupted,
+    }
 }
 
 impl Answer {
     fn add(&mut self, part: Part, started: Instant, on_event: &mut dyn FnMut(StreamEvent)) -> Result<(), ModelError> {
-        if part.error.is_some() {
-            return Err(ModelError::Interrupted);
+        if let Some(error) = part.error {
+            return Err(mid_stream(&error));
         }
-        if let Some(usage) = part.usage {
+        if let Some(usage) = part.usage.filter(Value::is_object) {
             let cached = usage["prompt_tokens_details"]["cached_tokens"].as_u64().unwrap_or(0);
             self.usage = Some(Usage {
                 input: usage["prompt_tokens"].as_u64().unwrap_or(0).saturating_sub(cached),
@@ -266,49 +281,65 @@ impl Answer {
             self.tokens_per_second = timings["predicted_per_second"].as_f64();
         }
         for choice in part.choices {
-            if self.first_token_ms.is_none() {
-                self.first_token_ms = Some(millis(started));
-            }
-            if let Some(text) = choice.delta.reasoning_content {
-                on_event(StreamEvent::Thinking(text));
-            }
-            if let Some(text) = choice.delta.content.filter(|text| !text.is_empty()) {
-                self.text.push_str(&text);
-                on_event(StreamEvent::Text(text));
-            }
-            for call in choice.delta.tool_calls {
-                self.add_call(call, on_event)?;
-            }
-            if let Some(reason) = choice.finish_reason {
-                self.stop = Some(match reason.as_str() {
-                    "stop" => Stop::EndTurn,
-                    "tool_calls" => Stop::ToolUse,
-                    "length" => Stop::MaxOutput,
-                    _ => Stop::Other(reason),
-                });
-            }
+            self.add_choice(choice, started, on_event)?;
+        }
+        Ok(())
+    }
+
+    fn add_choice(
+        &mut self,
+        choice: Choice,
+        started: Instant,
+        on_event: &mut dyn FnMut(StreamEvent),
+    ) -> Result<(), ModelError> {
+        if self.first_token_ms.is_none() {
+            self.first_token_ms = Some(metering::millis(started));
+        }
+        if let Some(text) = choice.delta.reasoning_content.filter(|text| !text.is_empty()) {
+            self.tail.push(&text)?;
+            on_event(StreamEvent::Thinking(text));
+        }
+        if let Some(text) = choice.delta.content.filter(|text| !text.is_empty()) {
+            self.tail.push(&text)?;
+            self.text.push_str(&text);
+            on_event(StreamEvent::Text(text));
+        }
+        for call in choice.delta.tool_calls.into_iter().flatten() {
+            self.add_call(call, on_event)?;
+        }
+        if let Some(reason) = choice.finish_reason {
+            self.stop = Some(match reason.as_str() {
+                "stop" => Stop::EndTurn,
+                "tool_calls" => Stop::ToolUse,
+                "length" => Stop::MaxOutput,
+                _ => Stop::Other(reason.chars().filter(|c| c.is_ascii_lowercase() || *c == '_').take(40).collect()),
+            });
         }
         Ok(())
     }
 
     fn add_call(&mut self, delta: CallDelta, on_event: &mut dyn FnMut(StreamEvent)) -> Result<(), ModelError> {
         if delta.index > self.calls.len() || delta.index >= MAX_CALLS {
-            return Err(ModelError::Protocol("tool calls are out of order".to_owned()));
+            return Err(protocol("tool calls are out of order"));
         }
         if delta.index == self.calls.len() {
             let name = delta.function.name.clone().unwrap_or_default();
             on_event(StreamEvent::ToolCallStarted { name });
-            self.calls.push(Default::default());
+            self.calls.push(Call::default());
         }
         let call = &mut self.calls[delta.index];
         if let Some(id) = delta.id {
-            call.0 = id;
+            call.id = id;
         }
         if let Some(name) = delta.function.name {
-            call.1.push_str(&name);
+            call.name.push_str(&name);
         }
         if let Some(arguments) = delta.function.arguments {
-            call.2.push_str(&arguments);
+            self.tail.push(&arguments)?;
+            call.args.push_str(&arguments);
+        }
+        if call.id.len() > MAX_NAME || call.name.len() > MAX_NAME {
+            return Err(protocol("a tool call has a name that is too long"));
         }
         Ok(())
     }
@@ -319,21 +350,37 @@ impl Answer {
         if !self.text.is_empty() {
             blocks.push(Block::Text { text: self.text });
         }
-        for (id, name, args_json) in self.calls {
-            blocks.push(Block::ToolCall { id, name, args_json });
+        // A call counts only when the answer ended to have it run; a cut one may be half written.
+        if stop == Stop::ToolUse {
+            add_calls(&mut blocks, self.calls)?;
         }
-        let wall_ms = millis(started);
+        let wall_ms = metering::millis(started);
+        let first_token_ms = self.first_token_ms.unwrap_or(wall_ms);
+        let tokens_per_second = match self.tokens_per_second {
+            Some(value) => Figure::ReportedByEngine { value },
+            None => metering::measured_speed(self.usage.as_ref(), wall_ms, first_token_ms),
+        };
         Ok(Completion {
             blocks,
             stop,
             usage: self.usage,
-            timing: Timing {
-                wall_ms,
-                first_token_ms: self.first_token_ms.unwrap_or(wall_ms),
-                tokens_per_second: self
-                    .tokens_per_second
-                    .map_or(Figure::NotAvailable, |value| Figure::ReportedByEngine { value }),
-            },
+            timing: Timing { wall_ms, first_token_ms, tokens_per_second },
         })
     }
+}
+
+/// Results are matched to calls by id, so an engine that leaves it out or repeats it gets new ones.
+fn add_calls(blocks: &mut Vec<Block>, calls: Vec<Call>) -> Result<(), ModelError> {
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_nanos());
+    let mut seen = Vec::new();
+    for (index, call) in calls.into_iter().enumerate() {
+        if call.name.is_empty() {
+            return Err(protocol("a tool call has no name"));
+        }
+        let id =
+            if call.id.is_empty() || seen.contains(&call.id) { format!("vatra_{stamp:x}_{index}") } else { call.id };
+        seen.push(id.clone());
+        blocks.push(Block::ToolCall { id, name: call.name, args_json: call.args });
+    }
+    Ok(())
 }

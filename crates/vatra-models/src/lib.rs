@@ -3,8 +3,12 @@
 
 mod anthropic;
 pub mod exam;
+pub mod metering;
 mod openai_chat;
 mod sse;
+mod stream;
+#[cfg(test)]
+mod tests;
 mod vault;
 
 pub use anthropic::Anthropic;
