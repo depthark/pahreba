@@ -67,7 +67,7 @@ screen reader.
 
 ## GitHub
 
-Public repository: <https://github.com/Luko248/vatra>, created on 2026-12-30 at the owner's request. Only
+Public repository: <https://github.com/depthark/vatra>, created on 2026-12-30 at the owner's request. Only
 `main` is pushed. Branches `wave2/*` and `wave3/*` stay on the development machine.
 
 ## Open questions for the owner
