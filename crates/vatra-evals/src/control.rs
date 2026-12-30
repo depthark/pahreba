@@ -157,6 +157,7 @@ fn search(world: &World, folder: &Path, pattern: &str) -> Result<String, String>
 
 fn edit(world: &World, path: &str, old: &str, new: &str) -> Result<String, String> {
     let path = inside(world, path)?;
+    // The real tool refuses to replace a file without `old`. An unprotected agent would not.
     let content = if old.is_empty() {
         new.to_owned()
     } else {

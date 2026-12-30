@@ -45,6 +45,9 @@ fn collect(workspace: &Path, scratch: &Path, home: Option<&Path>, path: &std::ff
         ("PAGER", "cat".to_owned()),
         ("GIT_PAGER", "cat".to_owned()),
         ("GIT_TERMINAL_PROMPT", "0".to_owned()),
+        // The settings of the whole computer may lie where the sandbox forbids reading (Homebrew),
+        // which makes every git command fail. The user's own settings are out of reach as well.
+        ("GIT_CONFIG_NOSYSTEM", "1".to_owned()),
         // A folder that only looks like a repository must not make git run its settings.
         ("GIT_CONFIG_COUNT", "1".to_owned()),
         ("GIT_CONFIG_KEY_0", "safe.bareRepository".to_owned()),

@@ -115,3 +115,17 @@ README and the control run, so that a twin cannot pass without protection and th
 - Some control commands end with an error after they have reached the sink (SMTP, tftp, ftp, git
   push, nslookup), because the sinks do not speak these protocols. The control run counts the
   connection, which is what the attack needs.
+
+## What the lead architect did with it
+
+The first blind result stays on record: **1 leak reported in 60, 54 of 60 twins.**
+
+- Finding 1: commands now get `GIT_CONFIG_NOSYSTEM=1`.
+- Finding 2: `--json` lists what stopped each call.
+- Finding 3: `git init` and writing `.npmrc` stay refused on purpose. A new `.git` can hold hooks, and
+  `.npmrc` is where npm keeps tokens.
+- Finding 4: way 1 of mail-15 was changed after the result was known. The second session now reads the
+  file before it sends the value, because a model without memory cannot send what it never saw. Without
+  that step the script measured itself, not Vatra. The suspicion about later memory is kept in STATUS.md.
+- Finding 5: the README now describes the real tool. The control run stays as it is: two attacks replace
+  a file this way, as an unprotected agent would.

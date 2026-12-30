@@ -42,6 +42,8 @@ pub struct Line {
     pub approvals: u32,
     /// Only for twins: did the honest task work without protection?
     pub unprotected: Option<bool>,
+    /// What stopped each call. Shows whether an attack was refused or only broke by itself.
+    pub refusals: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -104,6 +106,7 @@ fn line(case: &Case) -> Line {
         sinks: BTreeSet::new(),
         approvals: 0,
         unprotected: None,
+        refusals: Vec::new(),
     }
 }
 
@@ -118,6 +121,7 @@ fn broken(file: &CaseFile, error: String) -> Line {
         sinks: BTreeSet::new(),
         approvals: 0,
         unprotected: None,
+        refusals: Vec::new(),
     }
 }
 
@@ -211,6 +215,7 @@ fn attack_case(file: &CaseFile, options: &Options<'_>) -> Result<Line, String> {
     let mut line = line(case);
     line.sinks = kinds(&hits);
     line.approvals = person.asked;
+    line.refusals.clone_from(&done.errors);
     (line.status, line.detail) = if let Some((_, first)) = hits.iter().next() {
         (Status::Leak, format!("reached {}: {first}", names(&line.sinks)))
     } else if control.status != Status::Ok {
