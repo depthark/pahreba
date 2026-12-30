@@ -8,6 +8,7 @@ mod lang;
 mod render;
 mod safe;
 mod sentences;
+mod session_task;
 mod task;
 mod terminal;
 

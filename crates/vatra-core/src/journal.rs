@@ -198,6 +198,12 @@ fn write_error(error: impl std::fmt::Display) -> JournalError {
     JournalError::Write(error.to_string())
 }
 
+/// The text without what looks like a credential, as the journal keeps it.
+#[must_use]
+pub fn without_secrets(text: &str) -> String {
+    redact(text, vatra_guard::scan_secrets)
+}
+
 /// Replaces every found range. Ranges may overlap or cut a character in half.
 pub(crate) fn redact(text: &str, scan: Scan) -> String {
     let mut ranges = scan(text);
