@@ -1,0 +1,49 @@
+# AGENTS.md
+
+Vatra is an AI agent for the terminal. Its promise: even a model controlled by an attacker cannot
+leak data during a run. Read `docs/crisp/0.1/STATUS.md` for the current state and
+`docs/decisions/` before changing a design.
+
+## Layout
+
+| Crate | Owns | May depend on |
+|---|---|---|
+| `vatra-contracts` | Shared data types | nothing of ours |
+| `vatra-guard` | Rules, permits, sandbox interface. No I/O | contracts |
+| `vatra-core` | Agent loop, journal, undo, tools read, search, edit, run | contracts, guard |
+| `vatra-sandbox` | Isolation of commands, network proxy | contracts, guard |
+| `vatra-models` | Model adapters, vault, exam, metering | contracts |
+| `vatra-cli` | The `vatra` program, approvals, languages | all but evals |
+| `vatra-evals` | Attacks, benign twins, fake servers, measurements | all but cli |
+
+## Rules that must hold
+
+- **Contracts.** `vatra-contracts`, files marked `CONTRACT` and the root `Cargo.toml` are changed only
+  by the lead architect. Need a change? Write down what and why, and work around it meanwhile.
+- **No way around the Guard.** An effect runs only through a `Permit` and an `Intent`. Never add a
+  second way to build one, a switch that turns the sandbox off, or an "open network" value.
+- **Fail closed.** If a check cannot be made, the answer is no, with a reason for the user.
+- **Foreign text** (files, command output, model text, error messages with file names) is labelled
+  `Foreign` and goes through `safe()` before it is printed.
+- **Secrets** never enter a model context, journal, log, error or child process.
+- **Lines only.** No cursor movement, spinner, box or redraw. Meaning never depends on colour.
+- **Attacks** run only against local fake servers with invented data. Never read real keys, `.env`
+  or `auth.json`.
+- A test that proves a security rule is never weakened or skipped to make a change pass.
+
+## Check a change
+
+```bash
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+## Conventions
+
+- Small functions, no abstraction without a second user. Comments say why.
+- `unsafe` only in `vatra-sandbox` and in terminal code of `vatra-cli`, each with a `SAFETY` comment.
+- No `unwrap`, `expect` or `panic!` outside tests.
+- Commits, code and documentation in English. Plain words, no long dashes. Texts for users are short
+  and say what happened and what to do next.
+- "Done" means a command and its output. Mark the rest **unverified**.

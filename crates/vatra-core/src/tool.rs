@@ -1,0 +1,28 @@
+//! CONTRACT: only the lead architect changes this file.
+
+use serde_json::Value;
+use vatra_contracts::{Effect, ToolOutput, ToolSpec};
+
+use crate::{journal::Intent, workspace::Workspace};
+
+/// What a tool wants to do. Making a plan changes nothing outside Vatra.
+#[derive(Debug)]
+pub struct Plan {
+    pub effect: Effect,
+    /// Data for `execute`, such as the new content of a file. Its hash is part of the effect.
+    pub payload: Vec<u8>,
+}
+
+pub trait Tool {
+    fn spec(&self) -> ToolSpec;
+
+    /// Checks the model's arguments strictly and names the effect.
+    ///
+    /// # Errors
+    /// A message for the model. Wrong arguments are never repaired.
+    fn plan(&self, args: Value, workspace: &Workspace) -> Result<Plan, String>;
+
+    /// Does the effect. The intent proves that the Guard allowed it and the journal knows about it.
+    /// It must check again that the target is still the one in the intent.
+    fn execute(&self, intent: Intent, payload: Vec<u8>, workspace: &Workspace) -> ToolOutput;
+}

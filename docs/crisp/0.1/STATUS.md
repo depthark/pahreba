@@ -8,13 +8,15 @@ Updated: 2026-12-30
 
 | Step | State |
 |---|---|
-| Wave 1: research (6 reports in `research/`) | running |
-| Brief with measurable criteria (`1-brief.md`) | not started |
-| Decisions (`docs/decisions/`) | not started |
-| Contracts (types and traits, lead architect only) | not started |
-| Thin slice: `vatra "summarize this file"` with a blocked injection | not started |
-| Wave 2: core, guard, sandbox, models, cli, evals | not started |
+| Wave 1: research (6 reports in `research/`) | done |
+| Brief with measurable criteria (`1-brief.md`) | done |
+| Decisions 0001 to 0012 (`docs/decisions/`) | done |
+| Contracts (`vatra-contracts`, files marked `CONTRACT`) | done |
+| Thin slice: `vatra "summarize notes.md"` with a blocked injection | done, tests in `vatra-cli/tests/slice.rs` and `vatra-evals/tests/slice.rs` |
+| Wave 2: core, guard, sandbox, models, cli, evals | running, one git worktree each in `.worktrees/` |
 | Wave 3: attacker, code review, performance, accessibility | not started |
+
+Functions that return `NotBuilt` or `UnsupportedSystem` are stubs for wave 2.
 
 ## Fixed by the owner, do not reopen
 

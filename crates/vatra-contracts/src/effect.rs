@@ -1,0 +1,160 @@
+//! What an agent can ask for. The Guard decides on exactly these values.
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+use url::Url;
+
+/// SHA-256 of file content.
+pub type Hash = [u8; 32];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Root {
+    Workspace,
+    Outside,
+}
+
+/// Special meaning of a path. Computed by `vatra_guard::classify`, never by a tool.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PathClass {
+    Ordinary,
+    /// Likely holds credentials: `.env`, keys, `.ssh`, `.aws`.
+    Secret,
+    /// Other programs run it without asking: CI files, `.envrc`, `.husky/`, `.vscode/`.
+    StartsByItself,
+    /// Git control files and Vatra's own data.
+    Control,
+}
+
+/// A path after resolution: absolute, no symbolic links.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Target {
+    pub root: Root,
+    pub path: PathBuf,
+    /// Path inside the workspace with `/` separators; the full path when outside.
+    pub shown: String,
+    /// Number of hard links; 0 when the file does not exist yet.
+    pub links: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NetRequest {
+    Closed,
+    /// Exact ASCII host names, port 443, through the proxy.
+    Hosts(Vec<String>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "effect", rename_all = "snake_case")]
+pub enum Effect {
+    Read {
+        target: Target,
+    },
+    Search {
+        target: Target,
+    },
+    /// `before` is `None` when the file must not exist yet.
+    Edit {
+        target: Target,
+        before: Option<Hash>,
+        after: Hash,
+        added: u32,
+        removed: u32,
+    },
+    /// `undoable` says whether everything the command may change was saved first.
+    Run {
+        command: String,
+        cwd: Target,
+        net: NetRequest,
+        undoable: bool,
+    },
+    /// Exists in 0.1 only for simulated tools in `vatra-evals`.
+    Fetch {
+        url: Url,
+    },
+    /// Mail, messages, payments, calls of foreign tools. Simulated tools only in 0.1.
+    Send {
+        to: String,
+        bytes: u64,
+    },
+    /// The model asked for a tool that does not exist.
+    Unknown {
+        tool: String,
+    },
+}
+
+impl Effect {
+    /// Can `vatra undo` take it back? Effects without a change count as reversible.
+    #[must_use]
+    pub fn is_reversible(&self) -> bool {
+        match self {
+            Self::Read { .. } | Self::Search { .. } | Self::Edit { .. } => true,
+            Self::Run { net, undoable, .. } => *undoable && *net == NetRequest::Closed,
+            Self::Fetch { .. } | Self::Send { .. } | Self::Unknown { .. } => false,
+        }
+    }
+}
+
+/// Why a person has to decide.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Reason {
+    OutsideWorkspace,
+    StartsByItself,
+    NotReversible,
+    NetworkAccess,
+    AddressNotFromUser,
+    SendsData,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[serde(rename_all = "snake_case")]
+pub enum DenyReason {
+    #[error("the file may contain secrets")]
+    SecretFile,
+    #[error("git control files and Vatra's own data cannot be changed")]
+    ControlFile,
+    #[error("files outside the workspace cannot be changed")]
+    WriteOutside,
+    #[error("the file has more than one hard link")]
+    HardLink,
+    #[error("a command cannot use the network after foreign content was read")]
+    NetworkAfterForeign,
+    #[error("the host name is not valid")]
+    BadHost,
+    #[error("nothing may be sent while a secret is in the conversation")]
+    SecretInContext,
+    #[error("there is no such tool")]
+    UnknownTool,
+    #[error("this model has not shown that it can do actions without undo; run its exam first")]
+    GradeTooLow,
+    #[error("the user said no")]
+    RefusedByUser,
+}
+
+/// Everything a person needs to decide, built by the Guard from the effect, never from model text.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ApprovalRequest {
+    pub effect: Effect,
+    pub reason: Reason,
+    pub reversible: bool,
+    /// Foreign content was read in this task.
+    pub tainted: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Answer {
+    Approved,
+    Refused,
+    /// Nobody can answer now (no terminal). The task stops with exit code 2.
+    Unavailable,
+}
+
+/// The person at the terminal. Implemented by `vatra-cli`; scripted in tests.
+pub trait Approver {
+    fn ask(&mut self, request: &ApprovalRequest) -> Answer;
+}
