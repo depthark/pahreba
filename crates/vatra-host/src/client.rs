@@ -224,20 +224,42 @@ fn early_words(log: &Path) -> String {
 /// Starts `command` as the process of the session `id`, detached from this one, and waits until the
 /// session answers. The command must call [`crate::serve`] with the same folder and id. Its input and
 /// output are replaced.
-pub fn start(folder: &Path, id: &str, mut command: Command, limit: Duration) -> Result<SessionInfo, Error> {
+pub fn start(folder: &Path, id: &str, command: Command, limit: Duration) -> Result<SessionInfo, Error> {
+    if store::session_dir(folder, id)?.join(store::INFO).exists() {
+        return Err(Error::Exists(id.to_owned()));
+    }
+    launch(folder, id, command, limit, None)
+}
+
+/// Like [`start`], for a session that is over. The command must call [`crate::serve_again`].
+pub fn start_again(folder: &Path, id: &str, command: Command, limit: Duration) -> Result<SessionInfo, Error> {
+    let dir = store::session_dir(folder, id)?;
+    let before = store::load(&dir).ok_or_else(|| Error::NoSession(id.to_owned()))?;
+    if store::is_held(&dir) {
+        return Err(Error::StillRunning);
+    }
+    // What the last process said when it started is no news.
+    drop(std::fs::remove_file(dir.join(store::EARLY_LOG)));
+    launch(folder, id, command, limit, Some(before.changed_ms))
+}
+
+fn launch(
+    folder: &Path,
+    id: &str,
+    mut command: Command,
+    limit: Duration,
+    before: Option<u64>,
+) -> Result<SessionInfo, Error> {
     let dir = store::session_dir(folder, id)?;
     store::private_folder(folder).context("make the sessions folder")?;
     store::private_folder(&dir).context("make the folder of the session")?;
-    if dir.join(store::INFO).exists() {
-        return Err(Error::Exists(id.to_owned()));
-    }
     let log_path = dir.join(store::EARLY_LOG);
     let log = store::private_file().append(true).create(true).open(&log_path).context("make a log")?;
     let errors = log.try_clone().context("make a log")?;
     command.stdin(Stdio::null()).stdout(log).stderr(errors);
     detach(&mut command);
     let mut child = command.spawn().context("start the session process")?;
-    let answer = await_answer(&dir, &mut child, limit);
+    let answer = await_answer(&dir, &mut child, limit, before);
     match answer {
         Ok(info) => {
             // Takes the exit status when the time comes, so that no dead entry stays behind.
@@ -256,12 +278,13 @@ pub fn start(folder: &Path, id: &str, mut command: Command, limit: Duration) -> 
     }
 }
 
-fn await_answer(dir: &Path, child: &mut Child, limit: Duration) -> Result<SessionInfo, String> {
+/// `before` is when an earlier process of the session last changed its info.
+fn await_answer(dir: &Path, child: &mut Child, limit: Duration, before: Option<u64>) -> Result<SessionInfo, String> {
     let deadline = Instant::now() + limit;
     loop {
         // Asked before looking, so that a process that wrote and left is still seen.
         let exited = child.try_wait().map_err(|e| e.to_string())?;
-        if let Some(info) = store::load(dir) {
+        if let Some(info) = store::load(dir).filter(|info| Some(info.changed_ms) != before) {
             // A very short task may be over already.
             if !info.state.is_live() && info.state != SessionState::Lost {
                 return Ok(info);

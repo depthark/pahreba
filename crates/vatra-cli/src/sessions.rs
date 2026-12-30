@@ -1,0 +1,237 @@
+//! The commands for sessions: start, sessions, attach, say, end.
+
+use std::{path::PathBuf, time::Duration};
+
+use serde_json::json;
+use vatra_contracts::{
+    Exit, SessionInfo, SessionKind, SessionState,
+    gateway::Start,
+    session::{ToSession, When},
+};
+
+use crate::{
+    App,
+    args::ModelChoice,
+    follow::{Until, as_lines, follow},
+    lang::Arg,
+    launch::{Order, launch, sessions},
+    safe::safe,
+};
+
+/// Sessions that are over and still listed.
+const SHOWN: usize = 10;
+
+fn failed(app: &App, message: &str) -> Exit {
+    app.screen.lock().failure(message);
+    Exit::Error
+}
+
+fn here() -> PathBuf {
+    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+}
+
+pub fn task_order(app: &App, text: &str) -> Order {
+    let model = app.options.model.as_ref().map(ModelChoice::to_string);
+    Order::new(app, Start::Task { text: text.to_owned(), model }, here())
+}
+
+/// Starts work and leaves it alone.
+pub fn start(app: &App, text: &str, name: Option<String>, worktree: bool) -> Exit {
+    if text.trim().is_empty() {
+        return app.usage("empty-task");
+    }
+    let mut order = task_order(app, text.trim());
+    (order.name, order.worktree) = (name, worktree);
+    match launch(app, order) {
+        Ok(info) => {
+            let value = json!({ "type": "session", "id": info.id, "name": info.name, "folder": info.folder });
+            let mut lines = vec![app.lang.about("session-started", "name", &info.name)];
+            if info.branch.is_some() {
+                lines.push(app.lang.about("folder", "folder", &info.folder));
+            }
+            lines.push(app.lang.t("session-how-to"));
+            app.screen.lock().item(value, &lines.join("\n"));
+            Exit::Done
+        }
+        Err(message) => failed(app, &message),
+    }
+}
+
+/// Everything that runs and the newest that are over; with `every` all of them.
+pub fn list(app: &App, every: bool) -> Exit {
+    let found =
+        sessions(app).and_then(|folder| vatra_host::list(&folder).map_err(|error| said(app, &error.to_string())));
+    let mut all = match found {
+        Ok(all) => all,
+        Err(message) => return failed(app, &message),
+    };
+    if all.is_empty() && !app.options.json {
+        app.screen.lock().say(&app.lang.t("no-sessions"));
+    }
+    let over = all.iter().filter(|info| !info.state.is_live()).count();
+    let mut hidden = if every || app.options.json { 0 } else { over.saturating_sub(SHOWN) };
+    if hidden > 0 {
+        app.screen.lock().say(&app.lang.with("older-sessions", &[("n", Arg::Number(hidden as u64))]));
+    }
+    // Oldest first, so that the newest stands next to the prompt.
+    all.retain(|info| {
+        let shown = info.state.is_live() || hidden == 0;
+        hidden -= usize::from(!shown);
+        shown
+    });
+    for info in &all {
+        let mut value = serde_json::to_value(info).unwrap_or_default();
+        value["type"] = "session".into();
+        app.screen.lock().item(value, &line(app, info));
+    }
+    Exit::Done
+}
+
+fn line(app: &App, info: &SessionInfo) -> String {
+    let lang = &app.lang;
+    let kind = match &info.kind {
+        SessionKind::Task => "Vatra".to_owned(),
+        SessionKind::Guest { agent, .. } => lang.about("kind-guest", "agent", agent),
+        SessionKind::Terminal => lang.t("kind-terminal"),
+    };
+    let (name, folder) = (safe(&info.name, false), safe(&info.folder, false));
+    let state = lang.t(state_key(info.state));
+    let values = [("name", &name), ("state", &state), ("kind", &kind), ("folder", &folder)];
+    let args: Vec<(&str, Arg<'_>)> = values.iter().map(|(name, value)| (*name, Arg::Text(value))).collect();
+    lang.with("session-line", &args)
+}
+
+fn state_key(state: SessionState) -> &'static str {
+    match state {
+        SessionState::Idle => "session-idle",
+        SessionState::Working => "session-working",
+        SessionState::Blocked => "session-blocked",
+        SessionState::Done => "session-done",
+        SessionState::Error => "session-error",
+        SessionState::Lost => "session-lost",
+    }
+}
+
+fn said(app: &App, detail: &str) -> String {
+    app.lang.about("session-failed", "text", detail)
+}
+
+/// The named session, or the one a person most likely means: waiting first, then the newest live one.
+fn find(app: &App, name: Option<&str>) -> Result<SessionInfo, String> {
+    let folder = sessions(app)?;
+    if let Some(name) = name {
+        return vatra_host::find(&folder, name).map_err(|_| app.lang.about("session-unknown", "name", name));
+    }
+    let mut live: Vec<_> = vatra_host::list(&folder).map_err(|error| said(app, &error.to_string()))?;
+    live.retain(|info| info.state.is_live());
+    live.sort_by_key(|info| (info.state != SessionState::Blocked, std::cmp::Reverse(info.changed_ms)));
+    live.into_iter().next().ok_or_else(|| app.lang.t("no-live-session"))
+}
+
+/// A session that waits for a decision, by the number of its task or the first one.
+pub fn waiting(app: &App, task: Option<&str>) -> Option<SessionInfo> {
+    let all = vatra_host::list(&sessions(app).ok()?).ok()?;
+    let mut waiting = all.into_iter().filter(|info| info.state == SessionState::Blocked);
+    waiting
+        .find(|info| task.is_none_or(|task| info.task.as_deref() == Some(task) || info.id == task || info.name == task))
+}
+
+/// Shows a new session until its work is done, then lets it go. `vatra say` can wake it up.
+pub fn to_the_end(app: &App, info: SessionInfo) -> Exit {
+    let id = info.id.clone();
+    let exit = follow(app, info, Until::Finished, true);
+    if exit != Exit::AwaitingApproval
+        && let Ok(folder) = sessions(app)
+        && let Ok(connection) = vatra_host::connect(&folder, &id, Some(u64::MAX))
+    {
+        // It may be over already.
+        let _ = connection.sender().send(&ToSession::Stop);
+    }
+    exit
+}
+
+pub fn attach(app: &App, name: Option<&str>, all: bool) -> Exit {
+    let info = match find(app, name) {
+        Ok(info) => info,
+        Err(message) => return failed(app, &message),
+    };
+    if !as_lines(&info) {
+        return failed(app, &app.lang.t("terminal-not-here"));
+    }
+    crate::terminal::reset_interrupt();
+    follow(app, info, Until::Left, all)
+}
+
+/// Sends a message. An ended session of Vatra goes on in a new one with everything it knew.
+pub fn say(app: &App, name: &str, text: &str, later: bool) -> Exit {
+    if text.trim().is_empty() {
+        return app.usage("empty-task");
+    }
+    let info = match find(app, Some(name)) {
+        Ok(info) => info,
+        Err(message) => return failed(app, &message),
+    };
+    let sent = if info.state.is_live() {
+        let when = if later { When::Later } else { When::Now };
+        sessions(app).and_then(|folder| {
+            vatra_host::connect(&folder, &info.id, Some(u64::MAX))
+                .and_then(|connection| connection.sender().send(&ToSession::Say { text: text.trim().into(), when }))
+                .map_err(|error| said(app, &error.to_string()))
+        })
+    } else if info.kind == SessionKind::Task && info.task.is_some() {
+        let what = task_order(app, text.trim()).what;
+        launch(app, Order::again(app, what, info.clone())).map(drop)
+    } else {
+        Err(app.lang.about("session-ended", "name", &info.name))
+    };
+    match sent {
+        Ok(()) => {
+            app.screen.lock().say(&app.lang.about("message-sent", "name", &info.name));
+            Exit::Done
+        }
+        Err(message) => failed(app, &message),
+    }
+}
+
+/// Stops the work of a session, or removes one that is over.
+pub fn end(app: &App, name: &str, remove: bool) -> Exit {
+    let info = match find(app, Some(name)) {
+        Ok(info) => info,
+        Err(message) => return failed(app, &message),
+    };
+    let done = sessions(app).and_then(|folder| {
+        let fail = |error: vatra_host::Error| said(app, &error.to_string());
+        if info.state.is_live() {
+            stop_one(&folder, &info).map_err(fail)?;
+        }
+        if remove { vatra_host::remove(&folder, &info.id).map_err(fail) } else { Ok(()) }
+    });
+    match done {
+        Ok(()) => {
+            let key = if remove { "session-removed" } else { "session-stopped" };
+            app.screen.lock().say(&app.lang.about(key, "name", &info.name));
+            Exit::Done
+        }
+        Err(message) => failed(app, &message),
+    }
+}
+
+/// Asks a session to end and waits until it has.
+fn stop_one(folder: &std::path::Path, info: &SessionInfo) -> Result<(), vatra_host::Error> {
+    let connection = vatra_host::connect(folder, &info.id, Some(u64::MAX))?;
+    connection.sender().send(&ToSession::Stop)?;
+    for _ in 0..100 {
+        if !vatra_host::find(folder, &info.id)?.state.is_live() {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    Err(vatra_host::Error::StillRunning)
+}
+
+/// Every live session, for `vatra stop`. Gives how many were stopped.
+pub fn stop_all(app: &App) -> usize {
+    let Some(folder) = sessions(app).ok().filter(|folder| folder.exists()) else { return 0 };
+    let live = vatra_host::list(&folder).unwrap_or_default().into_iter().filter(|info| info.state.is_live());
+    live.filter(|info| stop_one(&folder, info).is_ok()).count()
+}

@@ -16,6 +16,7 @@ use vatra_contracts::{
 };
 
 use crate::{
+    history::Tail,
     outbox::Outbox,
     store::{self, clean},
 };
@@ -174,13 +175,14 @@ impl Hub {
         dir: PathBuf,
         info: SessionInfo,
         log: File,
+        tail: Tail,
         screen: Option<Box<dyn Fn() -> SessionEvent + Send + Sync>>,
     ) -> Arc<Self> {
         let state = State {
             info,
             dir: dir.clone(),
             log,
-            seq: 0,
+            seq: tail.seq,
             clients: Vec::new(),
             inputs: VecDeque::new(),
             input_bytes: 0,
@@ -199,7 +201,12 @@ impl Hub {
             dir,
             screen,
         });
-        hub.lock().record(SessionEvent::State { state: SessionState::Working });
+        let mut state = hub.lock();
+        if let Some(ask) = tail.open {
+            state.record(SessionEvent::Answered { ask, answer: Answer::Unavailable });
+        }
+        state.record(SessionEvent::State { state: SessionState::Working });
+        drop(state);
         hub
     }
 

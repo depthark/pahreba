@@ -6,7 +6,45 @@ use std::{
     path::Path,
 };
 
+use vatra_contracts::{SessionEvent, session::FromSession};
+
 use crate::store;
+
+/// Where the history of a session that is over ends.
+#[derive(Debug, Default)]
+pub struct Tail {
+    /// Number of the last event.
+    pub seq: u64,
+    /// A question that the process did not live to see answered.
+    pub open: Option<u64>,
+}
+
+/// Cuts off a line that the end of the process left unfinished, and finds the end.
+pub fn repair(dir: &Path) -> io::Result<Tail> {
+    let path = dir.join(store::EVENTS);
+    let mut reader = match File::open(&path) {
+        Ok(file) => BufReader::new(file),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Tail::default()),
+        Err(error) => return Err(error),
+    };
+    let (mut tail, mut whole, mut line) = (Tail::default(), 0, Vec::new());
+    while reader.read_until(b'\n', &mut line)? > 0 && line.last() == Some(&b'\n') {
+        whole += line.len() as u64;
+        tail.seq += 1;
+        if let Ok(FromSession::Event { event, .. }) = serde_json::from_slice(&line) {
+            match *event {
+                SessionEvent::Ask { ask, .. } => tail.open = Some(ask),
+                SessionEvent::Answered { .. } => tail.open = None,
+                _ => {}
+            }
+        }
+        line.clear();
+    }
+    if !line.is_empty() {
+        File::options().write(true).open(&path)?.set_len(whole)?;
+    }
+    Ok(tail)
+}
 
 pub struct History {
     reader: Option<BufReader<File>>,

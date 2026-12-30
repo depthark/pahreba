@@ -1,0 +1,25 @@
+diff --git a/crates/vatra-core/src/tools/search.rs b/crates/vatra-core/src/tools/search.rs
+index 9b0d05e..b5430fe 100644
+--- a/crates/vatra-core/src/tools/search.rs
++++ b/crates/vatra-core/src/tools/search.rs
+@@ -97,7 +97,12 @@ fn search(target: &Target, text: &str) -> String {
+             out.push_str("[Stopped: too many files. Search a smaller folder.]\n");
+             break;
+         }
+-        let Some(content) = text_of(entry.path()) else { continue };
++        let Some(raw) = text_of(entry.path()) else { continue };
++        // FIX D: the slow search for secrets only for files that can have a match.
++        if !raw.contains(text) {
++            continue;
++        }
++        let content = redact(&raw, vatra_guard::scan_secrets);
+         for (number, line) in content.lines().enumerate().filter(|(_, line)| line.contains(text)) {
+             matches += 1;
+             if matches > MAX_MATCHES {
+@@ -137,5 +142,5 @@ fn text_of(path: &Path) -> Option<String> {
+     if bytes.contains(&0) {
+         return None;
+     }
+-    Some(redact(&String::from_utf8_lossy(&bytes), vatra_guard::scan_secrets))
++    Some(String::from_utf8_lossy(&bytes).into_owned())
+ }

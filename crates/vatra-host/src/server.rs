@@ -21,7 +21,7 @@ use vatra_contracts::{
 
 use crate::{
     Context, Error, MAX_CLIENT_LINE, MAX_CLIENTS,
-    history::History,
+    history::{History, Tail, repair},
     hub::Hub,
     net,
     outbox::{Next, Outbox},
@@ -58,7 +58,17 @@ pub struct Options {
 ///
 /// A session that cannot be set up is reported on stderr, which [`crate::start`] keeps.
 pub fn serve(options: Options, body: Box<dyn Body>) -> Exit {
-    match run(options, body) {
+    reported(run(options, body, false))
+}
+
+/// Like [`serve`], for a session that is over: it goes on under the same id and name, and its history
+/// grows.
+pub fn serve_again(options: Options, body: Box<dyn Body>) -> Exit {
+    reported(run(options, body, true))
+}
+
+fn reported(result: Result<Exit, Error>) -> Exit {
+    match result {
         Ok(exit) => exit,
         Err(error) => {
             drop(writeln!(io::stderr(), "vatra: the session cannot start: {error}"));
@@ -73,22 +83,27 @@ struct Server {
     closing: AtomicBool,
 }
 
-fn run(options: Options, body: Box<dyn Body>) -> Result<Exit, Error> {
+fn run(options: Options, body: Box<dyn Body>, again: bool) -> Result<Exit, Error> {
     let dir = store::session_dir(&options.sessions, &options.id)?;
     store::private_folder(&options.sessions).context("make the sessions folder")?;
     store::private_folder(&dir).context("make the folder of the session")?;
     let _lock = store::hold_lock(&dir).context("lock the session")?;
-    if dir.join(store::INFO).exists() {
-        return Err(Error::Exists(options.id));
+    let before = store::load_ended(&dir);
+    match &before {
+        None if again => return Err(Error::NoSession(options.id)),
+        None if dir.join(store::INFO).exists() => return Err(Error::Exists(options.id)),
+        Some(_) if !again => return Err(Error::Exists(options.id)),
+        _ => {}
     }
+    let tail = if again { repair(&dir).context("read the history")? } else { Tail::default() };
     #[cfg(unix)]
     crate::sys::survive_hangup();
 
     let log =
         store::private_file().append(true).create(true).open(dir.join(store::EVENTS)).context("make the history")?;
     let listener = net::Listener::bind(&dir).context("open the socket of the session")?;
-    let info = publish(&options, &dir)?;
-    let hub = Hub::new(options.sessions, dir.clone(), info, log, body.screen());
+    let info = publish(&options, &dir, before)?;
+    let hub = Hub::new(options.sessions, dir.clone(), info, log, tail, body.screen());
     let server = Arc::new(Server { hub: hub.clone(), clients: AtomicUsize::new(0), closing: AtomicBool::new(false) });
 
     let merger = hub.clone();
@@ -109,12 +124,14 @@ fn run(options: Options, body: Box<dyn Body>) -> Result<Exit, Error> {
 }
 
 /// Writes the first `info.json`, under the names lock.
-fn publish(options: &Options, dir: &Path) -> Result<SessionInfo, Error> {
+fn publish(options: &Options, dir: &Path, before: Option<SessionInfo>) -> Result<SessionInfo, Error> {
     let _names = store::lock_names(&options.sessions).context("lock the names")?;
     let now = store::now_ms();
+    let (wanted, started_ms) =
+        before.map_or_else(|| (options.name.clone(), now), |before| (before.name, before.started_ms));
     let info = SessionInfo {
         id: options.id.clone(),
-        name: store::unique_name(&options.sessions, &options.name, &options.id)?,
+        name: store::unique_name(&options.sessions, &wanted, &options.id)?,
         kind: options.kind.clone(),
         state: SessionState::Working,
         folder: options.folder.clone(),
@@ -123,7 +140,7 @@ fn publish(options: &Options, dir: &Path) -> Result<SessionInfo, Error> {
         title: None,
         task: options.task.clone(),
         resume: options.resume.clone(),
-        started_ms: now,
+        started_ms,
         changed_ms: now,
         exit: None,
     };

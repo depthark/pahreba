@@ -157,6 +157,11 @@ pub fn load(dir: &Path) -> Option<SessionInfo> {
     Some(info)
 }
 
+/// The info of a session for the process that holds its lock. Whatever it says, the session is over.
+pub fn load_ended(dir: &Path) -> Option<SessionInfo> {
+    read_info(dir)
+}
+
 /// All sessions, oldest first. Folders without a readable info are not sessions yet.
 pub fn list(folder: &Path) -> Result<Vec<SessionInfo>, Error> {
     let entries = match fs::read_dir(folder) {

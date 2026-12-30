@@ -129,8 +129,10 @@ fn utc(unix_ms: u64) -> String {
 }
 
 pub fn stop(app: &App) -> Exit {
+    let sessions = crate::sessions::stop_all(app);
     match app.store().and_then(|store| store.stop_all().map_err(|error| app.lang.store_error(&error))) {
-        Ok(count) => {
+        Ok(others) => {
+            let count = sessions + others;
             let text = app.lang.with("tasks-stopped", &[("n", Arg::Number(count as u64))]);
             item(app, json!({ "type": "stopped", "tasks": count }), &text);
             Exit::Done

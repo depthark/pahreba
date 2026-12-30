@@ -13,7 +13,12 @@ use crate::{
 };
 
 /// Every command with the lines that describe it and its own options.
-const COMMANDS: [(&str, &[&str]); 8] = [
+const COMMANDS: [(&str, &[&str]); 13] = [
+    ("start", &["help-start", "help-name", "help-worktree"]),
+    ("sessions", &["help-sessions", "help-older"]),
+    ("attach", &["help-attach", "help-all"]),
+    ("say", &["help-say", "help-later"]),
+    ("end", &["help-end", "help-remove"]),
     ("approve", &["help-approve"]),
     ("undo", &["help-undo", "help-force"]),
     ("tasks", &["help-tasks"]),
@@ -145,7 +150,7 @@ mod tests {
             let mut command = Args::command();
             command.build();
             let all = help(&lang, &[]);
-            for sub in command.get_subcommands() {
+            for sub in command.get_subcommands().filter(|command| !command.is_hide_set()) {
                 let name = sub.get_name();
                 assert!(all.contains(&format!("vatra {name}")), "{code:?} {name}");
                 let own = help(&lang, &[name.to_owned()]);
