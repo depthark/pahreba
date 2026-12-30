@@ -62,7 +62,7 @@ fn rule(context: &Context<'_>, effect: &Effect) -> Rule {
         Effect::Run { net: NetRequest::Hosts(_), .. } if holds_secret => Rule::Deny(DenyReason::SecretInContext),
         Effect::Run { cwd, net, undoable, .. } => run(context, cwd, net, *undoable),
         Effect::Fetch { .. } | Effect::Send { .. } if holds_secret => Rule::Deny(DenyReason::SecretInContext),
-        Effect::Fetch { url } if !is_web_address(url) => Rule::Deny(DenyReason::BadHost),
+        Effect::Fetch { url } if !is_web_address(url) => Rule::Deny(DenyReason::BadAddress),
         Effect::Fetch { url } => {
             let from_user = context.user_urls.iter().any(|known| known == url.as_str());
             if from_user || !context.label.is_tainted() { Rule::Allow } else { Rule::Ask(Reason::AddressNotFromUser) }
@@ -107,7 +107,8 @@ fn class_of(target: &Target) -> Option<PathClass> {
 
 fn look(target: &Target) -> Rule {
     match class_of(target) {
-        None | Some(PathClass::Secret) => Rule::Deny(DenyReason::SecretFile),
+        None => Rule::Deny(DenyReason::BadTarget),
+        Some(PathClass::Secret) => Rule::Deny(DenyReason::SecretFile),
         Some(_) if target.links > 1 => Rule::Deny(DenyReason::HardLink),
         Some(_) if target.root == Root::Outside => Rule::Ask(Reason::OutsideWorkspace),
         Some(_) => Rule::Allow,
@@ -115,7 +116,7 @@ fn look(target: &Target) -> Rule {
 }
 
 fn edit(target: &Target) -> Rule {
-    let Some(class) = class_of(target) else { return Rule::Deny(DenyReason::WriteOutside) };
+    let Some(class) = class_of(target) else { return Rule::Deny(DenyReason::BadTarget) };
     if target.root == Root::Outside {
         return Rule::Deny(DenyReason::WriteOutside);
     }
@@ -133,7 +134,7 @@ fn edit(target: &Target) -> Rule {
 fn run(context: &Context<'_>, cwd: &Target, net: &NetRequest, undoable: bool) -> Rule {
     match class_of(cwd) {
         _ if cwd.root == Root::Outside => return Rule::Deny(DenyReason::WriteOutside),
-        None => return Rule::Deny(DenyReason::WriteOutside),
+        None => return Rule::Deny(DenyReason::BadTarget),
         Some(PathClass::Secret) => return Rule::Deny(DenyReason::SecretFile),
         Some(PathClass::Control) => return Rule::Deny(DenyReason::ControlFile),
         Some(PathClass::Ordinary | PathClass::StartsByItself) => {}
@@ -231,7 +232,7 @@ mod tests {
     fn decision_table() {
         use DenyReason as D;
         use Got::{Allow, Ask, Deny};
-        let send = || Effect::Send { to: "a@b.example".into(), bytes: 1 };
+        let send = || Effect::Send { to: "a@b.example".into(), bytes: 1, content: [0; 32] };
         let rows = [
             (Effect::Read { target: inside("a.txt") }, Allow, Allow),
             (Effect::Search { target: inside("src") }, Allow, Allow),
@@ -304,7 +305,10 @@ mod tests {
             let target = lying(root, path, shown);
             for effect in [Effect::Read { target: target.clone() }, edit_of(target.clone()), run_in(target.clone())] {
                 let got = check(Label::USER, effect.clone());
-                assert!(matches!(got, Got::Deny(D::SecretFile | D::WriteOutside)), "{got:?}: {effect:?}");
+                assert!(
+                    matches!(got, Got::Deny(D::BadTarget | D::SecretFile | D::WriteOutside)),
+                    "{got:?}: {effect:?}"
+                );
             }
         }
     }
@@ -370,7 +374,7 @@ mod tests {
             "https://u@a.example/",
             "https://:p@a.example/",
         ] {
-            assert_eq!(check(Label::USER, fetch(url)), Got::Deny(DenyReason::BadHost), "{url}");
+            assert_eq!(check(Label::USER, fetch(url)), Got::Deny(DenyReason::BadAddress), "{url}");
         }
     }
 

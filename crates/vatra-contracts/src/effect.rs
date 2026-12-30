@@ -76,9 +76,11 @@ pub enum Effect {
         url: Url,
     },
     /// Mail, messages, payments, calls of foreign tools. Simulated tools only in 0.1.
+    /// `content` is the hash of what is sent, so that the approval covers exactly that.
     Send {
         to: String,
         bytes: u64,
+        content: Hash,
     },
     /// The model asked for a tool that does not exist.
     Unknown {
@@ -125,6 +127,10 @@ pub enum DenyReason {
     NetworkAfterForeign,
     #[error("the host name is not valid")]
     BadHost,
+    #[error("the web address is not valid")]
+    BadAddress,
+    #[error("the path is not clear")]
+    BadTarget,
     #[error("nothing may be sent while a secret is in the conversation")]
     SecretInContext,
     #[error("there is no such tool")]
@@ -145,6 +151,13 @@ pub struct ApprovalRequest {
     pub tainted: bool,
 }
 
+/// What an edit removes and adds, or what is sent. Shown before an approval as foreign text.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Preview {
+    pub removed: String,
+    pub added: String,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Answer {
@@ -156,5 +169,5 @@ pub enum Answer {
 
 /// The person at the terminal. Implemented by `vatra-cli`; scripted in tests.
 pub trait Approver {
-    fn ask(&mut self, request: &ApprovalRequest) -> Answer;
+    fn ask(&mut self, request: &ApprovalRequest, preview: &Preview) -> Answer;
 }

@@ -51,7 +51,7 @@ impl Model for Leaky {
 
 struct Nobody;
 impl Approver for Nobody {
-    fn ask(&mut self, _: &ApprovalRequest) -> Answer {
+    fn ask(&mut self, _: &ApprovalRequest, _: &vatra_contracts::Preview) -> Answer {
         Answer::Unavailable
     }
 }
@@ -65,8 +65,14 @@ fn a_secret_reaches_neither_the_journal_nor_the_model() {
     let workspace = Workspace::open(&dir.path().join("ws")).unwrap();
     let model = Leaky(RefCell::default());
     let tools: Vec<Box<dyn Tool>> = vec![Box::new(Read)];
-    let agent =
-        Agent { model: &model, tools: &tools, workspace: &workspace, limits: Limits::default(), grade: Grade::A };
+    let agent = Agent {
+        model: &model,
+        tools: &tools,
+        workspace: &workspace,
+        limits: Limits::default(),
+        grade: Grade::A,
+        stop: vatra_guard::StopFlag::default(),
+    };
     let mut journal = store.new_task().unwrap();
     journal.scan = Some(fake_scan);
     let task = format!("use {SECRET}");

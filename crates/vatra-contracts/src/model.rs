@@ -131,7 +131,8 @@ pub struct ModelInfo {
     pub locality: Locality,
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[serde(rename_all = "snake_case")]
 pub enum ModelError {
     #[error("the model is not reachable: {0}")]
     Unreachable(String),

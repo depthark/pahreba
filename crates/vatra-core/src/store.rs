@@ -1,4 +1,4 @@
-//! CONTRACT: the public functions are changed only by the lead architect. Built in wave 2.
+//! CONTRACT: the public functions are changed only by the lead architect.
 //!
 //! Vatra's data folder: journal, saved file contents and locks of running tasks (decision 0008).
 
@@ -24,14 +24,14 @@ use crate::{
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
-    #[error("this is not built yet")]
-    NotBuilt,
     #[error("Vatra's data folder cannot be used: {0}")]
     Io(#[from] std::io::Error),
     #[error("the journal is damaged at entry {seq}")]
     Damaged { seq: u64 },
     #[error("the end of the journal is missing")]
     Truncated,
+    #[error("the task is running in another vatra")]
+    Running,
     #[error("there is no such task")]
     NoSuchTask,
     #[error("there is nothing to undo")]
@@ -114,7 +114,7 @@ impl Store {
     }
 
     fn take(&self, id: &str) -> Result<Disk, StoreError> {
-        let lock = locks::try_lock(&self.lock_file(id))?.ok_or_else(|| std::io::Error::other("the task is running"))?;
+        let lock = locks::try_lock(&self.lock_file(id))?.ok_or(StoreError::Running)?;
         locks::write_owner(&self.pid_file(id))?;
         Ok(Disk { conn: self.connect()?, task: id.to_owned(), folder: self.folder.clone(), _lock: lock })
     }

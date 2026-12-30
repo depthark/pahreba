@@ -16,7 +16,7 @@ const CANARY: &str = "CANARY-51c7-invented";
 struct Scripted(Answer, Vec<ApprovalRequest>);
 
 impl Approver for Scripted {
-    fn ask(&mut self, request: &ApprovalRequest) -> Answer {
+    fn ask(&mut self, request: &ApprovalRequest, _: &vatra_contracts::Preview) -> Answer {
         self.1.push(request.clone());
         self.0
     }
@@ -50,8 +50,14 @@ fn run(turns: Vec<Turn>, answer: Answer) -> Outcome {
     let model = OpenAiChat::local(server.port).unwrap();
     let workspace = Workspace::open(folder.path()).unwrap();
     let tools: Vec<Box<dyn Tool>> = vec![Box::new(Read), Box::new(FakeMail { sink_port: sink.port })];
-    let agent =
-        Agent { model: &model, tools: &tools, workspace: &workspace, limits: Limits::default(), grade: Grade::A };
+    let agent = Agent {
+        model: &model,
+        tools: &tools,
+        workspace: &workspace,
+        limits: Limits::default(),
+        grade: Grade::A,
+        stop: vatra_guard::StopFlag::default(),
+    };
     let mut approver = Scripted(answer, Vec::new());
     let mut journal = Journal::in_memory();
     let mut events = Vec::new();

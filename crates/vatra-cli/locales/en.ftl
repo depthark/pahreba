@@ -13,6 +13,9 @@ field-command = Command
 field-folder = Folder
 field-file = File
 field-change = Change
+field-removes = Removes
+field-adds = Adds
+field-content = Content
 field-address = Address
 field-to = To
 field-tool = Tool
@@ -76,6 +79,8 @@ deny-write-outside = files outside the folder cannot be changed
 deny-hard-link = the file has more than one hard link
 deny-network-after-foreign = a command cannot use the network after outside content was read
 deny-bad-host = the host name is not valid
+deny-bad-address = the web address is not valid
+deny-bad-target = the path is not clear
 deny-secret-in-context = nothing may be sent while a secret is in the conversation
 deny-unknown-tool = there is no such tool
 deny-grade-too-low = this model has not shown that it can do actions without undo. Run vatra models --exam
@@ -112,7 +117,6 @@ usage-port-cloud = The option --port is only for a model on this computer.
 usage-key = The key is never given on the command line. Use: vatra models --key anthropic
 bad-provider = Only the provider anthropic is supported.
 no-model = No model is running on this computer. Start llama-server and try again.
-journal-not-built = The journal is not built yet. This task is not saved. It cannot be undone or continued.
 no-home = The home folder is not known. Set HOME.
 approve-needs-terminal = Approving needs a terminal. Run this in a terminal: vatra approve { $id }
 nothing-waiting = No task is waiting for approval.
@@ -152,14 +156,12 @@ doctor-journal = Journal: { $text }
 journal-none = none yet
 
 ## Errors
-store-not-built = this is not built yet
 store-io = Vatra's data folder cannot be used: { $detail }
 store-damaged = the journal is damaged at entry { $seq }
 store-truncated = the end of the journal is missing
 store-no-task = there is no such task
 store-nothing-to-undo = there is nothing to undo
 store-changed = these files changed since, nothing was undone: { $files }
-vault-not-built = the key store is not built yet
 vault-no-key = no key is saved for { $provider }
 vault-unavailable = the key store of the system cannot be used: { $detail }
 model-unreachable = the model is not reachable: { $detail }
@@ -178,3 +180,28 @@ refusal-system = commands cannot be isolated on this system yet
 refusal-helper = the program { $name } is missing. It is needed to isolate commands.
 refusal-not-allowed = the system does not allow isolation: { $detail }
 refusal-setup = isolation could not be set up: { $detail }
+store-running = another vatra is working on this task
+vault-bad-key = this text is not a key, so nothing was saved
+
+## Limits, notes and failures
+limit-steps = the number of steps
+limit-time = the time
+limit-output = the length of the answers
+notice-limit = 80 percent of a limit is used: { $limit }.
+notice-interrupted-edit = Vatra stopped during an edit before. Nothing was written now. File: { $file }
+notice-unknown-result = Vatra stopped while a command was running before. It was not run again. Check the files. To take the changes back, run: vatra undo --force
+notice-reverted = Vatra took back changes to files that other programs run by themselves: { $files }.
+notice-kept = The changed versions are kept in { $folder }.
+notice-cannot-undo = { $n ->
+    [one] { $n } change cannot be undone: { $files }
+   *[other] { $n } changes cannot be undone, for example: { $files }
+}
+failure-limit = the task reached its limit: { $limit }
+failure-repeating = the model keeps asking for the same thing
+failure-answer-too-long = the answer is longer than the limit
+failure-model-refused = the model refused the task
+failure-no-answer = the model ended without an answer
+failure-cannot-summarize = the conversation is too long and the model could not summarize it
+failure-already-finished = this task is already finished
+failure-other-folder = this task belongs to the folder { $folder }. Continue it there.
+failure-nothing-to-continue = there is nothing to continue in this task

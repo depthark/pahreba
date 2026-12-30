@@ -271,9 +271,8 @@ pub async fn exam(app: &App) -> Exit {
     let lang = &app.lang;
     let Some(home) = app.home.as_deref() else { return failed(app, &lang.t("no-home")) };
     // The store creates the folder for this user only.
-    match Store::open(home) {
-        Ok(_) | Err(StoreError::NotBuilt) => {}
-        Err(error) => return failed(app, &lang.store_error(&error)),
+    if let Err(error) = Store::open(home) {
+        return failed(app, &lang.store_error(&error));
     }
     let choice = app.options.model.clone().unwrap_or(ModelChoice::Local);
     let model = match connect(app, &choice).await {

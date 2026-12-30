@@ -2,6 +2,7 @@ Treba schválenie.
 Vatra chce odoslať údaje.
 Komu: api.example.net
 Odíde: 12288 bajtov
+Obsah: Hello Bob
 Prečo sa pýtame: posiela údaje preč z tohto počítača
 V úlohe sa čítal cudzí obsah: áno
 Dá sa vrátiť: nie

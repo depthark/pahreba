@@ -12,7 +12,7 @@
 //! fn twice(permit: vatra_guard::Permit) { let _ = permit.clone(); }
 //! ```
 
-use vatra_contracts::{Answer, ApprovalRequest, Approver, DenyReason, Effect};
+use vatra_contracts::{Answer, ApprovalRequest, Approver, DenyReason, Effect, Preview};
 
 /// Permission for exactly one effect. Used up by the journal.
 #[derive(Debug)]
@@ -50,8 +50,8 @@ impl Pending {
     }
 
     /// Asks the person. The permit covers the effect that was shown, nothing else.
-    pub fn ask(self, approver: &mut dyn Approver) -> (Answer, Option<Permit>) {
-        let answer = approver.ask(&self.request);
+    pub fn ask(self, approver: &mut dyn Approver, preview: &Preview) -> (Answer, Option<Permit>) {
+        let answer = approver.ask(&self.request, preview);
         let permit = (answer == Answer::Approved).then(|| Permit::new(self.request.effect));
         (answer, permit)
     }

@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use vatra_contracts::{Effect, NetRequest, ToolOutput, ToolSpec};
+use vatra_contracts::{Effect, Label, NetRequest, ToolOutput, ToolSpec};
 use vatra_guard::{RunEnd, RunEnvironment, RunResult, Sandbox, StopFlag, StreamKind};
 
 use super::{foreign, parse};
@@ -56,6 +56,10 @@ impl Tool for Run {
         }
     }
 
+    fn spec_label(&self) -> Label {
+        Label::EMPTY
+    }
+
     fn plan(&self, args: Value, workspace: &Workspace) -> Result<Plan, String> {
         let args: Args = parse(args)?;
         let command = args.command;
@@ -65,7 +69,7 @@ impl Tool for Run {
         let cwd = workspace.resolve(".").map_err(|error| error.to_string())?;
         let net = args.hosts.map_or(NetRequest::Closed, NetRequest::Hosts);
         let undoable = snapshot::fits(workspace.root(), snapshot::CAPS);
-        Ok(Plan { effect: Effect::Run { command, cwd, net, undoable }, payload: Vec::new() })
+        Ok(Plan::new(Effect::Run { command, cwd, net, undoable }, Vec::new()))
     }
 
     fn execute(&self, intent: Intent, _payload: Vec<u8>, workspace: &Workspace) -> ToolOutput {

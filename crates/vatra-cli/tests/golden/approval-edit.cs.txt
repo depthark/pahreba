@@ -2,6 +2,9 @@ Je potřeba schválení.
 Vatra chce upravit soubor.
 Soubor: /home/ana/web/.envrc
 Změna: přidané řádky: 3, odstraněné: 1
+Odstraní: port = 80
+Přidá, řádek 1 z 2: port = 443
+Přidá, řádek 2 z 2: host = "a"
 Odejde: nic neopustí počítač
 Proč se ptáme: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ano

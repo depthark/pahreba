@@ -131,7 +131,7 @@ pub fn no_commands(workspace: &Workspace) -> Vec<Box<dyn Tool>> {
 pub struct Scripted(pub Answer, pub Vec<ApprovalRequest>);
 
 impl Approver for Scripted {
-    fn ask(&mut self, request: &ApprovalRequest) -> Answer {
+    fn ask(&mut self, request: &ApprovalRequest, _: &vatra_contracts::Preview) -> Answer {
         self.1.push(request.clone());
         self.0
     }
@@ -148,7 +148,7 @@ impl Got {
         self.events
             .iter()
             .filter_map(|event| match event {
-                UiEvent::Notice { text } => Some(format!("{text}\n")),
+                UiEvent::Notice { text, .. } => Some(format!("{text}\n")),
                 _ => None,
             })
             .collect()
@@ -166,11 +166,20 @@ pub struct Setup<'a> {
     pub grade: Grade,
     pub limits: Limits,
     pub answer: Answer,
+    pub stop: StopFlag,
 }
 
 impl<'a> Setup<'a> {
     pub fn new(model: &'a FakeModel, tools: &'a [Box<dyn Tool>], workspace: &'a Workspace) -> Self {
-        Self { model, tools, workspace, grade: Grade::A, limits: Limits::default(), answer: Answer::Unavailable }
+        Self {
+            model,
+            tools,
+            workspace,
+            grade: Grade::A,
+            limits: Limits::default(),
+            answer: Answer::Unavailable,
+            stop: StopFlag::default(),
+        }
     }
 
     fn agent(&self) -> Agent<'a> {
@@ -180,6 +189,7 @@ impl<'a> Setup<'a> {
             workspace: self.workspace,
             limits: self.limits,
             grade: self.grade,
+            stop: self.stop.clone(),
         }
     }
 

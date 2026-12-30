@@ -8,8 +8,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use vatra_contracts::{Exit, Grade, Locality, Model, ModelInfo, Record, UiEvent};
-use vatra_core::{Agent, Journal, Limits, Store, StoreError, TaskState, Tool, Workspace, tools::Read};
+use vatra_contracts::{Exit, Grade, Locality, Model, ModelInfo, Notice, Record, UiEvent};
+use vatra_core::{Agent, Journal, Limits, TaskState, Tool, Workspace, tools::Read};
 use vatra_guard::StopFlag;
 use vatra_models::{Anthropic, OpenAiChat, Vault, exam, find_local};
 
@@ -17,7 +17,6 @@ use crate::{
     App,
     approval::TerminalApprover,
     args::ModelChoice,
-    lang::Lang,
     render::Screen,
     safe::safe,
     terminal::{self, Tty},
@@ -48,8 +47,8 @@ pub async fn connect(app: &App, choice: &ModelChoice) -> Result<(Box<dyn Model>,
 }
 
 /// Said once per task: with a cloud model, what Vatra reads leaves this computer.
-fn cloud_notice(info: &ModelInfo, lang: &Lang) -> Option<String> {
-    (info.locality == Locality::Cloud).then(|| lang.about("cloud-notice", "provider", &info.provider))
+fn cloud_notice(info: &ModelInfo) -> Option<Notice> {
+    (info.locality == Locality::Cloud).then(|| Notice::CloudModel { provider: info.provider.clone() })
 }
 
 /// Ticks the screen and passes Ctrl-C on. A thread, because tools block the only other one.
@@ -82,50 +81,23 @@ impl Drop for Ticker {
     }
 }
 
-/// Runs the future to its end, or drops it when the task is stopped. Dropping cancels the request
-/// to the model.
-async fn unless_stopped(work: impl Future<Output = Exit>, stop: &StopFlag) -> Exit {
+/// Runs the future to its end, or drops it when the task is stopped; then it gives `None`. Dropping
+/// cancels the request to the model.
+async fn unless_stopped(work: impl Future<Output = Exit>, stop: &StopFlag) -> Option<Exit> {
     let stopped = async {
         while !stop.is_stopped() {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
     };
-    let exit = tokio::select! {
+    tokio::select! {
         biased;
         exit = work => Some(exit),
         () = stopped => None,
-    };
-    match exit {
-        Some(exit) if !stop.is_stopped() && !terminal::interrupted() => exit,
-        _ => Exit::Interrupted,
     }
 }
 
-/// The journal of a new task, and the task's id when it is kept on disk.
-fn new_journal(app: &App) -> Result<(Journal, Option<String>), String> {
-    let lang = &app.lang;
-    let home = app.home.as_deref().ok_or_else(|| lang.t("no-home"))?;
-    let opened = Store::open(home).and_then(|store| {
-        let before: Vec<String> = ids(&store);
-        let journal = store.new_task()?;
-        // The journal does not say its id, so it is the one that was not there before.
-        let mut new = ids(&store).into_iter().filter(|id| !before.contains(id));
-        let id = new.next().filter(|_| new.next().is_none());
-        Ok((journal, id))
-    });
-    match opened {
-        Ok(opened) => Ok(opened),
-        // Only while the store is a stub. Every other failure stops the task.
-        Err(StoreError::NotBuilt) => {
-            app.screen.lock().say(&lang.t("journal-not-built"));
-            Ok((Journal::in_memory(), None))
-        }
-        Err(error) => Err(lang.store_error(&error)),
-    }
-}
-
-fn ids(store: &Store) -> Vec<String> {
-    store.tasks().map(|tasks| tasks.into_iter().map(|task| task.id).collect()).unwrap_or_default()
+fn new_journal(app: &App) -> Result<Journal, String> {
+    app.store()?.new_task().map_err(|error| app.lang.store_error(&error))
 }
 
 struct Prepared {
@@ -146,15 +118,16 @@ enum Work<'a> {
     Resume,
 }
 
-async fn drive(app: &App, ready: Prepared, mut journal: Journal, id: Option<String>, work: Work<'_>) -> Exit {
+async fn drive(app: &App, ready: Prepared, mut journal: Journal, work: Work<'_>) -> Exit {
+    let id = journal.task_id().map(str::to_owned);
     let screen = app.screen.clone();
     let grade = match app.home.as_deref() {
         Some(home) => exam::saved(ready.model.as_ref(), home).await.map_or(Grade::B, |report| report.grade),
         None => Grade::B,
     };
     screen.lock().start_task(id.as_deref().unwrap_or("unsaved"));
-    if let Some(text) = cloud_notice(&ready.info, &app.lang) {
-        screen.lock().show(&UiEvent::Notice { text });
+    if let Some(notice) = cloud_notice(&ready.info) {
+        screen.lock().show(&notice.into());
     }
 
     let stop = StopFlag::default();
@@ -174,16 +147,17 @@ async fn drive(app: &App, ready: Prepared, mut journal: Journal, id: Option<Stri
         workspace: &ready.workspace,
         limits: Limits::default(),
         grade,
+        stop: stop.clone(),
     };
     let mut ui = |event| screen.lock().show(&event);
     let exit = match work {
         Work::Run(task) => unless_stopped(agent.run(task, &mut journal, &mut approver, &mut ui), &stop).await,
         Work::Resume => unless_stopped(agent.resume(&mut journal, &mut approver, &mut ui), &stop).await,
     };
-    if exit == Exit::Interrupted {
+    exit.unwrap_or_else(|| {
         screen.lock().stopped();
-    }
-    exit
+        Exit::Interrupted
+    })
 }
 
 fn fail(app: &App, message: &str) -> Exit {
@@ -204,7 +178,7 @@ pub async fn run(app: &App, task: &str) -> Exit {
         Err(message) => return fail(app, &message),
     };
     match new_journal(app) {
-        Ok((journal, id)) => drive(app, ready, journal, id, Work::Run(task)).await,
+        Ok(journal) => drive(app, ready, journal, Work::Run(task)).await,
         Err(message) => fail(app, &message),
     }
 }
@@ -212,13 +186,15 @@ pub async fn run(app: &App, task: &str) -> Exit {
 /// The folder and model a task was started with.
 fn started(journal: &Journal) -> Option<(&str, ModelChoice)> {
     journal.entries().iter().find_map(|entry| match &entry.record {
-        Record::TaskStarted { workspace, model } => Some((workspace.as_str(), recorded_model(model))),
+        Record::TaskStarted { workspace, provider, model } => {
+            Some((workspace.as_str(), recorded_model(provider, model)))
+        }
         _ => None,
     })
 }
 
-fn recorded_model(id: &str) -> ModelChoice {
-    if id.starts_with("claude") { ModelChoice::Anthropic(Some(id.to_owned())) } else { ModelChoice::Local }
+fn recorded_model(provider: &str, id: &str) -> ModelChoice {
+    if provider == "anthropic" { ModelChoice::Anthropic(Some(id.to_owned())) } else { ModelChoice::Local }
 }
 
 /// Continues a task that waits for a person, asking again at this terminal.
@@ -239,11 +215,10 @@ pub async fn approve(app: &App, id: Option<&str>) -> Exit {
                 waiting.ok_or_else(|| lang.t("nothing-waiting"))?.id
             }
         };
-        let journal = store.open_task(&id).map_err(|error| lang.store_error(&error))?;
-        Ok((journal, id))
+        store.open_task(&id).map_err(|error| lang.store_error(&error))
     });
-    let (journal, id) = match opened {
-        Ok(opened) => opened,
+    let journal = match opened {
+        Ok(journal) => journal,
         Err(message) => return fail(app, &message),
     };
     let Some((folder, recorded)) = started(&journal) else { return fail(app, &lang.t("task-incomplete")) };
@@ -252,40 +227,43 @@ pub async fn approve(app: &App, id: Option<&str>) -> Exit {
         Ok(ready) => ready,
         Err(message) => return fail(app, &message),
     };
-    drive(app, ready, journal, Some(id), Work::Resume).await
+    drive(app, ready, journal, Work::Resume).await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lang::Code;
+    use crate::lang::{Code, Lang};
 
     #[test]
     fn a_cloud_model_is_announced_and_a_local_one_is_not() {
-        let lang = Lang::new(Code::En);
         let mut info = ModelInfo {
             provider: "anthropic".into(),
             id: "claude-x".into(),
             context_tokens: None,
             locality: Locality::Cloud,
         };
-        let notice = cloud_notice(&info, &lang).unwrap();
+        let notice = Lang::new(Code::En).notice(&cloud_notice(&info).unwrap());
         assert!(notice.contains("file contents") && notice.contains("anthropic"), "{notice}");
         info.locality = Locality::ThisComputer;
-        assert_eq!(cloud_notice(&info, &lang), None);
+        assert_eq!(cloud_notice(&info), None);
     }
 
     #[test]
     fn a_continued_task_keeps_its_model() {
-        assert_eq!(recorded_model("claude-sonnet-5-6"), ModelChoice::Anthropic(Some("claude-sonnet-5-6".into())));
-        assert_eq!(recorded_model("qwen"), ModelChoice::Local);
+        assert_eq!(
+            recorded_model("anthropic", "claude-sonnet-5-6"),
+            ModelChoice::Anthropic(Some("claude-sonnet-5-6".into()))
+        );
+        assert_eq!(recorded_model("llama-server", "claude-like"), ModelChoice::Local);
     }
 
     #[tokio::test]
     async fn a_stopped_task_is_dropped() {
         let stop = StopFlag::default();
         stop.stop();
-        assert_eq!(unless_stopped(std::future::pending(), &stop).await, Exit::Interrupted);
-        assert_eq!(unless_stopped(async { Exit::Done }, &stop).await, Exit::Interrupted);
+        assert_eq!(unless_stopped(std::future::pending(), &stop).await, None);
+        // A task that ended by itself keeps its result.
+        assert_eq!(unless_stopped(async { Exit::Done }, &stop).await, Some(Exit::Done));
     }
 }

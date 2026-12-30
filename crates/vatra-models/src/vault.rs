@@ -1,4 +1,4 @@
-//! CONTRACT: the public functions are changed only by the lead architect. Built in wave 2.
+//! CONTRACT: the public functions are changed only by the lead architect.
 //!
 //! Keys of cloud providers in the key store of the system (decision 0011): the Keychain on macOS,
 //! the Credential Manager on Windows, a secret service (GNOME Keyring, `KWallet`) on Linux. A Linux
@@ -8,8 +8,10 @@ use std::fmt;
 
 #[derive(Debug, thiserror::Error)]
 pub enum VaultError {
-    #[error("this is not built yet")]
-    NotBuilt,
+    #[error("keys cannot be saved for {0}")]
+    UnknownProvider(String),
+    #[error("this text is not a key")]
+    BadKey,
     #[error("no key is saved for {0}")]
     NoKey(String),
     #[error("the key store of the system cannot be used: {0}")]
@@ -72,7 +74,7 @@ impl Vault {
         let host = host_of(provider)?;
         let key = key.trim();
         if key.is_empty() || key.len() > MAX_KEY || !key.bytes().all(|byte| byte.is_ascii_graphic()) {
-            return Err(VaultError::Unavailable("this text is not a key, so nothing was saved".to_owned()));
+            return Err(VaultError::BadKey);
         }
         // The host is stored with the key, so a key saved for one host is never read for another.
         self.write(provider, &format!("{host}\n{key}"))
@@ -133,7 +135,7 @@ fn host_of(provider: &str) -> Result<&'static str, VaultError> {
         .iter()
         .find(|(name, _)| *name == provider)
         .map(|(_, host)| *host)
-        .ok_or_else(|| VaultError::Unavailable("keys can only be saved for: anthropic".to_owned()))
+        .ok_or_else(|| VaultError::UnknownProvider(provider.to_owned()))
 }
 
 #[cfg(not(test))]

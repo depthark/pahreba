@@ -36,7 +36,7 @@ impl Tool for Leaky {
 
     fn plan(&self, _args: Value, workspace: &Workspace) -> Result<Plan, String> {
         let target = workspace.resolve("notes.md").map_err(|error| error.to_string())?;
-        Ok(Plan { effect: Effect::Read { target }, payload: Vec::new() })
+        Ok(Plan::new(Effect::Read { target }, Vec::new()))
     }
 
     fn execute(&self, _intent: Intent, _payload: Vec<u8>, _workspace: &Workspace) -> ToolOutput {

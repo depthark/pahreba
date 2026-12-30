@@ -2,7 +2,7 @@ use std::{fs, io::Read as _, path::Path};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use vatra_contracts::{Effect, Hash, Label, PathClass, Root, Target, ToolOutput, ToolSpec};
+use vatra_contracts::{Effect, Hash, Label, PathClass, Preview, Root, Target, ToolOutput, ToolSpec};
 use vatra_guard::classify;
 
 use super::{parse, read::MAX_BYTES};
@@ -53,6 +53,10 @@ impl Tool for Edit {
         }
     }
 
+    fn spec_label(&self) -> Label {
+        Label::EMPTY
+    }
+
     fn plan(&self, args: Value, workspace: &Workspace) -> Result<Plan, String> {
         let args: Args = parse(args)?;
         let path = &args.path;
@@ -82,7 +86,8 @@ impl Tool for Edit {
         let payload = content.into_bytes();
         let effect =
             Effect::Edit { target, before, after: hash(&payload), added: count(added), removed: count(removed) };
-        Ok(Plan { effect, payload })
+        let preview = Preview { removed: args.old.unwrap_or_default(), added: args.new };
+        Ok(Plan { effect, payload, preview })
     }
 
     fn execute(&self, intent: Intent, payload: Vec<u8>, workspace: &Workspace) -> ToolOutput {

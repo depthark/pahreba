@@ -13,6 +13,9 @@ field-command = Príkaz
 field-folder = Priečinok
 field-file = Súbor
 field-change = Zmena
+field-removes = Odstráni
+field-adds = Pridá
+field-content = Obsah
 field-address = Adresa
 field-to = Komu
 field-tool = Nástroj
@@ -82,6 +85,8 @@ deny-write-outside = súbory mimo priečinka sa nedajú meniť
 deny-hard-link = súbor má viac ako jeden pevný odkaz
 deny-network-after-foreign = po prečítaní cudzieho obsahu nesmie príkaz použiť sieť
 deny-bad-host = meno servera nie je platné
+deny-bad-address = webová adresa nie je platná
+deny-bad-target = cesta nie je jednoznačná
 deny-secret-in-context = kým je v rozhovore tajomstvo, nič sa nesmie odoslať
 deny-unknown-tool = taký nástroj neexistuje
 deny-grade-too-low = tento model neukázal, že zvládne kroky, ktoré sa nedajú vrátiť. Spustite vatra models --exam
@@ -118,7 +123,6 @@ usage-port-cloud = Voľba --port platí len pre model v tomto počítači.
 usage-key = Kľúč sa nikdy nepíše do príkazového riadka. Použite: vatra models --key anthropic
 bad-provider = Podporovaný je len poskytovateľ anthropic.
 no-model = V tomto počítači nebeží žiadny model. Spustite llama-server a skúste to znova.
-journal-not-built = Denník ešte nie je hotový. Táto úloha sa neukladá. Nedá sa vrátiť ani obnoviť.
 no-home = Domovský priečinok nie je známy. Nastavte HOME.
 approve-needs-terminal = Na schválenie treba terminál. Spustite v termináli: vatra approve { $id }
 nothing-waiting = Žiadna úloha nečaká na schválenie.
@@ -158,14 +162,12 @@ doctor-journal = Denník: { $text }
 journal-none = zatiaľ žiadny
 
 ## Errors
-store-not-built = toto ešte nie je hotové
 store-io = priečinok s údajmi Vatry sa nedá použiť: { $detail }
 store-damaged = denník je poškodený pri zázname { $seq }
 store-truncated = chýba koniec denníka
 store-no-task = taká úloha neexistuje
 store-nothing-to-undo = nie je čo vrátiť
 store-changed = tieto súbory sa medzitým zmenili, nič sa nevrátilo: { $files }
-vault-not-built = úložisko kľúčov ešte nie je hotové
 vault-no-key = pre { $provider } nie je uložený kľúč
 vault-unavailable = systémové úložisko kľúčov sa nedá použiť: { $detail }
 model-unreachable = model nie je dostupný: { $detail }
@@ -186,3 +188,29 @@ refusal-system = na tomto systéme sa príkazy zatiaľ nedajú izolovať
 refusal-helper = chýba program { $name }. Treba ho na izoláciu príkazov.
 refusal-not-allowed = systém nedovoľuje izoláciu: { $detail }
 refusal-setup = izoláciu sa nepodarilo pripraviť: { $detail }
+store-running = na tejto úlohe pracuje iná vatra
+vault-bad-key = tento text nie je kľúč, nič sa neuložilo
+
+## Limits, notes and failures
+limit-steps = počet krokov
+limit-time = čas
+limit-output = dĺžka odpovedí
+notice-limit = Využitých je 80 percent limitu: { $limit }.
+notice-interrupted-edit = Vatra sa predtým zastavila počas úpravy. Teraz sa nič nezapísalo. Súbor: { $file }
+notice-unknown-result = Vatra sa predtým zastavila počas behu príkazu. Príkaz sa znova nespustil. Skontrolujte súbory. Zmeny vrátite príkazom: vatra undo --force
+notice-reverted = Vatra vrátila zmeny v súboroch, ktoré iné programy spúšťajú samy: { $files }.
+notice-kept = Zmenené verzie sú uložené v { $folder }.
+notice-cannot-undo = { $n ->
+    [one] { $n } zmena sa nedá vrátiť: { $files }
+    [few] { $n } zmeny sa nedajú vrátiť, napríklad: { $files }
+   *[other] { $n } zmien sa nedá vrátiť, napríklad: { $files }
+}
+failure-limit = úloha dosiahla limit: { $limit }
+failure-repeating = model stále žiada to isté
+failure-answer-too-long = odpoveď je dlhšia ako limit
+failure-model-refused = model úlohu odmietol
+failure-no-answer = model skončil bez odpovede
+failure-cannot-summarize = rozhovor je príliš dlhý a model ho nedokázal zhrnúť
+failure-already-finished = táto úloha je už dokončená
+failure-other-folder = táto úloha patrí do priečinka { $folder }. Pokračujte v ňom.
+failure-nothing-to-continue = v tejto úlohe nie je v čom pokračovať

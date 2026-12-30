@@ -2,14 +2,15 @@
 
 use serde_json::Value;
 use vatra_contracts::{
-    Answer, Block, DenyReason, Effect, Grade, Label, Message, Record, Role, Target, ToolOutput, UiEvent,
+    Answer, Block, DenyReason, Effect, Failure, Grade, Label, Message, Notice, Preview, Record, Role, Target,
+    ToolOutput, UiEvent,
 };
 use vatra_guard::{Context, Verdict, decide, user_urls};
 
 use crate::{
     agent::{Agent, Call, Next, Task, fact},
     chain,
-    files::{hash_file, mode_of},
+    files::{hash, hash_file, mode_of},
     journal::{Entry, Intent},
     snapshot::{self, Change, ChangeSet, Kind, Snapshot},
     tool::Tool,
@@ -17,6 +18,8 @@ use crate::{
 
 /// What the model sees of one tool result.
 const MAX_RESULT: usize = 8 * 1024;
+/// The same call this many times in a row ends the task.
+const MAX_REPEATS: u32 = 3;
 
 impl Agent<'_> {
     /// Handles the calls that have no result yet; `trace` holds what the journal knows about the
@@ -27,8 +30,9 @@ impl Agent<'_> {
         calls: &[Call],
         mut results: Vec<Block>,
         mut trace: &[Entry],
-    ) -> Result<bool, String> {
+    ) -> Result<bool, Failure> {
         for (index, call) in calls.iter().enumerate().skip(results.len()) {
+            self.check_stop()?;
             let executes = match self.grade {
                 Grade::A => true,
                 Grade::B => index == 0,
@@ -37,6 +41,7 @@ impl Agent<'_> {
             let next = if !executes {
                 Next::Continue(fact(state.label, "Not run: this model may make one tool call per answer.".into(), true))
             } else if trace.is_empty() {
+                state.count_repeats(call)?;
                 self.call(state, call, None)?
             } else {
                 self.recover(state, call, trace)?
@@ -56,16 +61,16 @@ impl Agent<'_> {
 
     /// One call from the start. `expected` is the effect of an interrupted call: nothing else may
     /// happen under its name.
-    pub(crate) fn call(&self, state: &mut Task<'_>, call: &Call, expected: Option<&Effect>) -> Result<Next, String> {
+    pub(crate) fn call(&self, state: &mut Task<'_>, call: &Call, expected: Option<&Effect>) -> Result<Next, Failure> {
         let tool = self.tools.iter().find(|tool| tool.spec().name == call.name);
-        let (effect, payload) = match tool {
-            None => (Effect::Unknown { tool: call.name.clone() }, Vec::new()),
+        let (effect, payload, preview) = match tool {
+            None => (Effect::Unknown { tool: call.name.clone() }, Vec::new(), Preview::default()),
             Some(tool) => {
                 let plan = serde_json::from_str::<Value>(&call.args)
                     .map_err(|error| error.to_string())
                     .and_then(|args| tool.plan(args, self.workspace));
                 match plan {
-                    Ok(plan) => (plan.effect, plan.payload),
+                    Ok(plan) => (plan.effect, plan.payload, plan.preview),
                     // The message can contain names of files, which strangers may have chosen.
                     Err(text) => return Ok(Next::Continue(ToolOutput { text, is_error: true, label: Label::FOREIGN })),
                 }
@@ -73,8 +78,15 @@ impl Agent<'_> {
         };
         if expected.is_some_and(|expected| *expected != effect) {
             let text = "Vatra stopped during this edit and cannot repeat it exactly. Nothing was written.";
-            state.notice(text.to_owned());
+            state.notice(interrupted_edit(expected));
             return Ok(Next::Continue(fact(state.label, text.to_owned(), true)));
+        }
+
+        // What a person approves must be what is written or sent.
+        if let Effect::Edit { after: content, .. } | Effect::Send { content, .. } = &effect
+            && *content != hash(&payload)
+        {
+            return Err("a tool described its data wrongly".to_owned().into());
         }
 
         let urls = user_urls(&state.text);
@@ -87,8 +99,10 @@ impl Agent<'_> {
                 state.log(Record::Asked { call_id: call.id.clone(), request: request.clone() })?;
                 (state.ui)(UiEvent::ApprovalNeeded { request: request.clone() });
                 let asked = std::time::Instant::now();
-                let (answer, permit) = pending.ask(state.approver);
+                let (answer, permit) = pending.ask(state.approver, &preview);
                 state.waited(asked.elapsed());
+                // Stopped at the question: that is no answer, so it is asked again later.
+                self.check_stop()?;
                 state.log(Record::Answered { call_id: call.id.clone(), answer })?;
                 match (answer, permit) {
                     (Answer::Approved, Some(permit)) => permit,
@@ -101,7 +115,7 @@ impl Agent<'_> {
                 }
             }
         };
-        let Some(tool) = tool else { return Err("a permit for a tool that does not exist".to_owned()) };
+        let Some(tool) = tool else { return Err("a permit for a tool that does not exist".to_owned().into()) };
         state.within(&self.limits)?;
         let intent = state.journal.begin(&call.id, permit, state.label).map_err(|error| error.to_string())?;
         self.carry_out(state, tool.as_ref(), intent, payload).map(Next::Continue)
@@ -113,7 +127,7 @@ impl Agent<'_> {
         tool: &dyn Tool,
         intent: Intent,
         payload: Vec<u8>,
-    ) -> Result<ToolOutput, String> {
+    ) -> Result<ToolOutput, Failure> {
         let effect = intent.effect().clone();
         (state.ui)(UiEvent::ToolStarted { effect: effect.clone() });
         let output = match self.save(state, &effect, intent.seq()) {
@@ -197,7 +211,7 @@ impl Agent<'_> {
     }
 
     /// The call that may have been running when Vatra stopped (table in research/04-core.md).
-    fn recover(&self, state: &mut Task<'_>, call: &Call, trace: &[Entry]) -> Result<Next, String> {
+    fn recover(&self, state: &mut Task<'_>, call: &Call, trace: &[Entry]) -> Result<Next, Failure> {
         let started = trace.iter().rev().find_map(|entry| match &entry.record {
             Record::Intent { effect, .. } => Some((entry.seq, effect.clone())),
             _ => None,
@@ -226,7 +240,7 @@ impl Agent<'_> {
                     self.call(state, call, Some(&effect))
                 } else {
                     let text = "Vatra stopped during this edit and the file is different now. Nothing was written.";
-                    state.notice(format!("{text} File: {}", target.shown));
+                    state.notice(interrupted_edit(Some(&effect)));
                     Ok(Next::Continue(fact(state.label, text.to_owned(), true)))
                 }
             }
@@ -235,7 +249,7 @@ impl Agent<'_> {
     }
 
     /// A command, or anything that leaves the computer, is never repeated.
-    fn unknown(&self, state: &mut Task<'_>, call: &Call, seq: u64, trace: &[Entry]) -> Result<ToolOutput, String> {
+    fn unknown(&self, state: &mut Task<'_>, call: &Call, seq: u64, trace: &[Entry]) -> Result<ToolOutput, Failure> {
         if !trace.iter().any(|entry| matches!(entry.record, Record::ResultUnknown { .. })) {
             state.log(Record::ResultUnknown { call_id: call.id.clone() })?;
         }
@@ -255,12 +269,12 @@ impl Agent<'_> {
             }
         }
         let text = "Vatra stopped while this was running, so its result is unknown. It was not run again.";
-        state.notice(format!("{text} Check the files; `vatra undo` can take the changes back."));
+        state.notice(Notice::UnknownResult);
         Ok(fact(state.label, text.to_owned(), true))
     }
 
     /// Nothing happened yet. A refusal stays a refusal; a waiting approval is asked again.
-    fn not_started(&self, state: &mut Task<'_>, call: &Call, trace: &[Entry]) -> Result<Next, String> {
+    fn not_started(&self, state: &mut Task<'_>, call: &Call, trace: &[Entry]) -> Result<Next, Failure> {
         let decided = trace.iter().rev().find_map(|entry| match &entry.record {
             Record::Denied { reason, .. } => Some(*reason),
             _ => None,
@@ -285,8 +299,28 @@ impl Agent<'_> {
     }
 }
 
+fn interrupted_edit(effect: Option<&Effect>) -> Notice {
+    let file = match effect {
+        Some(Effect::Edit { target, .. }) => target.shown.clone(),
+        _ => String::new(),
+    };
+    Notice::InterruptedEdit { file }
+}
+
+impl Task<'_> {
+    fn count_repeats(&mut self, call: &Call) -> Result<(), Failure> {
+        let (name, args, times) = &mut self.last_call;
+        if *name == call.name && *args == call.args {
+            *times += 1;
+        } else {
+            self.last_call = (call.name.clone(), call.args.clone(), 1);
+        }
+        if self.last_call.2 >= MAX_REPEATS { Err(Failure::Repeating) } else { Ok(()) }
+    }
+}
+
 /// After a command: take back what it was not allowed to change and keep the rest for undo.
-fn check(state: &mut Task<'_>, snapshot: &Snapshot, unsure: bool) -> Result<(), String> {
+fn check(state: &mut Task<'_>, snapshot: &Snapshot, unsure: bool) -> Result<(), Failure> {
     let folder = state.journal.folder();
     let quarantine = folder.as_ref().map(|f| f.join("quarantine").join(snapshot.intent_seq.to_string()));
     let (reverted, mut set) =
@@ -295,16 +329,12 @@ fn check(state: &mut Task<'_>, snapshot: &Snapshot, unsure: bool) -> Result<(), 
     set.unsure = unsure;
     state.journal.note(chain::CHANGES, &set).map_err(|error| error.to_string())?;
     if !reverted.is_empty() {
-        let kept = quarantine.map_or_else(String::new, |q| format!(" Its versions are kept in {}.", q.display()));
-        state.notice(format!(
-            "Vatra reverted changes to files that Git or other programs run by themselves: {}.{kept}",
-            reverted.join(", ")
-        ));
+        state.notice(Notice::Reverted { files: reverted, kept_in: quarantine.map(|q| q.display().to_string()) });
     }
     let lost: Vec<&str> = set.changes.iter().filter(|c| !snapshot::restorable(c)).map(|c| c.path.as_str()).collect();
     if !lost.is_empty() {
-        let first = lost.iter().take(5).copied().collect::<Vec<_>>().join(", ");
-        state.notice(format!("Changes that cannot be undone: {} files, for example {first}.", lost.len()));
+        let files = lost.iter().take(5).map(|path| (*path).to_owned()).collect();
+        state.notice(Notice::CannotUndo { files, total: lost.len() as u64 });
     }
     Ok(())
 }

@@ -3,10 +3,10 @@
 use std::time::{Duration, Instant};
 
 use vatra_contracts::{
-    Approver, Block, Completion, DenyReason, Effect, Exit, Grade, Integrity, Label, Message, Model, ModelInfo,
-    ModelRequest, Record, Role, Stop, StreamEvent, ToolOutput, ToolSpec, UiEvent,
+    Approver, Block, Completion, DenyReason, Effect, Exit, Failure, Grade, Integrity, Label, LimitKind, Message, Model,
+    ModelInfo, ModelRequest, Notice, Record, Role, Stop, StreamEvent, ToolOutput, ToolSpec, UiEvent,
 };
-use vatra_guard::model_may_receive;
+use vatra_guard::{StopFlag, model_may_receive};
 
 use crate::{
     journal::{Journal, JournalError},
@@ -44,6 +44,8 @@ pub struct Agent<'a> {
     pub workspace: &'a Workspace,
     pub limits: Limits,
     pub grade: Grade,
+    /// Checked before every step and every tool call.
+    pub stop: StopFlag,
 }
 
 /// State of a task. Everything in it can be rebuilt from the journal.
@@ -59,6 +61,8 @@ pub(crate) struct Task<'a> {
     pub output_tokens: u64,
     started: Instant,
     warned: [bool; 3],
+    /// The last call and how many times in a row the model made it.
+    pub last_call: (String, String, u32),
 }
 
 /// What happens with the task after a tool call.
@@ -119,18 +123,19 @@ impl<'a> Task<'a> {
             output_tokens: 0,
             started: Instant::now(),
             warned: [false; 3],
+            last_call: Default::default(),
         }
     }
 
-    pub(crate) fn log(&mut self, record: Record) -> Result<(), String> {
-        self.journal.append(record, self.label).map(|_| ()).map_err(|error: JournalError| error.to_string())
+    pub(crate) fn log(&mut self, record: Record) -> Result<(), Failure> {
+        self.journal.append(record, self.label).map(|_| ()).map_err(|error: JournalError| error.to_string().into())
     }
 
-    pub(crate) fn notice(&mut self, text: String) {
-        (self.ui)(UiEvent::Notice { text });
+    pub(crate) fn notice(&mut self, notice: Notice) {
+        (self.ui)(notice.into());
     }
 
-    pub(crate) fn denied(&mut self, id: &str, effect: Effect, reason: DenyReason) -> Result<ToolOutput, String> {
+    pub(crate) fn denied(&mut self, id: &str, effect: Effect, reason: DenyReason) -> Result<ToolOutput, Failure> {
         self.log(Record::Denied { call_id: id.to_owned(), effect: effect.clone(), reason })?;
         (self.ui)(UiEvent::Denied { effect, reason });
         Ok(fact(self.label, format!("Denied by Vatra: {reason}."), true))
@@ -142,19 +147,19 @@ impl<'a> Task<'a> {
     }
 
     /// Stops at 100 percent of a limit and says so once at 80 percent.
-    pub(crate) fn within(&mut self, limits: &Limits) -> Result<Duration, String> {
+    pub(crate) fn within(&mut self, limits: &Limits) -> Result<Duration, Failure> {
         let spent = self.started.elapsed();
         let used = [
-            (u64::from(self.steps), u64::from(limits.steps), "steps"),
-            (spent.as_millis() as u64, limits.wall.as_millis() as u64, "of the time"),
-            (self.output_tokens, limits.output_tokens, "of the output tokens"),
+            (u64::from(self.steps), u64::from(limits.steps), LimitKind::Steps),
+            (spent.as_millis() as u64, limits.wall.as_millis() as u64, LimitKind::Time),
+            (self.output_tokens, limits.output_tokens, LimitKind::OutputTokens),
         ];
-        for ((now, most, what), warned) in used.into_iter().zip(self.warned) {
+        for ((now, most, limit), warned) in used.into_iter().zip(self.warned) {
             if now >= most {
-                return Err(format!("the task reached its limit: all {what} are used"));
+                return Err(Failure::LimitReached { limit });
             }
             if !warned && now.saturating_mul(5) >= most.saturating_mul(4) {
-                (self.ui)(UiEvent::Notice { text: format!("80 percent of the limit is used: {what}.") });
+                (self.ui)(Notice::LimitNear { limit }.into());
             }
         }
         self.warned = used.map(|(now, most, _)| now.saturating_mul(5) >= most.saturating_mul(4));
@@ -193,41 +198,60 @@ impl Agent<'_> {
         // A task that was already over gets no second end.
         match exit {
             Ok(None) => {
-                (state.ui)(UiEvent::Error { message: "this task is already finished".to_owned() });
+                (state.ui)(Failure::AlreadyFinished.into());
                 Exit::Error
             }
             other => self.finish(&mut state, other.map(|exit| exit.unwrap_or(Exit::Error))),
         }
     }
 
-    pub(crate) fn finish(&self, state: &mut Task<'_>, exit: Result<Exit, String>) -> Exit {
-        let exit = exit.unwrap_or_else(|message| {
-            let message = state.journal.redact(&message);
-            (state.ui)(UiEvent::Error { message });
-            Exit::Error
-        });
+    pub(crate) fn finish(&self, state: &mut Task<'_>, exit: Result<Exit, Failure>) -> Exit {
+        let exit = match exit {
+            Ok(exit) => exit,
+            Err(Failure::Stopped) => Exit::Interrupted,
+            Err(failure) => {
+                let failure = failure.map_text(|text| state.journal.redact(text));
+                (state.ui)(failure.into());
+                Exit::Error
+            }
+        };
         if let Err(error) = state.journal.append(Record::TaskFinished { exit }, state.label) {
-            (state.ui)(UiEvent::Error { message: error.to_string() });
+            (state.ui)(Failure::from(error.to_string()).into());
         }
         (state.ui)(UiEvent::Finished { exit });
         exit
     }
 
-    async fn start(&self, state: &mut Task<'_>) -> Result<Exit, String> {
+    async fn start(&self, state: &mut Task<'_>) -> Result<Exit, Failure> {
+        state.label = state.label.join(self.specs_label());
         state.log(Record::UserInput { text: state.text.clone() })?;
         state.messages.push(user_message(state.text.clone()));
         let info = self.announce(state, true).await?;
         self.steps(state, &info).await
     }
 
-    pub(crate) async fn announce(&self, state: &mut Task<'_>, record: bool) -> Result<ModelInfo, String> {
-        let info = self.model.info().await.map_err(|error| error.to_string())?;
+    pub(crate) async fn announce(&self, state: &mut Task<'_>, record: bool) -> Result<ModelInfo, Failure> {
+        let info = self.model.info().await?;
         let workspace = self.workspace.root().to_string_lossy().into_owned();
         if record {
-            state.log(Record::TaskStarted { workspace: workspace.clone(), model: info.id.clone() })?;
+            state.log(Record::TaskStarted {
+                workspace: workspace.clone(),
+                provider: info.provider.clone(),
+                model: info.id.clone(),
+            })?;
         }
         (state.ui)(UiEvent::Started { workspace, model: info.id.clone() });
         Ok(info)
+    }
+
+    /// The model reads the descriptions of tools before anything else.
+    pub(crate) fn specs_label(&self) -> Label {
+        let none = self.grade == Grade::C;
+        self.tools.iter().filter(|_| !none).fold(Label::EMPTY, |label, tool| label.join(tool.spec_label()))
+    }
+
+    pub(crate) fn check_stop(&self) -> Result<(), Failure> {
+        if self.stop.is_stopped() { Err(Failure::Stopped) } else { Ok(()) }
     }
 
     fn specs(&self) -> Vec<ToolSpec> {
@@ -235,8 +259,9 @@ impl Agent<'_> {
     }
 
     /// Asks the model until it stops calling tools.
-    pub(crate) async fn steps(&self, state: &mut Task<'_>, info: &ModelInfo) -> Result<Exit, String> {
+    pub(crate) async fn steps(&self, state: &mut Task<'_>, info: &ModelInfo) -> Result<Exit, Failure> {
         loop {
+            self.check_stop()?;
             let left = state.within(&self.limits)?;
             self.compact(state, info).await?;
             let answer = self.ask_model(state, info, left).await?;
@@ -254,17 +279,17 @@ impl Agent<'_> {
         }
     }
 
-    pub(crate) fn end(&self, state: &Task<'_>, stop: &Stop) -> Result<Exit, String> {
+    pub(crate) fn end(&self, state: &Task<'_>, stop: &Stop) -> Result<Exit, Failure> {
         match stop {
             Stop::EndTurn => Ok(if state.refused { Exit::Denied } else { Exit::Done }),
-            Stop::MaxOutput => Err("the answer is longer than the limit".to_owned()),
-            Stop::Refusal => Err("the model refused the task".to_owned()),
-            Stop::ToolUse | Stop::Other(_) => Err("the model ended without an answer".to_owned()),
+            Stop::MaxOutput => Err(Failure::AnswerTooLong),
+            Stop::Refusal => Err(Failure::ModelRefused),
+            Stop::ToolUse | Stop::Other(_) => Err(Failure::NoAnswer),
         }
     }
 
-    async fn ask_model(&self, state: &mut Task<'_>, info: &ModelInfo, left: Duration) -> Result<Completion, String> {
-        model_may_receive(state.label, info.locality).map_err(|reason| reason.to_string())?;
+    async fn ask_model(&self, state: &mut Task<'_>, info: &ModelInfo, left: Duration) -> Result<Completion, Failure> {
+        model_may_receive(state.label, info.locality).map_err(|_| Failure::SecretInContext)?;
         let tools = self.specs();
         let request = ModelRequest {
             system: SYSTEM,
@@ -280,15 +305,14 @@ impl Agent<'_> {
         };
         let mut answer = tokio::time::timeout(left, self.model.complete(request, &mut on_event))
             .await
-            .map_err(|_| "the task reached its limit: all of the time is used".to_owned())?
-            .map_err(|error| error.to_string())?;
+            .map_err(|_| Failure::LimitReached { limit: LimitKind::Time })??;
         state.output_tokens += answer.usage.map_or(0, |usage| usage.output);
         answer.blocks = clean(state.journal, answer.blocks);
         Ok(answer)
     }
 
     /// Starts a new conversation from a summary when 80 percent of the model's context is used.
-    async fn compact(&self, state: &mut Task<'_>, info: &ModelInfo) -> Result<(), String> {
+    async fn compact(&self, state: &mut Task<'_>, info: &ModelInfo) -> Result<(), Failure> {
         let Some(context) = info.context_tokens else { return Ok(()) };
         if state.messages.len() < 2 {
             return Ok(());
@@ -325,12 +349,11 @@ impl Agent<'_> {
         let left = state.within(&self.limits)?;
         let request =
             ModelRequest { system: SYSTEM, tools: &tools, messages: &messages, max_output: self.limits.max_output };
-        model_may_receive(state.label, info.locality).map_err(|reason| reason.to_string())?;
+        model_may_receive(state.label, info.locality).map_err(|_| Failure::SecretInContext)?;
         let mut quiet = |_: StreamEvent| {};
         let answer = tokio::time::timeout(left, self.model.complete(request, &mut quiet))
             .await
-            .map_err(|_| "the task reached its limit: all of the time is used".to_owned())?
-            .map_err(|error| error.to_string())?;
+            .map_err(|_| Failure::LimitReached { limit: LimitKind::Time })??;
         state.output_tokens += answer.usage.map_or(0, |usage| usage.output);
         let summary: String = answer
             .blocks
@@ -341,7 +364,7 @@ impl Agent<'_> {
             })
             .collect();
         if summary.trim().is_empty() {
-            return Err("the conversation is too long and the model could not summarize it".to_owned());
+            return Err(Failure::CannotSummarize);
         }
         // The label stays as it is: the summary may hold anything the conversation held.
         state.log(Record::Summary { text: summary.clone() })?;

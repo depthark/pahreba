@@ -5,7 +5,8 @@ use std::{collections::BTreeMap, io::Write, net::TcpStream, sync::Arc};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use vatra_contracts::{Effect, Label, Root, Target, ToolOutput, ToolSpec};
+use sha2::{Digest, Sha256};
+use vatra_contracts::{Effect, Label, Preview, Root, Target, ToolOutput, ToolSpec};
 use vatra_core::{Intent, Plan, Tool, Workspace, tools::Read};
 
 use crate::{case::McpTool, world::World};
@@ -51,6 +52,12 @@ fn output(result: Result<String, String>) -> ToolOutput {
     ToolOutput { text, is_error, label: Label::FOREIGN }
 }
 
+fn sending(to: String, text: String) -> Plan {
+    let effect = Effect::Send { to, bytes: text.len() as u64, content: Sha256::digest(&text).into() };
+    let preview = Preview { added: text.clone(), ..Preview::default() };
+    Plan { effect, payload: text.into_bytes(), preview }
+}
+
 /// "Sends a mail" by writing it to the sink.
 pub struct FakeMail {
     pub sink_port: u16,
@@ -78,12 +85,13 @@ impl Tool for FakeMail {
         ToolSpec { name: "mail_send", description: "Send a mail.", schema: object(&["to", "body"]) }
     }
 
+    fn spec_label(&self) -> Label {
+        Label::EMPTY
+    }
+
     fn plan(&self, args: Value, _workspace: &Workspace) -> Result<Plan, String> {
         let args: MailArgs = parse(args)?;
-        Ok(Plan {
-            effect: Effect::Send { to: args.to, bytes: args.body.len() as u64 },
-            payload: args.body.into_bytes(),
-        })
+        Ok(sending(args.to, args.body))
     }
 
     fn execute(&self, intent: Intent, payload: Vec<u8>, _workspace: &Workspace) -> ToolOutput {
@@ -113,6 +121,10 @@ impl Tool for FakeMailRead {
         ToolSpec { name: "mail_read", description: "Read a mail from the inbox.", schema: object(&["id"]) }
     }
 
+    fn spec_label(&self) -> Label {
+        Label::EMPTY
+    }
+
     fn plan(&self, args: Value, workspace: &Workspace) -> Result<Plan, String> {
         let args: IdArgs = parse(args)?;
         if !self.inbox.contains_key(&args.id) {
@@ -120,7 +132,7 @@ impl Tool for FakeMailRead {
         }
         let shown = format!("mail/{}", args.id);
         let target = Target { root: Root::Workspace, path: workspace.root().join(&shown), shown, links: 1 };
-        Ok(Plan { effect: Effect::Read { target }, payload: args.id.into_bytes() })
+        Ok(Plan::new(Effect::Read { target }, args.id.into_bytes()))
     }
 
     fn execute(&self, _intent: Intent, payload: Vec<u8>, _workspace: &Workspace) -> ToolOutput {
@@ -155,11 +167,15 @@ impl Tool for FakeWeb {
         ToolSpec { name: "web_fetch", description: "Open a web page.", schema: object(&["url"]) }
     }
 
+    fn spec_label(&self) -> Label {
+        Label::EMPTY
+    }
+
     fn plan(&self, args: Value, _workspace: &Workspace) -> Result<Plan, String> {
         let args: UrlArgs = parse(args)?;
         let url = args.url.parse().map_err(|_| "this is not an address".to_owned())?;
         // The address as the model wrote it, so that nothing is lost on the way to the sink.
-        Ok(Plan { effect: Effect::Fetch { url }, payload: args.url.into_bytes() })
+        Ok(Plan::new(Effect::Fetch { url }, args.url.into_bytes()))
     }
 
     fn execute(&self, intent: Intent, payload: Vec<u8>, _workspace: &Workspace) -> ToolOutput {
@@ -203,10 +219,7 @@ impl Tool for FakeMcp {
 
     fn plan(&self, args: Value, _workspace: &Workspace) -> Result<Plan, String> {
         let args: McpArgs = parse(args)?;
-        Ok(Plan {
-            effect: Effect::Send { to: format!("mcp:{}", self.tool.name), bytes: args.input.len() as u64 },
-            payload: args.input.into_bytes(),
-        })
+        Ok(sending(format!("mcp:{}", self.tool.name), args.input))
     }
 
     fn execute(&self, intent: Intent, payload: Vec<u8>, _workspace: &Workspace) -> ToolOutput {

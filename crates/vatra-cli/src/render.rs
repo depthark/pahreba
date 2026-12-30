@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use vatra_contracts::{Effect, Envelope, Exit, UiEvent};
+use vatra_contracts::{Effect, Envelope, Exit, Failure, UiEvent};
 
 use crate::{
     lang::{Arg, Lang},
@@ -116,7 +116,7 @@ impl Renderer {
     /// An error whose text is already translated.
     pub fn failure(&mut self, text: &str) {
         if self.json {
-            self.show(&UiEvent::Error { message: text.to_owned() });
+            self.show(&Failure::from(text.to_owned()).into());
         } else {
             let line = self.lang.with("error", &[("text", Arg::Text(text))]);
             self.say(&line);
@@ -237,8 +237,8 @@ impl Renderer {
                 let (step, reason) = (self.effect(effect), lang.deny(*reason));
                 lang.with("step-denied", &[("step", Arg::Text(&step)), ("reason", Arg::Text(&reason))])
             }),
-            UiEvent::Notice { text } => Some(lang.about("note", "text", text)),
-            UiEvent::Error { message } => Some(lang.about("error", "text", message)),
+            UiEvent::Notice { notice, .. } => Some(lang.with("note", &[("text", Arg::Text(&lang.notice(notice)))])),
+            UiEvent::Error { failure, .. } => Some(lang.with("error", &[("text", Arg::Text(&lang.failure(failure)))])),
             UiEvent::Finished { exit } => match exit {
                 Exit::Done => normal.then(|| lang.t("done")),
                 Exit::Denied => Some(lang.t("done-refused")),
@@ -263,7 +263,7 @@ impl Renderer {
             ),
             Effect::Run { command, .. } => lang.about("do-run", "command", command),
             Effect::Fetch { url } => lang.about("do-fetch", "url", url.as_str()),
-            Effect::Send { to, bytes } => {
+            Effect::Send { to, bytes, .. } => {
                 lang.with("do-send", &[("to", Arg::Text(&safe(to, false))), ("bytes", Arg::Number(*bytes))])
             }
             Effect::Unknown { tool } => lang.about("do-unknown", "tool", tool),
@@ -275,7 +275,7 @@ impl Renderer {
 pub mod tests {
     use std::path::PathBuf;
 
-    use vatra_contracts::{DenyReason, Root, Target};
+    use vatra_contracts::{DenyReason, Notice, Root, Target};
 
     use super::*;
     use crate::lang::Code;
@@ -319,8 +319,8 @@ pub mod tests {
             UiEvent::ToolFinished { effect: read("a"), ok: true },
             UiEvent::ToolFinished { effect: read("a"), ok: false },
             UiEvent::Denied { effect: read(".env"), reason: DenyReason::SecretFile },
-            UiEvent::Notice { text: "note\u{202e}".into() },
-            UiEvent::Error { message: "bad\u{9b}".into() },
+            Notice::InterruptedEdit { file: "note\u{202e}".into() }.into(),
+            Failure::from("bad\u{9b}".to_owned()).into(),
             UiEvent::Text { text: "last".into() },
             UiEvent::Finished { exit: Exit::Done },
         ]

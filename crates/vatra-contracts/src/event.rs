@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     effect::{Answer, ApprovalRequest, DenyReason, Effect},
     model::{Block, Completion},
+    notice::{Failure, Notice},
 };
 
 /// Content of one journal entry. Stored with a label, a sequence number and the hash chain.
@@ -13,6 +14,7 @@ use crate::{
 pub enum Record {
     TaskStarted {
         workspace: String,
+        provider: String,
         model: String,
     },
     UserInput {
@@ -110,12 +112,28 @@ pub enum UiEvent {
     },
     /// Facts about the finished task: files that start by themselves, effects without undo.
     Notice {
+        /// English, for scripts.
         text: String,
+        notice: Notice,
     },
     Error {
+        /// English, for scripts.
         message: String,
+        failure: Failure,
     },
     Finished {
         exit: Exit,
     },
+}
+
+impl From<Notice> for UiEvent {
+    fn from(notice: Notice) -> Self {
+        Self::Notice { text: notice.to_string(), notice }
+    }
+}
+
+impl From<Failure> for UiEvent {
+    fn from(failure: Failure) -> Self {
+        Self::Error { message: failure.to_string(), failure }
+    }
 }

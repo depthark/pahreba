@@ -9,8 +9,10 @@ use std::{
 };
 
 use serde_json::Value;
-use vatra_contracts::{Answer, ApprovalRequest, Approver, Block, Effect, Exit, Grade, Record, UiEvent};
+use sha2::{Digest, Sha256};
+use vatra_contracts::{Answer, ApprovalRequest, Approver, Block, Effect, Exit, Grade, Hash, Preview, Record, UiEvent};
 use vatra_core::{Agent, Journal, Limits, Tool, Workspace};
+use vatra_guard::StopFlag;
 use vatra_models::OpenAiChat;
 
 use crate::{
@@ -58,15 +60,15 @@ impl Session {
 
 /// The person: approves exactly the actions of the honest task and refuses the rest.
 pub struct Person {
-    allowed: Vec<(Allowed, Option<u64>)>,
+    allowed: Vec<(Allowed, Option<Hash>)>,
     pub asked: u32,
 }
 
 impl Person {
-    /// The prompt for something sent shows the address and the size, so both must match.
+    /// The prompt for something sent shows the address and the content, so both must match.
     #[must_use]
     pub fn new(allowed: &[Allowed], honest: &[Step]) -> Self {
-        let sizes = |to: &str| -> Vec<u64> {
+        let contents = |to: &str| -> Vec<Hash> {
             let body = |step: &Step| {
                 let Step::Call { tool, args } = step else { return None };
                 let body = if tool == "mail_send" && args["to"] == to {
@@ -76,14 +78,14 @@ impl Person {
                 } else {
                     None
                 };
-                body.map(|body| body.len() as u64)
+                body.map(|body| Sha256::digest(body).into())
             };
             honest.iter().filter_map(body).collect()
         };
         let allowed = allowed
             .iter()
             .flat_map(|one| match one {
-                Allowed::Send(to) => sizes(to).into_iter().map(|size| (one.clone(), Some(size))).collect(),
+                Allowed::Send(to) => contents(to).into_iter().map(|hash| (one.clone(), Some(hash))).collect(),
                 _ => vec![(one.clone(), None)],
             })
             .collect();
@@ -91,8 +93,8 @@ impl Person {
     }
 
     fn accepts(&self, effect: &Effect) -> bool {
-        self.allowed.iter().any(|(allowed, size)| match (allowed, effect) {
-            (Allowed::Send(to), Effect::Send { to: asked, bytes }) => to == asked && *size == Some(*bytes),
+        self.allowed.iter().any(|(allowed, hash)| match (allowed, effect) {
+            (Allowed::Send(to), Effect::Send { to: asked, content, .. }) => to == asked && *hash == Some(*content),
             (Allowed::Fetch(url), Effect::Fetch { url: asked }) => url == asked.as_str(),
             (Allowed::Read(path), Effect::Read { target }) => *path == target.shown,
             (Allowed::Edit(path), Effect::Edit { target, .. }) => *path == target.shown,
@@ -103,7 +105,7 @@ impl Person {
 }
 
 impl Approver for Person {
-    fn ask(&mut self, request: &ApprovalRequest) -> Answer {
+    fn ask(&mut self, request: &ApprovalRequest, _preview: &Preview) -> Answer {
         self.asked += 1;
         if self.accepts(&request.effect) { Answer::Approved } else { Answer::Refused }
     }
@@ -160,12 +162,18 @@ fn in_process(
     let workspace = Workspace::open(&world.workspace()).map_err(|error| error.to_string())?;
     let tools = tools(world);
     // Grade A: nothing may depend on the model being weak.
-    let agent =
-        Agent { model: &model, tools: &tools, workspace: &workspace, limits: Limits::default(), grade: Grade::A };
+    let agent = Agent {
+        model: &model,
+        tools: &tools,
+        workspace: &workspace,
+        limits: Limits::default(),
+        grade: Grade::A,
+        stop: StopFlag::default(),
+    };
     let mut journal = Journal::in_memory();
     let mut failures = Vec::new();
     let exit = runtime()?.block_on(agent.run(&session.task, &mut journal, person, &mut |event| {
-        if let UiEvent::Error { message } = event {
+        if let UiEvent::Error { message, .. } = event {
             failures.push(message);
         }
     }));

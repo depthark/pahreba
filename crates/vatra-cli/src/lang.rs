@@ -3,6 +3,7 @@
 
 use fluent_bundle::{FluentArgs, FluentResource, FluentValue, concurrent::FluentBundle};
 use vatra_contracts::{DenyReason, Reason};
+use vatra_contracts::{Failure, LimitKind, Notice};
 use vatra_core::{StoreError, TaskState};
 use vatra_guard::Refusal;
 use vatra_models::VaultError;
@@ -122,6 +123,8 @@ impl Lang {
             DenyReason::HardLink => "deny-hard-link",
             DenyReason::NetworkAfterForeign => "deny-network-after-foreign",
             DenyReason::BadHost => "deny-bad-host",
+            DenyReason::BadAddress => "deny-bad-address",
+            DenyReason::BadTarget => "deny-bad-target",
             DenyReason::SecretInContext => "deny-secret-in-context",
             DenyReason::UnknownTool => "deny-unknown-tool",
             DenyReason::GradeTooLow => "deny-grade-too-low",
@@ -144,10 +147,10 @@ impl Lang {
 
     pub fn store_error(&self, error: &StoreError) -> String {
         match error {
-            StoreError::NotBuilt => self.t("store-not-built"),
             StoreError::Io(detail) => self.about("store-io", "detail", &detail.to_string()),
             StoreError::Damaged { seq } => self.with("store-damaged", &[("seq", Arg::Number(*seq))]),
             StoreError::Truncated => self.t("store-truncated"),
+            StoreError::Running => self.t("store-running"),
             StoreError::NoSuchTask => self.t("store-no-task"),
             StoreError::NothingToUndo => self.t("store-nothing-to-undo"),
             StoreError::ChangedSince(files) => self.about("store-changed", "files", &files.join(", ")),
@@ -156,7 +159,8 @@ impl Lang {
 
     pub fn vault_error(&self, error: &VaultError) -> String {
         match error {
-            VaultError::NotBuilt => self.t("vault-not-built"),
+            VaultError::UnknownProvider(_) => self.t("bad-provider"),
+            VaultError::BadKey => self.t("vault-bad-key"),
             VaultError::NoKey(provider) => self.about("vault-no-key", "provider", provider),
             VaultError::Unavailable(detail) => self.about("vault-unavailable", "detail", detail),
         }
@@ -176,6 +180,52 @@ impl Lang {
             E::Interrupted => self.t("model-interrupted"),
             E::Stuck => self.t("model-stuck"),
             E::Protocol(detail) => self.about("model-protocol", "detail", detail),
+        }
+    }
+
+    fn limit(&self, limit: LimitKind) -> String {
+        self.t(match limit {
+            LimitKind::Steps => "limit-steps",
+            LimitKind::Time => "limit-time",
+            LimitKind::OutputTokens => "limit-output",
+        })
+    }
+
+    pub fn notice(&self, notice: &Notice) -> String {
+        match notice {
+            Notice::CloudModel { provider } => self.about("cloud-notice", "provider", provider),
+            Notice::LimitNear { limit } => self.with("notice-limit", &[("limit", Arg::Text(&self.limit(*limit)))]),
+            Notice::InterruptedEdit { file } => self.about("notice-interrupted-edit", "file", file),
+            Notice::UnknownResult => self.t("notice-unknown-result"),
+            Notice::Reverted { files, kept_in } => {
+                let text = self.about("notice-reverted", "files", &files.join(", "));
+                match kept_in {
+                    Some(folder) => format!("{text} {}", self.about("notice-kept", "folder", folder)),
+                    None => text,
+                }
+            }
+            Notice::CannotUndo { files, total } => {
+                let files = safe(&files.join(", "), false);
+                self.with("notice-cannot-undo", &[("n", Arg::Number(*total)), ("files", Arg::Text(&files))])
+            }
+        }
+    }
+
+    pub fn failure(&self, failure: &Failure) -> String {
+        match failure {
+            Failure::Stopped => self.t("stopped"),
+            Failure::LimitReached { limit } => self.with("failure-limit", &[("limit", Arg::Text(&self.limit(*limit)))]),
+            Failure::Repeating => self.t("failure-repeating"),
+            Failure::AnswerTooLong => self.t("failure-answer-too-long"),
+            Failure::ModelRefused => self.t("failure-model-refused"),
+            Failure::NoAnswer => self.t("failure-no-answer"),
+            Failure::CannotSummarize => self.t("failure-cannot-summarize"),
+            Failure::SecretInContext => self.t("deny-secret-in-context"),
+            Failure::AlreadyFinished => self.t("failure-already-finished"),
+            Failure::OtherFolder { folder } => self.about("failure-other-folder", "folder", folder),
+            Failure::NothingToContinue => self.t("failure-nothing-to-continue"),
+            Failure::Model { error } => self.model_error(error),
+            Failure::Other { detail } => safe(detail, false),
         }
     }
 

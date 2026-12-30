@@ -150,6 +150,12 @@ impl Journal {
         })
     }
 
+    /// The id for `Store::open_task`, when the task is kept on disk.
+    #[must_use]
+    pub fn task_id(&self) -> Option<&str> {
+        self.disk.as_ref().map(|disk| disk.task.as_str())
+    }
+
     /// Vatra's data folder, when there is one.
     pub(crate) fn folder(&self) -> Option<PathBuf> {
         self.disk.as_ref().map(|disk| disk.folder.clone())

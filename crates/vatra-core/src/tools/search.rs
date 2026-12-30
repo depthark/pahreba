@@ -3,7 +3,7 @@ use std::{io::Read as _, path::Path};
 use ignore::WalkBuilder;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use vatra_contracts::{Effect, PathClass, Root, Target, ToolOutput, ToolSpec};
+use vatra_contracts::{Effect, Label, PathClass, Root, Target, ToolOutput, ToolSpec};
 use vatra_guard::classify;
 
 use super::{foreign, parse};
@@ -47,6 +47,10 @@ impl Tool for Search {
         }
     }
 
+    fn spec_label(&self) -> Label {
+        Label::EMPTY
+    }
+
     fn plan(&self, args: Value, workspace: &Workspace) -> Result<Plan, String> {
         let args: Args = parse(args)?;
         if args.text.is_empty() || args.text.contains('\n') {
@@ -54,7 +58,7 @@ impl Tool for Search {
         }
         let path = args.path.as_deref().unwrap_or(".");
         let target = workspace.resolve(path).map_err(|error| format!("{path}: {error}"))?;
-        Ok(Plan { effect: Effect::Search { target }, payload: args.text.into_bytes() })
+        Ok(Plan::new(Effect::Search { target }, args.text.into_bytes()))
     }
 
     fn execute(&self, intent: Intent, payload: Vec<u8>, workspace: &Workspace) -> ToolOutput {

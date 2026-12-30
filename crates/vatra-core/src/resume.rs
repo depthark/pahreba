@@ -1,6 +1,6 @@
 //! Rebuilding a task from its journal. Labels come from the entries and are never recomputed.
 
-use vatra_contracts::{Answer, Block, Exit, Message, Record, Role, Stop};
+use vatra_contracts::{Answer, Block, Exit, Failure, Message, Record, Role, Stop};
 
 use crate::agent::{Agent, Call, Task, calls, summary_message, user_message};
 
@@ -15,7 +15,7 @@ struct Open {
 
 impl Agent<'_> {
     /// `None` when the task was already over.
-    pub(crate) async fn pick_up(&self, state: &mut Task<'_>) -> Result<Option<Exit>, String> {
+    pub(crate) async fn pick_up(&self, state: &mut Task<'_>) -> Result<Option<Exit>, Failure> {
         let entries = state.journal.entries().to_vec();
         let mut open: Option<Open> = None;
         let (mut started, mut over) = (false, false);
@@ -24,7 +24,7 @@ impl Agent<'_> {
             match &entry.record {
                 Record::TaskStarted { workspace, .. } => {
                     if *workspace != self.workspace.root().to_string_lossy() {
-                        return Err(format!("this task belongs to the folder {workspace}; continue it there"));
+                        return Err(Failure::OtherFolder { folder: workspace.clone() });
                     }
                     started = true;
                 }
@@ -58,11 +58,12 @@ impl Agent<'_> {
             }
         }
         if state.messages.is_empty() {
-            return Err("there is nothing to continue in this task".to_owned());
+            return Err(Failure::NothingToContinue);
         }
         if over {
             return Ok(None);
         }
+        state.label = state.label.join(self.specs_label());
         let info = self.announce(state, !started).await?;
         if let Some(open) = open {
             if open.stop != Stop::ToolUse || open.calls.is_empty() {

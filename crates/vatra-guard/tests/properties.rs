@@ -119,7 +119,7 @@ fn effect(rng: &mut Rng) -> Effect {
             let url = format!("https://a.example/{}", rng.below(4));
             url.parse().map_or_else(|_| Effect::Unknown { tool: url.clone() }, |url| Effect::Fetch { url })
         }
-        5 => Effect::Send { to: rng.text(PIECES, 5), bytes: 1 },
+        5 => Effect::Send { to: rng.text(PIECES, 5), bytes: 1, content: [0; 32] },
         _ => Effect::Unknown { tool: rng.text(PIECES, 5) },
     }
 }

@@ -2,7 +2,7 @@
 
 use std::{path::Path, sync::Arc};
 
-use vatra_contracts::{Answer, ApprovalRequest, Approver, Effect, NetRequest};
+use vatra_contracts::{Answer, ApprovalRequest, Approver, Effect, NetRequest, Preview};
 use vatra_guard::StopFlag;
 
 use crate::{
@@ -44,7 +44,7 @@ struct Request {
 }
 
 impl Request {
-    fn new(request: &ApprovalRequest, lang: &Lang) -> Self {
+    fn new(request: &ApprovalRequest, preview: &Preview, lang: &Lang) -> Self {
         let field = |key: &str, value: Value| (lang.t(key), value);
         let own = |key: &str| Value::Own(lang.t(key));
         let path = |path: &Path| Value::Foreign(path.to_string_lossy().into_owned());
@@ -64,11 +64,14 @@ impl Request {
                     "change-lines",
                     &[("added", Arg::Number(u64::from(*added))), ("removed", Arg::Number(u64::from(*removed)))],
                 );
-                let fields = vec![
-                    field("field-file", path(&target.path)),
-                    field("field-change", Value::Own(change)),
-                    field("field-data", own("data-nothing")),
-                ];
+                let mut fields =
+                    vec![field("field-file", path(&target.path)), field("field-change", Value::Own(change))];
+                for (key, text) in [("field-removes", &preview.removed), ("field-adds", &preview.added)] {
+                    if !text.is_empty() {
+                        fields.push(field(key, foreign(text)));
+                    }
+                }
+                fields.push(field("field-data", own("data-nothing")));
                 ("wants-edit", fields, "word-allow")
             }
             Effect::Run { command, cwd, net, .. } => {
@@ -90,9 +93,12 @@ impl Request {
                     vec![field("field-address", foreign(url.as_str())), field("field-data", own("data-address"))];
                 ("wants-fetch", fields, "word-open")
             }
-            Effect::Send { to, bytes } => {
+            Effect::Send { to, bytes, .. } => {
                 let data = lang.with("data-bytes", &[("bytes", Arg::Number(*bytes))]);
-                let fields = vec![field("field-to", foreign(to)), field("field-data", Value::Own(data))];
+                let mut fields = vec![field("field-to", foreign(to)), field("field-data", Value::Own(data))];
+                if !preview.added.is_empty() {
+                    fields.push(field("field-content", foreign(&preview.added)));
+                }
                 ("wants-send", fields, "word-send")
             }
             Effect::Unknown { tool } => {
@@ -121,11 +127,13 @@ impl Request {
     fn lines(&self, lang: &Lang) -> Vec<String> {
         let mut lines = vec![lang.t("approval-needed"), self.intro.clone()];
         for (label, value) in &self.fields {
-            let value = match value {
-                Value::Own(text) => text.clone(),
-                Value::Foreign(text) => shortened(text, lang),
-            };
-            lines.push(format!("{label}: {value}"));
+            match value {
+                Value::Own(text) => lines.push(format!("{label}: {text}")),
+                Value::Foreign(text) if text.chars().count() > LONG => {
+                    lines.push(format!("{label}: {}", shortened(text, lang)));
+                }
+                Value::Foreign(text) => lines.extend(in_full(label, text, lang)),
+            }
         }
         if self.cut() {
             lines.push(lang.t("cut-warning"));
@@ -135,32 +143,41 @@ impl Request {
 
     /// Every foreign value in full. Each printed line starts with Vatra's own label.
     fn full(&self, lang: &Lang) -> Vec<String> {
-        let mut lines = Vec::new();
-        for (label, value) in &self.fields {
-            let Value::Foreign(text) = value else { continue };
-            let pieces = pieces(text);
-            if let [only] = pieces.as_slice() {
-                lines.push(format!("{label}: {}", shown(only, lang)));
-                continue;
-            }
-            for (index, piece) in pieces.iter().enumerate() {
-                lines.push(lang.with(
-                    "line-of",
-                    &[
-                        ("label", Arg::Text(label)),
-                        ("n", Arg::Number(index as u64 + 1)),
-                        ("total", Arg::Number(pieces.len() as u64)),
-                        ("value", Arg::Text(&shown(piece, lang))),
-                    ],
-                ));
-            }
-        }
-        lines
+        self.fields
+            .iter()
+            .filter_map(|(label, value)| match value {
+                Value::Foreign(text) => Some(in_full(label, text, lang)),
+                Value::Own(_) => None,
+            })
+            .flatten()
+            .collect()
     }
 }
 
+fn in_full(label: &str, text: &str, lang: &Lang) -> Vec<String> {
+    let pieces = pieces(text);
+    if let [only] = pieces.as_slice() {
+        return vec![format!("{label}: {}", shown(only, lang))];
+    }
+    let line = |(index, piece): (usize, &String)| {
+        lang.with(
+            "line-of",
+            &[
+                ("label", Arg::Text(label)),
+                ("n", Arg::Number(index as u64 + 1)),
+                ("total", Arg::Number(pieces.len() as u64)),
+                ("value", Arg::Text(&shown(piece, lang))),
+            ],
+        )
+    };
+    pieces.iter().enumerate().map(line).collect()
+}
+
+/// The lines of a text. The end of the last line is not a line of its own.
 fn pieces(text: &str) -> Vec<String> {
-    text.split('\n')
+    text.strip_suffix('\n')
+        .unwrap_or(text)
+        .split('\n')
         .flat_map(|line| {
             let chars: Vec<char> = line.chars().collect();
             if chars.is_empty() {
@@ -171,11 +188,9 @@ fn pieces(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// The start and the end of a long value.
 fn shortened(text: &str, lang: &Lang) -> String {
     let count = text.chars().count();
-    if count <= LONG {
-        return shown(text, lang);
-    }
     let head: String = text.chars().take(HEAD).collect();
     let tail: String = text.chars().skip(count - TAIL).collect();
     let hidden = lang.with("hidden", &[("n", Arg::Number((count - HEAD - TAIL) as u64))]);
@@ -252,12 +267,12 @@ pub struct TerminalApprover<K> {
 }
 
 impl<K: Keyboard> Approver for TerminalApprover<K> {
-    fn ask(&mut self, request: &ApprovalRequest) -> Answer {
+    fn ask(&mut self, request: &ApprovalRequest, preview: &Preview) -> Answer {
         if self.stop.is_stopped() {
             return Answer::Refused;
         }
         let lang = &self.lang;
-        let request = Request::new(request, lang);
+        let request = Request::new(request, preview, lang);
         let screen = &self.screen;
         let mut say = |line: &str| screen.lock().say(line);
         screen.lock().set_waiting(true);
@@ -280,6 +295,11 @@ impl<K: Keyboard> Approver for TerminalApprover<K> {
             }
         };
         screen.lock().set_waiting(false);
+        // The timer passes Ctrl-C on too, but only a moment later. The core must not take the end of
+        // the question for a "no" that is remembered.
+        if crate::terminal::interrupted() {
+            self.stop.stop();
+        }
         answer
     }
 }
@@ -339,7 +359,7 @@ mod tests {
     }
 
     fn send() -> ApprovalRequest {
-        let effect = Effect::Send { to: "api.example.net".into(), bytes: 12_288 };
+        let effect = Effect::Send { to: "api.example.net".into(), bytes: 12_288, content: [0; 32] };
         ApprovalRequest { effect, reason: Reason::SendsData, reversible: false, tainted: true }
     }
 
@@ -353,7 +373,14 @@ mod tests {
             saved: None,
             bell: false,
         };
-        let answer = approver.ask(request);
+        let preview = match &request.effect {
+            Effect::Edit { .. } => {
+                Preview { removed: "port = 80\n".into(), added: "port = 443\nhost = \"a\"\n".into() }
+            }
+            Effect::Send { .. } => Preview { added: "Hello Bob".into(), ..Preview::default() },
+            _ => Preview::default(),
+        };
+        let answer = approver.ask(request, &preview);
         assert_eq!(out.text(), "", "the question is not a result");
         (answer, err.text())
     }
@@ -396,7 +423,7 @@ mod tests {
 
     #[test]
     fn type_ahead_is_discarded_before_every_prompt() {
-        let request = Request::new(&edit(), &Lang::new(Code::En));
+        let request = Request::new(&edit(), &Preview::default(), &Lang::new(Code::En));
         let mut keys = typed(&["", "maybe", "yes"]);
         let mut seen = Vec::new();
         assert!(dialog(&request, &Lang::new(Code::En), &mut keys, &mut |line| seen.push(line.to_owned())));
@@ -451,7 +478,7 @@ mod tests {
                 saved,
                 bell: true,
             };
-            assert_eq!(approver.ask(&send()), Answer::Unavailable);
+            assert_eq!(approver.ask(&send(), &Preview::default()), Answer::Unavailable);
             assert!(err.text().contains(expected), "{}", err.text());
             assert!(!err.text().contains('\u{7}'));
         }
@@ -465,7 +492,7 @@ mod tests {
         let lang = Arc::new(Lang::new(Code::En));
         let mut approver =
             TerminalApprover { screen, lang, keyboard: Some(typed(&["send"])), stop, saved: None, bell: false };
-        assert_eq!(approver.ask(&send()), Answer::Refused);
+        assert_eq!(approver.ask(&send(), &Preview::default()), Answer::Refused);
     }
 
     /// The exact words of the three approvals. Run with `VATRA_BLESS=1` to write them again, then

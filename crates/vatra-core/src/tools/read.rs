@@ -2,7 +2,7 @@ use std::io::Read as _;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use vatra_contracts::{Effect, ToolOutput, ToolSpec};
+use vatra_contracts::{Effect, Label, ToolOutput, ToolSpec};
 
 use super::{foreign, parse};
 use crate::{
@@ -45,12 +45,16 @@ impl Tool for Read {
         }
     }
 
+    fn spec_label(&self) -> Label {
+        Label::EMPTY
+    }
+
     fn plan(&self, args: Value, workspace: &Workspace) -> Result<Plan, String> {
         let args: Args = parse(args)?;
         let target = workspace.resolve(&args.path).map_err(|error| format!("{}: {error}", args.path))?;
         // Offset and limit only choose what is shown, so they are not part of the effect.
         let payload = serde_json::to_vec(&(args.offset.unwrap_or(1), args.limit)).map_err(|e| e.to_string())?;
-        Ok(Plan { effect: Effect::Read { target }, payload })
+        Ok(Plan::new(Effect::Read { target }, payload))
     }
 
     fn execute(&self, intent: Intent, payload: Vec<u8>, workspace: &Workspace) -> ToolOutput {
