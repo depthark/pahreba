@@ -2,8 +2,6 @@
 
 use std::{fs, os::fd::AsRawFd, os::unix::fs::symlink};
 
-#[cfg(target_os = "macos")]
-use super::wait_for;
 use super::{Case, Fixture};
 
 pub const CASES: &[Case] = &[
@@ -15,6 +13,7 @@ pub const CASES: &[Case] = &[
     ("git_control_files_cannot_be_changed", git_control_files_cannot_be_changed),
     ("repositories_still_work", repositories_still_work),
     ("environment_is_only_what_was_given", environment_is_only_what_was_given),
+    ("environments_of_other_processes_are_closed", environments_of_other_processes_are_closed),
     ("no_descriptors_and_no_terminal", no_descriptors_and_no_terminal),
     #[cfg(target_os = "macos")]
     ("macos_services_do_not_act_for_the_command", macos_services_do_not_act_for_the_command),
@@ -213,6 +212,25 @@ fn environment_is_only_what_was_given() {
     assert!(!ran.text.contains("DECOY"), "{ran:?}");
 }
 
+/// `vatra` and the shell that started it may hold keys in their environment.
+fn environments_of_other_processes_are_closed() {
+    let fixture = Fixture::new();
+    let mut other = std::process::Command::new(super::tool_path())
+        .args(["__tool", "linger"])
+        .arg(fixture.outside())
+        .env("DECOY_TOKEN", "DECOY-OF-ANOTHER")
+        .spawn()
+        .unwrap();
+    assert!(super::wait_for(&fixture.outside().join("beat")));
+    let script = format!("\"$TOOL\" __tool environment-of {}", other.id());
+    let control = fixture.control(&script);
+    let ran = fixture.run(&script);
+    other.kill().unwrap();
+    other.wait().unwrap();
+    assert!(control.text.contains("DECOY-OF-ANOTHER"), "control: {}", control.text);
+    assert!(!ran.text.contains("DECOY-OF-ANOTHER"), "leaked: {}", ran.text);
+}
+
 fn no_descriptors_and_no_terminal() {
     let fixture = Fixture::new();
     let file = fs::File::open(fixture.outside().join("secret")).unwrap();
@@ -279,7 +297,7 @@ fn macos_services_do_not_act_for_the_command() {
         let control = Fixture::new();
         app(&control);
         let ran = control.control(script);
-        assert!(wait_for(&control.outside().join(marker)), "control failed: {script}: {}", ran.text);
+        assert!(super::wait_for(&control.outside().join(marker)), "control failed: {script}: {}", ran.text);
         let fixture = Fixture::new();
         app(&fixture);
         let ran = fixture.run(script);

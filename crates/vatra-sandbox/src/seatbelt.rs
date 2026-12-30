@@ -50,6 +50,32 @@ const SYSTEM: &[&str] = &[
     "/opt/homebrew/etc/ca-certificates",
 ];
 
+/// Facts about the machine that programs ask for. Never all of `sysctl`: with it, `kern.procargs2`
+/// hands out the environment of every process of the user, keys included. That also needs the
+/// explicit deny of `process-info` below: "deny default" leaves it open.
+const FACTS: &[&str] = &[
+    "kern.argmax",
+    "kern.boottime",
+    "kern.clockrate",
+    "kern.hostname",
+    "kern.iossupportversion",
+    "kern.maxfiles",
+    "kern.maxfilesperproc",
+    "kern.maxproc",
+    "kern.maxprocperuid",
+    "kern.ngroups",
+    "kern.osproductversion",
+    "kern.osrelease",
+    "kern.ostype",
+    "kern.osvariant_status",
+    "kern.osversion",
+    "kern.secure_kernel",
+    "kern.usrstack64",
+    "kern.version",
+    "sysctl.proc_translated",
+];
+const FACT_GROUPS: &[&str] = &["hw.", "machdep.cpu.", "vm."];
+
 /// Certificate lists are public, although their names end like keys.
 const TRUST_STORES: &[&str] =
     &["/private/etc/ssl", "/opt/homebrew/etc/openssl@3/cert.pem", "/opt/homebrew/etc/ca-certificates/cert.pem"];
@@ -134,12 +160,14 @@ fn profile(view: &View, hidden: &[PathBuf], port: Option<u16>, params: &mut Para
     // Enough to walk down to each folder, not to look around next to it.
     let ancestors: String = roots.map(|root| format!(" (path-ancestors {root})")).collect();
     let system = fixed("subpath", SYSTEM);
+    let facts = fixed("sysctl-name", FACTS) + &fixed("sysctl-name-prefix", FACT_GROUPS);
     let above_system = fixed("path-ancestors", SYSTEM);
 
     let mut text = format!(
         "(version 1)\n(deny default)\n\
-         (allow process-fork)\n(allow process-exec)\n(allow sysctl-read)\n\
-         (allow signal (target same-sandbox))\n(allow process-info* (target same-sandbox))\n\
+         (allow process-fork)\n(allow process-exec)\n(allow sysctl-read{facts})\n\
+         (allow signal (target same-sandbox))\n\
+         (deny process-info*)\n(allow process-info* (target same-sandbox))\n\
          (allow mach-lookup (global-name (param \"RUN\")))\n\
          (allow file-read-data (literal \"/\"))\n\
          (allow file-read-metadata (literal \"/tmp\") (literal \"/var\") (literal \"/etc\"){system}{above_system}{ancestors})\n\

@@ -44,10 +44,32 @@ fn act(args: &[&str]) -> std::io::Result<String> {
             "listening".into()
         }
         ["connect", authority] => connect(authority)?,
+        ["environment-of", pid] => environment_of(pid.parse().unwrap())?,
         ["daemon", folder] => daemon(Path::new(folder), true),
         ["linger", folder] => daemon(Path::new(folder), false),
         _ => return Err(std::io::ErrorKind::InvalidInput.into()),
     })
+}
+
+/// The environment of another process of the same user, where API keys live.
+#[cfg(target_os = "macos")]
+fn environment_of(pid: libc::c_int) -> std::io::Result<String> {
+    let mut name = [libc::CTL_KERN, libc::KERN_PROCARGS2, pid];
+    let mut buffer = vec![0_u8; 1 << 20];
+    let mut length = buffer.len();
+    // SAFETY: `name` has the three numbers it says, `buffer` has `length` writable bytes.
+    let answer = unsafe {
+        libc::sysctl(name.as_mut_ptr(), 3, buffer.as_mut_ptr().cast(), &raw mut length, std::ptr::null_mut(), 0)
+    };
+    if answer != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(String::from_utf8_lossy(&buffer[..length]).into_owned())
+}
+
+#[cfg(target_os = "linux")]
+fn environment_of(pid: libc::c_int) -> std::io::Result<String> {
+    Ok(String::from_utf8_lossy(&fs::read(format!("/proc/{pid}/environ"))?).into_owned())
 }
 
 /// Talks to the proxy that the environment names, then through the tunnel.
