@@ -40,6 +40,10 @@ enum Task {
 }
 
 fn main() -> ExitCode {
+    // This program starts sandboxed commands, so it may be started as their helper.
+    if let Some(code) = vatra_sandbox::run_as_helper() {
+        return code;
+    }
     let args = Args::parse();
     match run(&args) {
         Ok(true) => ExitCode::SUCCESS,

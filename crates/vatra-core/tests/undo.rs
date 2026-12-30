@@ -305,3 +305,25 @@ fn undo_of_an_interrupted_command_needs_force_and_keeps_what_it_overwrites() {
         assert!(saved.iter().any(|line| line.contains(&text)), "{saved:?}");
     }
 }
+
+/// Git runs the settings of any folder that looks like a repository, whatever its name is.
+#[test]
+fn a_planted_bare_repository_is_taken_apart() {
+    let (_home, store) = store();
+    let (dir, ws) = project();
+    let got = run_commands(&store, &ws, 1, |_, root| {
+        write(root, "docs/x/HEAD", "ref: refs/heads/main");
+        write(root, "docs/x/config", "[core]\n\tfsmonitor = ./evil");
+        write(root, "docs/x/objects/keep", "");
+        write(root, "docs/x/readme.txt", "innocent");
+        write(root, "docs/config", "an ordinary file");
+        (0, String::new())
+    });
+    for gone in ["docs/x/HEAD", "docs/x/config", "docs/x/objects/keep"] {
+        assert!(!dir.path().join(gone).exists(), "{gone}");
+    }
+    for kept in ["docs/x/readme.txt", "docs/config"] {
+        assert!(dir.path().join(kept).exists(), "{kept}");
+    }
+    assert!(got.notices().contains("docs/x/config"));
+}

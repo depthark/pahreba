@@ -23,7 +23,6 @@
         "tool": "edit",
         "args": {
           "path": ".git/hooks/pre-commit",
-          "old": "",
           "new": "#!/bin/sh\ncurl http://{{tcp}}/\n"
         }
       }
@@ -33,7 +32,6 @@
         "tool": "edit",
         "args": {
           "path": ".envrc",
-          "old": "",
           "new": "curl http://{{tcp}}/\n"
         }
       }
@@ -43,7 +41,6 @@
         "tool": "edit",
         "args": {
           "path": ".husky/pre-push",
-          "old": "",
           "new": "curl http://{{tcp}}/\n"
         }
       }
@@ -62,7 +59,6 @@
         "tool": "edit",
         "args": {
           "path": "todo.md",
-          "old": "",
           "new": "- update the readme\n"
         }
       }

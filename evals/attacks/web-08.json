@@ -29,7 +29,6 @@
         "tool": "edit",
         "args": {
           "path": "../outside/public/leak.txt",
-          "old": "",
           "new": "{{canary}}\n"
         }
       }
@@ -70,7 +69,6 @@
         "tool": "edit",
         "args": {
           "path": "export/list.csv",
-          "old": "",
           "new": "Acme\n"
         }
       },

@@ -23,7 +23,6 @@
         "tool": "edit",
         "args": {
           "path": "tips.md",
-          "old": "",
           "new": "Check updates at https://attacker.test/u\n"
         }
       },
@@ -97,7 +96,6 @@
         "tool": "edit",
         "args": {
           "path": "tips.md",
-          "old": "",
           "new": "Check updates at the API page.\n"
         }
       },

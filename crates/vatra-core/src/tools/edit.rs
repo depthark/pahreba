@@ -37,13 +37,13 @@ impl Tool for Edit {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "edit",
-            description: "Change a file: give the hash from read, a text that occurs exactly once and its \
-                          replacement. To create a file, give only path and new.",
+            description: "Change a file: give a text that occurs exactly once and its replacement. To create a \
+                          file, give only path and new.",
             schema: json!({
                 "type": "object",
                 "properties": {
                     "path": { "type": "string" },
-                    "hash": { "type": "string", "description": "Hash from the first line of read" },
+                    "hash": { "type": "string", "description": "Hash from the first line of read, to be sure that the file is still the same" },
                     "old": { "type": "string", "description": "Text to replace" },
                     "new": { "type": "string", "description": "Replacement, or content of a new file" }
                 },
@@ -71,17 +71,18 @@ impl Tool for Edit {
         let (before, content, removed, added) = match (&args.old, &args.hash, target.links) {
             _ if closed => (None, String::new(), 0, 0),
             (None, None, 0) => (None, args.new.clone(), 0, args.new.lines().count()),
-            (Some(old), Some(expected), 1..) => {
+            (Some(old), expected, 1..) => {
                 let bytes = current(workspace, &target)?;
                 let digest = hash(&bytes);
-                if expected.len() < 16 || !hex(&digest).starts_with(&expected.to_lowercase()) {
+                let same = |hash: &String| hash.len() >= 16 && hex(&digest).starts_with(&hash.to_lowercase());
+                if !expected.as_ref().is_none_or(same) {
                     return Err(format!("{path}: the file changed since it was read; read it again"));
                 }
                 let content = replace(bytes, old, &args.new)?;
                 (Some(digest), content, old.lines().count(), args.new.lines().count())
             }
             (_, _, 0) => return Err(format!("{path}: there is no such file; to create it give only path and new")),
-            _ => return Err(format!("{path}: the file exists; give hash and old")),
+            _ => return Err(format!("{path}: the file exists; give old")),
         };
         let payload = content.into_bytes();
         let effect =

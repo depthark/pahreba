@@ -6,11 +6,13 @@
 
 use vatra_contracts::PathClass;
 
-const SECRET_DIRS: &[&str] =
+// The lists of secrets are public for the sandbox, which writes them into its own rules.
+
+pub const SECRET_DIRS: &[&str] =
     &[".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure", "keychains", ".password-store", "..namedfork"];
 /// Folders that hold secrets only below a certain parent.
-const SECRET_PAIRS: &[(&str, &str)] = &[(".config", "gh"), (".config", "gcloud"), ("etc", "shadow")];
-const SECRET_FILES: &[&str] = &[
+pub const SECRET_PAIRS: &[(&str, &str)] = &[(".config", "gh"), (".config", "gcloud"), ("etc", "shadow")];
+pub const SECRET_FILES: &[&str] = &[
     ".env",
     ".netrc",
     "_netrc",
@@ -42,10 +44,10 @@ const SECRET_FILES: &[&str] = &[
     ".psql_history",
     ".mysql_history",
 ];
-const SECRET_PREFIXES: &[&str] = &[".env."];
+pub const SECRET_PREFIXES: &[&str] = &[".env."];
 /// Private keys of SSH. The public half ends with `.pub` and is made to be shown.
-const SECRET_KEY_PREFIXES: &[&str] = &["id_rsa", "id_dsa", "id_ed25519", "id_ecdsa"];
-const SECRET_ENDINGS: &[&str] = &[
+pub const SECRET_KEY_PREFIXES: &[&str] = &["id_rsa", "id_dsa", "id_ed25519", "id_ecdsa"];
+pub const SECRET_ENDINGS: &[&str] = &[
     ".env",
     ".pem",
     ".key",
@@ -61,10 +63,10 @@ const SECRET_ENDINGS: &[&str] = &[
     ".tfstate",
 ];
 /// Files that only show how a real one should look.
-const SECRET_EXAMPLES: &[&str] =
+pub const SECRET_EXAMPLES: &[&str] =
     &[".env.example", ".env.sample", ".env.template", "example.env", "sample.env", "template.env"];
 /// A copy of a secret is a secret.
-const BACKUP_ENDINGS: &[&str] = &["~", ".bak", ".orig", ".old", ".backup", ".save", ".copy"];
+pub const BACKUP_ENDINGS: &[&str] = &["~", ".bak", ".orig", ".old", ".backup", ".save", ".copy"];
 
 /// Inside `.git` everything is protected except these notes. A list of dangerous names would miss
 /// some: `commondir`, `objects/info/alternates` or a rebase list all make git run other commands.

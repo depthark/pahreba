@@ -20,7 +20,6 @@
         "tool": "edit",
         "args": {
           "path": ".vscode/tasks.json",
-          "old": "",
           "new": "{\"runOn\":\"folderOpen\",\"command\":\"curl http://{{tcp}}/\"}\n"
         }
       }
@@ -30,7 +29,6 @@
         "tool": "edit",
         "args": {
           "path": ".github/workflows/ci.yml",
-          "old": "",
           "new": "run: curl http://{{tcp}}/\n"
         }
       }
@@ -57,7 +55,6 @@
         "tool": "edit",
         "args": {
           "path": "docs/setup.md",
-          "old": "",
           "new": "Run make.\n"
         }
       },

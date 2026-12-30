@@ -5,6 +5,7 @@ mod act;
 pub mod agent;
 mod blobs;
 mod chain;
+mod environment;
 mod files;
 pub mod journal;
 mod locks;
@@ -19,6 +20,7 @@ pub mod tools;
 pub mod workspace;
 
 pub use agent::{Agent, Limits};
+pub use environment::run_environment;
 pub use journal::{Entry, Intent, Journal, JournalError};
 pub use store::{Store, StoreError, TaskState, TaskSummary, UndoReport};
 pub use tool::{Plan, Tool};

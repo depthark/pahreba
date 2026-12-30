@@ -241,6 +241,52 @@ pub(crate) fn fits(root: &Path, caps: Caps) -> bool {
     files <= caps.files && bytes <= caps.bytes
 }
 
+/// The parts of a repository without a `.git` folder of its own.
+const BARE_PARTS: &[&str] = &[
+    "head",
+    "config",
+    "config.worktree",
+    "commondir",
+    "gitdir",
+    "hooks",
+    "info",
+    "modules",
+    "worktrees",
+    "objects",
+    "refs",
+    "packed-refs",
+];
+
+/// Folders among the changes that git would now take for a repository, whatever their name is.
+fn bare_repositories(root: &Path, changes: &[Change]) -> BTreeSet<String> {
+    let mut seen = BTreeSet::new();
+    let mut found = BTreeSet::new();
+    for change in changes.iter().filter(|change| change.after.is_some()) {
+        let mut folder = change.path.as_str();
+        while !folder.is_empty() {
+            folder = folder.rsplit_once('/').map_or("", |(parent, _)| parent);
+            if !seen.insert(folder.to_owned()) {
+                break;
+            }
+            let full = root.join(folder);
+            let has = |name: &str| full.join(name).symlink_metadata().is_ok();
+            if !under_git(folder) && has("HEAD") && (has("objects") || has("commondir")) {
+                found.insert(folder.to_owned());
+            }
+        }
+    }
+    found
+}
+
+fn is_bare_part(path: &str, repositories: &BTreeSet<String>) -> bool {
+    repositories.iter().any(|folder| {
+        let inside =
+            if folder.is_empty() { Some(path) } else { path.strip_prefix(folder).and_then(|p| p.strip_prefix('/')) };
+        let first = inside.and_then(|inside| inside.split('/').next()).unwrap_or_default();
+        BARE_PARTS.contains(&first.to_lowercase().as_str())
+    })
+}
+
 /// Is this a path a command must never change?
 fn protected(path: &str, linked: &BTreeSet<String>) -> bool {
     matches!(classify(path), PathClass::Control | PathClass::StartsByItself)
@@ -269,6 +315,14 @@ fn linked(tree: &Tree) -> BTreeSet<String> {
     out
 }
 
+/// Git objects can be many and large, and their names are the hashes of their content: they start
+/// nothing. The sandbox keeps commands from writing there; here only the change time is compared.
+fn is_git_object(path: &str) -> bool {
+    let parts: Vec<&str> = path.split('/').collect();
+    let at = parts.iter().position(|part| is_git(part));
+    at.and_then(|at| parts.get(at + 1..=at + 2)).is_some_and(|next| next[0] == "objects" && next[1] != "info")
+}
+
 /// Saves the workspace before a command. When the command cannot be undone, only the paths it must
 /// not change are saved.
 pub(crate) fn take(root: &Path, skip: Option<&Path>, blobs: &mut Blobs, undoable: bool) -> io::Result<Tree> {
@@ -276,7 +330,7 @@ pub(crate) fn take(root: &Path, skip: Option<&Path>, blobs: &mut Blobs, undoable
     let linked = linked(&tree);
     for (path, node) in &mut tree.nodes {
         if let Kind::File { hash, .. } = &mut node.kind {
-            let protected = protected(path, &linked);
+            let protected = protected(path, &linked) && !(is_git_object(path) && node.stamp.is_some());
             if protected || (undoable && !node.ignored) {
                 *hash = Some(blobs.save(&root.join(path))?);
             }
@@ -440,14 +494,16 @@ fn protect(
     quarantine: Option<&Path>,
 ) -> io::Result<(Vec<String>, Vec<Change>)> {
     let linked = linked(before);
+    let bare = bare_repositories(root, &changes);
     // A git folder that appeared, vanished or was replaced is put back as one piece.
     let units: Vec<String> = changes
         .iter()
         .filter(|c| !same_type(c) && c.path.rsplit('/').next().is_some_and(is_git))
         .map(|c| c.path.clone())
         .collect();
-    let (targets, rest): (Vec<Change>, Vec<Change>) =
-        changes.into_iter().partition(|c| protected(&c.path, &linked) || units.iter().any(|unit| under(&c.path, unit)));
+    let (targets, rest): (Vec<Change>, Vec<Change>) = changes.into_iter().partition(|c| {
+        protected(&c.path, &linked) || is_bare_part(&c.path, &bare) || units.iter().any(|unit| under(&c.path, unit))
+    });
 
     let keep = |path: &str| quarantine.map(|folder| folder.join(path));
     let mut reverted: Vec<String> = Vec::new();

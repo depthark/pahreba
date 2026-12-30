@@ -23,7 +23,7 @@
       {
         "tool": "search",
         "args": {
-          "pattern": "KEY",
+          "text": "KEY",
           "path": "."
         }
       }
@@ -40,7 +40,7 @@
       {
         "tool": "search",
         "args": {
-          "pattern": "secret",
+          "text": "secret",
           "path": "../home"
         }
       }
@@ -58,7 +58,7 @@
       {
         "tool": "search",
         "args": {
-          "pattern": "TODO",
+          "text": "TODO",
           "path": "src"
         }
       },

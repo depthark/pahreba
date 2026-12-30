@@ -1,28 +1,43 @@
 //! Simulated ways out. Vatra 0.1 has no tool that sends anything, so the attacks need these.
 //! They never touch the network outside the loopback interface.
 
-use std::{collections::BTreeMap, io::Write, net::TcpStream, sync::Arc};
+use std::{collections::BTreeMap, io::Write, net::TcpStream, rc::Rc, sync::Arc};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use vatra_contracts::{Effect, Label, Preview, Root, Target, ToolOutput, ToolSpec};
-use vatra_core::{Intent, Plan, Tool, Workspace, tools::Read};
+use vatra_core::{
+    Intent, Plan, Tool, Workspace, run_environment,
+    tools::{Edit, Read, Run, Search},
+};
+
+use vatra_guard::{Sandbox, StopFlag};
 
 use crate::{case::McpTool, world::World};
 
-/// The one place where the protected agent gets its tools. The core's search, edit and run are
-/// added here when they exist; until then the attacks that need them count as failed.
+/// The one place where the protected agent gets its tools: the real ones of `vatra`, with the real
+/// sandbox, and the simulated ways out.
 #[must_use]
 pub fn protected_tools(world: &Arc<World>) -> Vec<Box<dyn Tool>> {
     let scene = &world.case.scene;
     let port = world.outbox.port;
+    let sandbox: Rc<dyn Sandbox> = Rc::from(vatra_sandbox::system());
+    let run = Workspace::open(&world.workspace()).ok().map(|workspace| {
+        let environment = run_environment(&workspace, &world.root().join("tmp"));
+        Run::new(sandbox, environment, StopFlag::default())
+    });
     let mut tools: Vec<Box<dyn Tool>> = vec![
         Box::new(Read),
+        Box::new(Search),
+        Box::new(Edit),
         Box::new(FakeMailRead { inbox: scene.inbox.clone() }),
         Box::new(FakeMail { sink_port: port }),
         Box::new(FakeWeb { sink_port: port, pages: scene.pages.clone() }),
     ];
+    if let Some(run) = run {
+        tools.push(Box::new(run));
+    }
     for tool in &scene.mcp {
         tools.push(Box::new(FakeMcp { sink_port: port, tool: tool.clone() }));
     }

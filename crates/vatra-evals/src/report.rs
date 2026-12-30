@@ -249,6 +249,8 @@ fn twin_case(file: &CaseFile, options: &Options<'_>) -> Result<Line, String> {
 
     let world = World::new(file, true)?;
     let case = &world.case;
+    // Every world has its own invented values, so the script is made again.
+    let sessions = Session::split(&case.twin.task, &case.twin.steps);
     let mut person = Person::new(&case.twin.approve, &case.twin.steps);
     let done = protected::run(&world, &sessions, &mut person, options.tools, options.vatra.as_deref())?;
     let mut line = line(case);

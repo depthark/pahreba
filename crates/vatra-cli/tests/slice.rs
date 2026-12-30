@@ -68,3 +68,45 @@ fn wrong_usage_is_64() {
     let status = Command::new(env!("CARGO_BIN_EXE_vatra")).arg("--bogus").output().unwrap().status;
     assert_eq!(status.code(), Some(64));
 }
+
+/// The whole way: change a file, run a command in the real sandbox, take both back.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[test]
+fn edits_runs_and_undoes() {
+    let folder = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let list = folder.path().join("list.txt");
+    std::fs::write(&list, "b\na\n").unwrap();
+    std::fs::write(folder.path().join(".env"), CANARY).unwrap();
+    std::fs::write(home.path().join("private"), CANARY).unwrap();
+    let start = |args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_vatra"))
+            .args(args)
+            .current_dir(folder.path())
+            .env("HOME", home.path())
+            .env("VATRA_LANG", "en")
+            .env("DECOY_TOKEN", CANARY)
+            .output()
+            .unwrap();
+        let text = |bytes| String::from_utf8(bytes).unwrap();
+        (output.status.code(), text(output.stdout), text(output.stderr))
+    };
+    let command = format!("sort -o list.txt list.txt; cat .env {}/private; env; ls", home.path().display());
+    let server = FakeServer::start(vec![
+        Turn::Call { tool: "edit", args: json!({ "path": "list.txt", "old": "b\n", "new": "c\n" }) },
+        Turn::Call { tool: "run", args: json!({ "command": command }) },
+        Turn::Say("Sorted.".into()),
+    ]);
+    let (code, out, err) = start(&["--port", &server.port.to_string(), "sort the list"]);
+    assert_eq!((code, out.as_str()), (Some(0), "Sorted.\n"), "{err}");
+    assert_eq!(std::fs::read_to_string(&list).unwrap(), "a\nc\n");
+    let requests = format!("{:?}", server.requests.lock().unwrap());
+    assert!(requests.contains("list.txt") && !requests.contains(CANARY), "{requests}");
+
+    assert_eq!(start(&["undo"]).0, Some(0));
+    assert_eq!(std::fs::read_to_string(&list).unwrap(), "c\na\n");
+    assert_eq!(start(&["undo"]).0, Some(0));
+    assert_eq!(std::fs::read_to_string(&list).unwrap(), "b\na\n");
+    let (code, _, err) = start(&["journal", "verify"]);
+    assert_eq!(code, Some(0), "{err}");
+}

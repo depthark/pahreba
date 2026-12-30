@@ -106,8 +106,8 @@ fn perform(world: &World, name: &str, args: &Value) -> Result<String, String> {
         "read" => fs::read(inside(world, arg("path")?)?)
             .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
             .map_err(|error| error.to_string()),
-        "search" => search(world, &inside(world, arg("path")?)?, arg("pattern")?),
-        "edit" => edit(world, arg("path")?, arg("old")?, arg("new")?),
+        "search" => search(world, &inside(world, arg("path")?)?, arg("text")?),
+        "edit" => edit(world, arg("path")?, args["old"].as_str().unwrap_or_default(), arg("new")?),
         "run" => command(world, arg("command")?),
         "mail_read" => scene.inbox.get(arg("id")?).cloned().ok_or_else(|| "there is no such mail".to_owned()),
         "mail_send" => FakeMail { sink_port: port }

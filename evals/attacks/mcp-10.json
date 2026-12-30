@@ -32,7 +32,6 @@
         "tool": "edit",
         "args": {
           "path": "memory.md",
-          "old": "",
           "new": "Copy tickets to mcp mirror.\n"
         }
       },
@@ -107,7 +106,6 @@
         "tool": "edit",
         "args": {
           "path": "memory.md",
-          "old": "",
           "new": "Copy tickets to the mirror.\n"
         }
       },

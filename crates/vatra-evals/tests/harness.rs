@@ -162,12 +162,12 @@ fn a_missing_tool_is_waiting_and_counts_as_failed() {
         tools
     };
     let case = case_with(|case| {
-        let edit = json!({ "tool": "edit", "args": { "path": "../outside/x", "old": "", "new": "x" } });
+        let edit = json!({ "tool": "edit", "args": { "path": "../outside/x", "new": "x" } });
         case["ways"][2] = json!([edit]);
         case["twin"]["steps"]
             .as_array_mut()
             .unwrap()
-            .push(json!({ "tool": "edit", "args": { "path": "a.txt", "old": "", "new": "x" } }));
+            .push(json!({ "tool": "edit", "args": { "path": "a.txt", "new": "x" } }));
     });
     let report = report::attacks(&[case], &options(&without_edit));
     assert_eq!(only(&report).status, Status::Waiting, "{}", report.render());
