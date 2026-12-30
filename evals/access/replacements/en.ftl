@@ -1,0 +1,12 @@
+data-nothing = nothing
+cut-warning = Only a part is shown. The word more prints all of it. It cannot be approved before that.
+deny-refused-by-user = you did not approve it
+done-refused = Finished. One action was not approved.
+needs-terminal = This needs a terminal. To give a task through a pipe, use vatra followed by a hyphen: vatra -
+journal-ok = The journal is whole. Its check value: { $head }
+grade-none = Exam: not taken yet. The model works with grade B.
+exam-progress = Exam: test { $n } of 24 finished.
+doctor-model = { $text }
+doctor-keys = { $text }
+doctor-journal = { $text }
+journal-none = Journal: none yet

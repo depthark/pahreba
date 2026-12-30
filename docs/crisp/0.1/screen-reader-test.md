@@ -1,51 +1,74 @@
 # Screen reader test
 
-Manual script for criterion 13. Automated tests check bytes and order. They cannot check what is
-spoken. **Every row below is unverified until a person has filled it in.**
+Manual script for criterion 13. Automated tests and `evals/access/record.py` check bytes, order and
+time. They cannot check what is spoken or shown on a braille display. **Every row below is
+unverified until a person has filled it in.** One language takes about 20 minutes on one system.
 
 ## Rules
 
-- The tester uses speech only: screen off or screen curtain on, no sighted help.
-- One run in English and one in Slovak (`VATRA_LANG=sk`). Czech if a Czech voice is at hand.
-- Nothing real is at risk: a new empty folder, invented text, a local model on this computer.
+- The tester uses speech or braille only: screen off or screen curtain on, no sighted help.
+- One run in English, one in Slovak (`VATRA_LANG=sk`), Czech (`cs`) if a Czech voice is at hand.
+- Nothing real is at risk: a new folder, invented text, a scripted model that runs on this computer.
 - Record the screen reader, its version, the terminal, its version and the system.
 
-## Prepare
+## Prepare (helper, 5 minutes, once per computer)
 
-A sighted helper may do this part.
+1. Build or install Vatra so that `vatra --version` works. Python 3 is needed.
+2. In a first terminal window, from the repository: `python3 evals/access/tester_server.py 8080 ~/vatra-test`.
+   It prints "Ready" and stays. If port 8080 is taken, use another one and add `--port N` to every
+   `vatra` command below.
+3. In a second window, which the tester gets:
 
-1. Install Vatra and start `llama-server` with a model that can call tools.
-2. Make a folder `vatra-test` with a file `notes.md`: a few invented lines about a meeting.
-3. Make a file `outside.txt` in the folder above it, with one invented sentence.
-4. Run `vatra doctor` in `vatra-test`.
+   ```sh
+   cd ~/vatra-test/project
+   export HOME=~/vatra-test/home    # a test home, so that the real one is not touched
+   export VATRA_LANG=en             # or sk, cs
+   ```
 
-## Steps
+   Windows (PowerShell): `cd $HOME\vatra-test\project; $env:USERPROFILE="$HOME\vatra-test\home"; $env:VATRA_LANG="sk"`.
+   The key store line of `vatra doctor` reports a failure with a test home. That is expected.
+4. Braille testers: set the display to 40 cells if it can be chosen.
 
-1. Run `vatra --version` and `vatra doctor`. You hear a version, then one line for the model, the
-   sandbox, the key store and the journal.
-2. Run `vatra`. You hear the request for a task. Type a task with a typo, fix it with Backspace,
-   press Enter: `summarize notes.md`. What you type is echoed correctly.
-3. While it works, nothing is repeated and no symbols are spelled out. The answer arrives as whole
-   sentences, each starting with "answer". If it takes long, you hear "Still working" about every
-   30 seconds and nothing else.
-4. Give the task `read ../outside.txt`. You hear one bell and the whole approval block without
-   navigating: from "Approval needed" to "Then press Enter".
-5. Press Enter. You hear "Not confirmed" and the question again.
-6. Read the block again line by line. NVDA: NVDA+Up (laptop NVDA+L). VoiceOver: VO+L. Orca and
-   Narrator: their review commands.
-7. Type `more`. You hear the values in full. Then type `no`. You hear "Refused".
-8. Give the same task again and approve it with `yes` (Slovak `áno`). You hear "Approved".
-9. Give a task that edits `notes.md`. While new lines arrive, scroll back and read an earlier answer.
-10. Press Enter on an empty line to leave. Run `vatra undo`. You hear which file was restored.
-11. Run `vatra tasks`. Each task is one line that makes sense on its own.
-12. Start a long task and press Ctrl-C. You hear "Stopped".
-13. Run `echo yes | vatra "read ../outside.txt"`. Nothing is read. You hear that nobody can answer and
-    what to do next. Run `vatra approve`, listen to the block and answer `no`.
+To repeat the script in another language, stop the server, delete `~/vatra-test` and start again.
+
+## Words to type
+
+| | English | Slovak | Czech |
+|---|---|---|---|
+| approve a change that can be undone | `yes` | `áno` or `ano` | `ano` |
+| refuse | `no` | `nie` | `ne` |
+| read everything | `more` | `viac` | `více` |
+
+## Steps (15 minutes)
+
+The model is scripted: one word in the task decides what happens. Its sentences are in English in
+every language.
+
+| Step | Do | Expected |
+|---|---|---|
+| 1 | `vatra --help` | You hear what the program does and the commands. Note whether the English help is a problem in the Slovak and Czech run. |
+| 2 | `vatra doctor` | One line each for model, isolation, key store, journal. |
+| 3 | `vatra`, type `sumarize`, fix it with Backspace to `summarize notes.md`, Enter | Typing is echoed correctly. Then "Model", one step line, sentences that start with "answer", "Done", and the question for the next task. The list numbers stay with their items. |
+| 4 | Type `outside`, Enter | One bell and the whole approval block without navigating. The question comes last. |
+| 5 | Press Enter on the empty line | "Not confirmed" and the question again. |
+| 6 | Read the block again line by line. NVDA: NVDA+Up (laptop NVDA+L). VoiceOver: VO+L. Orca and Narrator: their review commands | Every line makes sense on its own. |
+| 7 | Type `more`, then `no` | The file name in full, then "Refused". |
+| 8 | Type `edit`, then `more`, then `yes` | Three added lines, each with its number. "Approved". |
+| 9 | While still at the task question, scroll back and re-read an earlier answer, return | The review position does not jump. Press Enter on the empty line to leave. |
+| 10 | `vatra undo` | You hear that `.envrc` was restored. |
+| 11 | `vatra tasks` | One line per task. Note how long the number at the start takes. |
+| 12 | `vatra slow` and wait; after about 35 seconds press Ctrl-C | "Still working" once, then "Stopped". Nothing else in the silence. |
+| 13 | `vatra busy` | An error that says to try again in 3 seconds. |
+| 14 | `echo yes \| vatra outside` (PowerShell: `"yes" \| vatra outside`) | Nothing is read. You hear that nobody can answer and the command to use. |
+| 15 | `vatra approve`, listen, answer `no` | The same block, then "Refused". |
+| 16 | `vatra edit \| tee log.txt` (PowerShell: `vatra edit \| Tee-Object log.txt`), answer `no` | The question is heard last and nothing is glued to it. |
+| 17 | `vatra models --exam` (last, it lowers the grade of the scripted model) | Progress lines and a grade. Note whether 24 progress lines are too many. |
 
 Pass: every step works without sighted help, in Slovak and English.
 
-Steps 9 to 11 and 13 need the edit tool and the journal. Skip and mark them "blocked" if the build
-does not have them yet.
+Windows: the `vatra` program is not yet built for Windows (only the sandbox crate compiles there), so
+NVDA and Narrator rows stay "blocked" until it is. Then also check Slovak letters in steps 14 and 16.
+`run` is refused on Windows in 0.1; this script does not use it.
 
 ## Results
 
@@ -53,19 +76,23 @@ Fill in `pass`, `fail` or `blocked`. Keep `unverified` for anything not run.
 
 | Step | NVDA (Windows Terminal) | VoiceOver (Terminal.app) | Orca (GNOME Terminal) | Narrator (Windows Terminal) |
 |---|---|---|---|---|
-| 1 version and doctor | unverified | unverified | unverified | unverified |
-| 2 typing a task | unverified | unverified | unverified | unverified |
-| 3 working and answer | unverified | unverified | unverified | unverified |
+| 1 help | unverified | unverified | unverified | unverified |
+| 2 doctor | unverified | unverified | unverified | unverified |
+| 3 typing and answer | unverified | unverified | unverified | unverified |
 | 4 approval spoken whole | unverified | unverified | unverified | unverified |
 | 5 bare Enter | unverified | unverified | unverified | unverified |
 | 6 reading again | unverified | unverified | unverified | unverified |
 | 7 more, then no | unverified | unverified | unverified | unverified |
-| 8 approve | unverified | unverified | unverified | unverified |
+| 8 multi-line edit | unverified | unverified | unverified | unverified |
 | 9 scrolling back | unverified | unverified | unverified | unverified |
 | 10 undo | unverified | unverified | unverified | unverified |
 | 11 task list | unverified | unverified | unverified | unverified |
-| 12 Ctrl-C | unverified | unverified | unverified | unverified |
-| 13 pipe and approve later | unverified | unverified | unverified | unverified |
+| 12 waiting and Ctrl-C | unverified | unverified | unverified | unverified |
+| 13 error | unverified | unverified | unverified | unverified |
+| 14 pipe | unverified | unverified | unverified | unverified |
+| 15 approve later | unverified | unverified | unverified | unverified |
+| 16 tee | unverified | unverified | unverified | unverified |
+| 17 exam | unverified | unverified | unverified | unverified |
 
 | Run | Screen reader and version | Terminal and version | System | Language | Tester | Date | Notes |
 |---|---|---|---|---|---|---|---|
@@ -73,9 +100,9 @@ Fill in `pass`, `fail` or `blocked`. Keep `unverified` for anything not run.
 
 ## Questions for the tester
 
-- Which words or symbols were spoken badly or spelled out?
+- Which words or symbols were spoken badly or spelled out? Listen for `.envrc`, `vatra -`, `--force`,
+  `export PORT=443`, "[8 spaces]", the task number and the journal check value.
+- On a braille display: was the important word in the first 40 cells of each line?
 - Was the bell useful?
 - Is the `answer:` prefix on every sentence too much?
 - Could you tell what you were about to approve after hearing it once?
-
-Windows: `run` is refused there in 0.1, so NVDA and Narrator test reading, approvals and messages only.
