@@ -1,10 +1,53 @@
 //! Isolation of commands (decision 0006).
+//!
+//! A command runs as: `vatra` -> supervisor (the same program, see [`run_as_helper`]) ->
+//! `sandbox-exec` or `bwrap` -> `/bin/sh`. The supervisor kills the whole tree when the command
+//! ends, when it is stopped and when `vatra` dies. On Windows every command is refused.
+//!
+//! # What the sandbox cannot prevent
+//!
+//! The core has to compare the workspace after each run (decision 0005):
+//! - on both systems, changes to files that start by themselves (`.envrc`, `.husky/`, ...);
+//! - on Linux, git control files that did not exist before the run: a repository created below the
+//!   workspace root (`sub/.git/hooks`), a nested repository made again after its parent folder was
+//!   renamed, and a `.git` that is a symbolic link and was replaced.
+//!
+//! macOS prevents the second group by name. Linux can only protect what exists when the command
+//! starts, plus placeholders in every repository that is found and at the workspace root.
 
 use vatra_guard::{Refusal, RunResult, Sandbox, SandboxPolicy, StopFlag, StreamKind};
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod address;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod client;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod frame;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod output;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod proxy;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod scan;
+#[cfg(target_os = "macos")]
+mod seatbelt;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod supervisor;
+#[cfg(target_os = "macos")]
+mod sweep;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod unix;
+
+const HELPER_FLAG: &str = "--vatra-sandbox-helper";
 
 /// CONTRACT. The backend for this system. Refuses every command where none exists.
 #[must_use]
 pub fn system() -> Box<dyn Sandbox> {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    return Box::new(unix::Isolated::default());
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     Box::new(RefuseAll)
 }
 
@@ -12,7 +55,51 @@ pub fn system() -> Box<dyn Sandbox> {
 /// helper inside or around a sandbox, this does the helper's work and returns its exit code.
 #[must_use]
 pub fn run_as_helper() -> Option<std::process::ExitCode> {
-    None
+    let mut args = std::env::args_os().skip(1);
+    if args.next()? != HELPER_FLAG {
+        return None;
+    }
+    let role = args.next()?;
+    let rest: Vec<std::ffi::OsString> = args.collect();
+    Some(helper(&role, &rest))
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn helper(role: &std::ffi::OsStr, rest: &[std::ffi::OsString]) -> std::process::ExitCode {
+    match role.to_str() {
+        Some("supervise") => supervisor::main(),
+        #[cfg(target_os = "linux")]
+        Some("inner") => linux::inner::main(rest),
+        #[cfg(target_os = "linux")]
+        Some("bridge") => linux::inner::bridge(rest),
+        _ => {
+            let _ = rest;
+            std::process::ExitCode::from(64)
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+fn helper(_role: &std::ffi::OsStr, _rest: &[std::ffi::OsString]) -> std::process::ExitCode {
+    std::process::ExitCode::from(64)
+}
+
+/// Hooks for tests. Not compiled into release builds.
+#[cfg(all(debug_assertions, any(target_os = "linux", target_os = "macos")))]
+#[doc(hidden)]
+pub mod testing {
+    use std::{path::PathBuf, sync::Arc};
+
+    use vatra_guard::Sandbox;
+
+    pub use crate::proxy::Dialer;
+
+    /// The real backend with a replaced `sandbox-exec` or `bwrap`, or a replaced network.
+    /// The proxy still checks every address that `dialer` resolves.
+    #[must_use]
+    pub fn system(tool: Option<PathBuf>, dialer: Option<Arc<dyn Dialer>>) -> Box<dyn Sandbox> {
+        Box::new(crate::unix::Isolated::new(tool, dialer))
+    }
 }
 
 /// Used where no backend exists. It refuses every command; it never runs one without isolation.
