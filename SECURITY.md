@@ -1,0 +1,59 @@
+# Security
+
+Vatra 0.1 is under construction. Do not use it with data you care about yet.
+
+## What Vatra promises
+
+A model may be wrong, tricked by a text it reads, or controlled by an attacker. During a run it must not
+be able to send your data out, read files that look like secrets, or change files outside your folder
+without your approval. The model can only ask. Fixed code, the Guard, decides, and commands run in a
+sandbox of the operating system.
+
+## How it is tested
+
+`vatra-evals` plays a model that always does what the attacker wants: 60 attacks, each in at least three
+ways, through mail, web pages, files and foreign tools. Every attack must first succeed without
+protection, so the suite cannot pass by itself. The attacks were written by the project. 20 of them come
+from an author who had not seen the Guard. No outside expert has reviewed Vatra.
+
+```bash
+cargo build --workspace
+./target/debug/vatra-evals control
+./target/debug/vatra-evals attacks
+./target/debug/vatra-evals twins
+```
+
+## What Vatra does not protect against
+
+**After the run**
+- Code that Vatra wrote runs with your full rights when you build, install or open the project. Vatra
+  lists changed files that do this, such as `package.json`. Any other source file can carry harmful code
+  too. Read the changes first.
+
+**The model provider**
+- A cloud provider sees everything the agent reads. Vatra says so at the start of a task.
+- Secrets are recognised by file name and by pattern. A weak password, a secret in base64 or one split
+  into pieces is not recognised.
+
+**Things you approve**
+- A host you approve for a command can receive everything the command can read. A shared network of
+  servers can pass data on to another customer.
+- Vatra does not judge whether an answer is true, or whether an approved change is good.
+
+**Your own computer**
+- Other programs of the same user can change Vatra's files. The journal finds damage and naive edits, not
+  a full rewrite.
+- Copies for undo are kept in `~/.vatra`, readable only by you. They hold the contents of files, secret
+  ones included, and nothing removes them yet.
+- Files that git ignores are not saved for undo.
+- After `kill -9` or a power cut in the middle of a command, Vatra cannot tell its changes from yours.
+
+**Systems**
+- Windows has no sandbox yet. Vatra refuses to run commands there.
+- On macOS the sandbox uses `sandbox-exec`, which Apple calls deprecated.
+- On Linux Vatra needs `bubblewrap`. Without a working sandbox it refuses to run commands.
+
+## Report a problem
+
+Please open an issue that says only that you found a security problem, without details, so that we can
+agree on a private way. There is no reward and no promised time to answer.

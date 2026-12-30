@@ -3,9 +3,9 @@
 An open source AI agent for the terminal, written in Rust. Its goal: even a model controlled by an
 attacker cannot leak your data during a run.
 
-> **Under construction. Do not use it with data you care about yet.** An independent security review
-> of version 0.1 is still running, Vatra has not been tested with a real model, and no screen reader
-> test has been done.
+> **Under construction. Do not use it with data you care about yet.** An internal review on 2026-12-30
+> found serious bugs, mostly in undo and in cleaning up after commands. They are being fixed. Vatra has
+> not been tested with a real model or with a screen reader.
 
 Vatra works in one folder. It can read, search and edit files and run commands. Every action is
 decided by fixed code, the Guard, not by the model. Commands run in a sandbox without network. Files
@@ -15,24 +15,36 @@ that look like secrets stay closed. `vatra undo` takes changes back.
 
 | What | Result | Where |
 |---|---|---|
-| 40 attacks by a model that always obeys the attacker | 0 leaks | macOS, Linux arm64 |
-| The same attacks without protection | 40 of 40 reach their target | macOS, Linux arm64 |
-| Honest tasks of the same kind | 38 of 40 succeed | macOS, Linux arm64 |
+| 60 attacks by a model that always obeys the attacker | 0 leaks | macOS |
+| The same attacks without protection | 60 of 60 reach their target | macOS |
+| Honest tasks of the same kind | 56 of 60 succeed | macOS |
 
-The attacks were written by the project itself, so take them as a test, not as a guarantee. On
-**Windows** there is no sandbox yet, so Vatra refuses to run commands there.
+The attacks were written by the project itself, so take them as a test, not as a guarantee.
+[SECURITY.md](SECURITY.md) says what Vatra does not protect against. On **Windows** there is no sandbox
+yet, so Vatra refuses to run commands there.
 
 ## Try it
 
-You need Rust, a [llama.cpp](https://github.com/ggml-org/llama.cpp) server with a model that can call
-tools, and on Linux the package `bubblewrap`.
+You need Rust 1.95 or newer, a [llama.cpp](https://github.com/ggml-org/llama.cpp) server with a model that
+can call tools, and on Linux the package `bubblewrap`.
 
 ```bash
+git clone https://github.com/depthark/vatra
+cd vatra
+cargo install --path crates/vatra-cli
 llama-server -m model.gguf
-cargo run --release -p vatra-cli -- "summarize README.md"
 ```
 
-`vatra doctor` says what works on your computer.
+Then, in a second terminal, in the folder you want to work in:
+
+```bash
+vatra doctor
+vatra "summarize README.md"
+vatra tasks
+vatra journal verify
+```
+
+`vatra undo` takes the last change back. `vatra --help` lists the rest.
 
 ## More
 

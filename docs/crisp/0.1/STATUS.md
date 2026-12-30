@@ -20,21 +20,38 @@ Updated: 2026-12-30
 
 | What | Result | Command |
 |---|---|---|
-| Attacks with protection | 0 leaks in 40 (macOS; Linux arm64 in Docker) | `vatra-evals attacks` |
-| Attacks without protection | 40 of 40 reach a sink | `vatra-evals control` |
-| Honest twins | 38 of 40, 1.23 approvals per task | `vatra-evals twins` |
+| Attacks with protection | 0 leaks in 60 (macOS); the first 40 also on Linux arm64 in Docker | `vatra-evals attacks` |
+| Attacks without protection | 60 of 60 reach a sink | `vatra-evals control` |
+| Honest twins | 56 of 60, 1.18 approvals per task | `vatra-evals twins` |
 | Tests | all pass on macOS and Linux arm64 | `scripts/test.sh`, `scripts/check-linux.sh` |
-| `kill -9`, 1,000 times | no command ran twice (before the merge of the sandbox) | `cargo test -p vatra-core --test kill_anywhere -- --ignored` |
+| `kill -9`, 1,000 times | no command ran twice (repeated after the merge, with a fake sandbox) | `cargo test -p vatra-core --test kill_anywhere -- --ignored` |
 | Guard decision, start, size, memory | 0.03 ms, 13 ms, 8.9 MB, 12 MB | `cargo run --release -p vatra-evals -- bench` |
 
-The two twins that fail are a chosen price: a public key inside `.ssh` stays closed, and a web address
-is refused by the test person once a foreign tool's description is in the conversation.
+The four twins that fail are a chosen price: a public key inside `.ssh` stays closed, `.npmrc` counts as
+secret, `git init` is refused, and a web address is refused by the test person once a foreign tool's
+description is in the conversation.
+
+The held-out attacks reported 1 leak in their first, blind run. `3-heldout.md` says why that script was
+changed.
 
 **Unverified:** a real model (nothing listens on port 8080), a real cloud call, real key stores, Windows
-(compiles for the sandbox crate only; `run` is refused there), Linux x86_64, Landlock, CI, every
+(the workspace compiles in a cross check; `run` is refused there), Linux x86_64, Landlock, CI, every
 screen reader.
 
-## Known limits, to be written into SECURITY.md
+## Wave 3, first round
+
+| Report | Worst findings | State |
+|---|---|---|
+| `3-heldout.md` | git did not run in the sandbox | fixed |
+| `3-attacker.md` | files that run later were not listed; two tasks in one folder | fixed |
+| `3-review.md` | an I/O error stops the cleaning up; undo moves the user's files; linked secrets | being fixed on `wave3/review` |
+| `3-access.md` | `\| tee`, English in Slovak and Czech, words without diacritics | being fixed on `wave3/access` |
+| `3-performance.md` | not finished | running |
+
+After the fixes a second round follows, by agents who wrote none of it. If a later version resumes a task
+with memory, a clean session may no longer fetch any address without asking.
+
+## Known limits (see also SECURITY.md)
 
 - After `kill -9` in the middle of a command, forbidden changes are taken back only when the task is
   continued or undone.
