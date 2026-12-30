@@ -1,0 +1,7 @@
+# 0007 The core is a library in 0.1
+
+**Decision.** No `vatrad` process. The CLI embeds the core and talks to it only through serialisable
+events and an `Approver`. `vatra stop` uses lock files with a process id.
+
+**Why.** Process start is 10 to 20 ms. A background process would only serve background tasks and the
+phone, and neither is in 0.1.
