@@ -57,6 +57,8 @@ impl Agent<'_> {
                 Record::Intent { effect: Effect::Edit { target, .. }, .. } if runs_later(&target.shown) => {
                     state.runs_later.insert(target.shown.clone());
                 }
+                // Said before the first command of the task, not again.
+                Record::Intent { effect: Effect::Run { .. }, .. } => state.said_ignored = true,
                 Record::Answered { answer: Answer::Refused, .. } => state.refused = true,
                 Record::TaskFinished { exit } => over = matches!(exit, Exit::Done | Exit::Denied),
                 _ => {}

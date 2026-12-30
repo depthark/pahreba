@@ -326,9 +326,33 @@ const BUILD_ENDINGS: &[&str] = &[
     ".config.mts",
 ];
 
+/// In `Target::shown`, between the name that was asked for and the real one, when a link makes them
+/// differ. No file name can hold it, and it needs no change of the contracts.
+const LINK_MARK: char = '\0';
+
+/// `shown` for a target that was asked for under another name than its real one.
+#[must_use]
+pub fn linked_name(asked: &str, real: &str) -> String {
+    if asked == real { real.to_owned() } else { format!("{asked}{LINK_MARK}{real}") }
+}
+
+/// The name that was asked for, when it differs from the real one, and the real one.
+#[must_use]
+pub fn names(shown: &str) -> (Option<&str>, &str) {
+    match shown.split_once(LINK_MARK) {
+        Some((asked, real)) => (Some(asked), real),
+        None => (None, shown),
+    }
+}
+
 /// Does this file run code later, without a word from Vatra?
 #[must_use]
 pub fn runs_later(path: &str) -> bool {
+    let (asked, real) = names(path);
+    asked.is_some_and(one_runs_later) || one_runs_later(real)
+}
+
+fn one_runs_later(path: &str) -> bool {
     classify(path) == PathClass::StartsByItself
         || parts(path, true).last().is_some_and(|name| {
             BUILD_FILES.contains(&name.as_str()) || BUILD_ENDINGS.iter().any(|ending| name.ends_with(ending))

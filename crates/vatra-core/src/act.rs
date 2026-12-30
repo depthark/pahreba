@@ -14,7 +14,12 @@ use crate::{
     journal::{Entry, Intent},
     snapshot::{self, Change, ChangeSet, Kind, Snapshot},
     tool::Tool,
+    workspace::real_name,
 };
+
+/// Stands for the arguments of a call that the secret filter would have changed. Such a call is not
+/// made: a file or a command must be as the model wrote it, or not at all.
+pub(crate) const WITHHELD: &str = r#"{"withheld":"[secret removed by Vatra]"}"#;
 
 /// What the model sees of one tool result.
 const MAX_RESULT: usize = 8 * 1024;
@@ -62,6 +67,12 @@ impl Agent<'_> {
     /// One call from the start. `expected` is the effect of an interrupted call: nothing else may
     /// happen under its name.
     pub(crate) fn call(&self, state: &mut Task<'_>, call: &Call, expected: Option<&Effect>) -> Result<Next, Failure> {
+        if call.args == WITHHELD {
+            let text = "Not done: the call holds something that looks like a secret, which Vatra neither \
+                        writes down nor passes on. Do it without the value, for example read it from an \
+                        environment variable or a file.";
+            return Ok(Next::Continue(fact(state.label, text.to_owned(), true)));
+        }
         let tool = self.tools.iter().find(|tool| tool.spec().name == call.name);
         let (effect, payload, preview) = match tool {
             None => (Effect::Unknown { tool: call.name.clone() }, Vec::new(), Preview::default()),
@@ -137,10 +148,12 @@ impl Agent<'_> {
                 label: Label::FOREIGN,
             },
             Ok(snapshot) => {
+                let seq = intent.seq();
                 let output = tool.execute(intent, payload, self.workspace);
                 if let Some(snapshot) = snapshot {
-                    check(state, &snapshot, false)?;
+                    check(state, &snapshot)?;
                 }
+                withdraw(state, &effect, seq, output.is_error)?;
                 output
             }
         };
@@ -164,6 +177,10 @@ impl Agent<'_> {
                     .map_err(|error| error.to_string())?;
                 let snapshot = Snapshot { intent_seq: seq, workspace: root.to_path_buf(), tree };
                 state.journal.note(chain::SNAPSHOT, &snapshot).map_err(|error| error.to_string())?;
+                if !state.said_ignored && snapshot::has_ignored(&snapshot.tree) {
+                    state.said_ignored = true;
+                    state.notice(Notice::IgnoredNotSaved);
+                }
                 Ok(Some(snapshot))
             }
             Effect::Edit { target, before, after, .. } => {
@@ -203,7 +220,8 @@ impl Agent<'_> {
             }
             None => {
                 let mut folder = String::new();
-                for part in target.shown.split('/').take(target.shown.split('/').count().saturating_sub(1)) {
+                let name = real_name(target);
+                for part in name.split('/').take(name.split('/').count().saturating_sub(1)) {
                     folder = if folder.is_empty() { part.to_owned() } else { format!("{folder}/{part}") };
                     if !self.workspace.root().join(&folder).exists() {
                         changes.push(change(folder.clone(), None, Some(Kind::Folder { mode: 0o755 })));
@@ -212,7 +230,7 @@ impl Agent<'_> {
                 (None, 0o644)
             }
         };
-        changes.push(change(target.shown.clone(), old, Some(Kind::File { mode, hash: Some(after) })));
+        changes.push(change(real_name(target).to_owned(), old, Some(Kind::File { mode, hash: Some(after) })));
         Ok(changes)
     }
 
@@ -271,7 +289,7 @@ impl Agent<'_> {
                 .filter_map(|payload| serde_json::from_slice::<Snapshot>(payload).ok())
                 .find(|snapshot| snapshot.intent_seq == seq);
             if let Some(snapshot) = snapshot {
-                check(state, &snapshot, true)?;
+                look(state, &snapshot)?;
             }
         }
         let text = "Vatra stopped while this was running, so its result is unknown. It was not run again.";
@@ -325,18 +343,51 @@ impl Task<'_> {
     }
 }
 
+/// An edit that failed and left the file as it was changed nothing, so undo must not touch it.
+fn withdraw(state: &mut Task<'_>, effect: &Effect, seq: u64, failed: bool) -> Result<(), Failure> {
+    match effect {
+        Effect::Edit { target, before, .. } if failed && hash_file(&target.path).ok() == *before => {
+            state.log(Record::Undone { intent_seq: seq })
+        }
+        _ => Ok(()),
+    }
+}
+
 /// After a command: take back what it was not allowed to change and keep the rest for undo.
-fn check(state: &mut Task<'_>, snapshot: &Snapshot, unsure: bool) -> Result<(), Failure> {
+fn check(state: &mut Task<'_>, snapshot: &Snapshot) -> Result<(), Failure> {
     let folder = state.journal.folder();
     let quarantine = folder.as_ref().map(|f| f.join("quarantine").join(snapshot.intent_seq.to_string()));
-    let (reverted, mut set) =
-        snapshot::settle(folder.as_deref(), snapshot, &state.journal.blobs, quarantine.as_deref())
-            .map_err(|error| format!("the files could not be checked after the command: {error}"))?;
-    set.unsure = unsure;
-    state.journal.note(chain::CHANGES, &set).map_err(|error| error.to_string())?;
-    if !reverted.is_empty() {
-        state.notice(Notice::Reverted { files: reverted, kept_in: quarantine.map(|q| q.display().to_string()) });
+    let (done, set) = snapshot::settle(folder.as_deref(), snapshot, &state.journal.blobs, quarantine.as_deref());
+    record(state, &set)?;
+    if !done.reverted.is_empty() {
+        let kept_in = quarantine.map(|q| q.display().to_string());
+        state.notice(Notice::Reverted { files: done.reverted, kept_in });
     }
+    if !done.stuck.is_empty() {
+        not_reverted(state, &done.stuck);
+        return Err("some forbidden changes could not be taken back".to_owned().into());
+    }
+    Ok(())
+}
+
+/// After an interruption: nothing is reverted, because the person may have made the changes.
+fn look(state: &mut Task<'_>, snapshot: &Snapshot) -> Result<(), Failure> {
+    let (listed, set) = snapshot::look(state.journal.folder().as_deref(), snapshot);
+    record(state, &set)?;
+    if !listed.is_empty() {
+        not_reverted(state, &listed);
+    }
+    Ok(())
+}
+
+fn not_reverted(state: &mut Task<'_>, paths: &[String]) {
+    let files = paths.iter().take(5).cloned().collect();
+    state.notice(Notice::NotReverted { files, total: paths.len() as u64 });
+}
+
+/// Keeps the changes for undo and says what undo will not bring back.
+fn record(state: &mut Task<'_>, set: &ChangeSet) -> Result<(), Failure> {
+    state.journal.note(chain::CHANGES, set).map_err(|error| error.to_string())?;
     let later = set.changes.iter().filter(|change| change.after.is_some() && runs_later(&change.path));
     state.runs_later.extend(later.map(|change| change.path.clone()));
     let lost: Vec<&str> = set.changes.iter().filter(|c| !snapshot::restorable(c)).map(|c| c.path.as_str()).collect();

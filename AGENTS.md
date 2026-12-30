@@ -13,7 +13,7 @@ leak data during a run. Read `docs/crisp/0.1/STATUS.md` for the current state an
 | `vatra-core` | Agent loop, journal, undo, tools read, search, edit, run | contracts, guard |
 | `vatra-sandbox` | Isolation of commands, network proxy | contracts, guard |
 | `vatra-models` | Model adapters, vault, exam, metering | contracts |
-| `vatra-cli` | The `vatra` program, approvals, languages | all but evals |
+| `vatra-cli` | The `vatra` program, approvals, languages | all but evals (tests may use it) |
 | `vatra-evals` | Attacks, benign twins, fake servers, measurements | all but cli |
 
 ## Rules that must hold

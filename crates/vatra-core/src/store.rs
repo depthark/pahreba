@@ -60,17 +60,31 @@ pub struct TaskSummary {
     pub state: TaskState,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UndoReport {
     pub restored: Vec<String>,
     pub removed: Vec<String>,
     /// Changed files that were not saved before, such as ignored ones.
     pub not_restored: Vec<String>,
+    /// Git files that changed during an interrupted command. They are never touched.
+    pub left_alone: Vec<String>,
+    /// With `force`: files that changed since, copied to `kept_in` before they were touched.
+    pub moved_aside: Vec<String>,
+    pub kept_in: Option<PathBuf>,
 }
 
 enum Found {
     Changes(ChangeSet),
     Interrupted(Snapshot),
+}
+
+impl Found {
+    fn workspace(&self) -> &PathBuf {
+        match self {
+            Self::Changes(set) => &set.workspace,
+            Self::Interrupted(snapshot) => &snapshot.workspace,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -142,13 +156,15 @@ impl Store {
             return Err(StoreError::NoSuchTask);
         }
         let conn = self.connect()?;
-        // A task is never continued on a journal that somebody changed.
-        chain::verify(&conn, None)?;
-        let entries = entries(&conn, Some(id))?;
-        if entries.is_empty() {
+        if entries(&conn, Some(id))?.is_empty() {
             return Err(StoreError::NoSuchTask);
         }
-        Ok(Journal::on_disk(self.take(id)?, entries.into_iter().map(|(_, _, entry)| entry).collect()))
+        let disk = self.take(id)?;
+        // A task is never continued on a journal that somebody changed.
+        chain::verify(&conn, None)?;
+        // Read under the lock: another vatra may have continued the task a moment ago.
+        let entries = entries(&conn, Some(id))?;
+        Ok(Journal::on_disk(disk, entries.into_iter().map(|(_, _, entry)| entry).collect()))
     }
 
     /// Newest first.
@@ -188,9 +204,10 @@ impl Store {
         Ok(tasks)
     }
 
-    /// Takes back the newest effect that can be undone. With `force`, files that changed since are
-    /// saved first and then restored too.
-    pub fn undo_last(&self, force: bool) -> Result<UndoReport, StoreError> {
+    /// Takes back the newest effect in `folder` that can be undone. With `force`, files that changed
+    /// since are saved first and then restored too.
+    pub fn undo_last(&self, folder: &Path, force: bool) -> Result<UndoReport, StoreError> {
+        let folder = folder.canonicalize()?;
         let mut conn = self.connect()?;
         chain::verify(&conn, None)?;
         let undone: HashSet<u64> = entries(&conn, None)?
@@ -202,20 +219,15 @@ impl Store {
             .collect();
         let mut blobs = Blobs::Folder(self.folder.join("blobs"));
         for (seq, task, found) in self.effects(&conn, &undone)? {
-            let folder = match &found {
-                Found::Changes(set) => &set.workspace,
-                Found::Interrupted(snapshot) => &snapshot.workspace,
-            };
+            if *found.workspace() != folder {
+                continue;
+            }
             // A running task would take the restored files for changes of its own command.
-            let _lock = locks::hold_folder(&self.folder.join("run"), folder)?.ok_or(StoreError::FolderBusy)?;
+            let _lock = locks::hold_folder(&self.folder.join("run"), &folder)?.ok_or(StoreError::FolderBusy)?;
             let set = match found {
                 Found::Changes(set) => set,
-                Found::Interrupted(snapshot) => {
-                    let quarantine = self.folder.join("quarantine").join(seq.to_string());
-                    let (_, mut set) = snapshot::settle(Some(&self.folder), &snapshot, &blobs, Some(&quarantine))?;
-                    set.unsure = true;
-                    set
-                }
+                // Only compared: without `force` nothing may be touched.
+                Found::Interrupted(snapshot) => snapshot::look(Some(&self.folder), &snapshot).1,
             };
             let Some(report) = self.undo_set(&set, &mut blobs, force)? else { continue };
             let record = Record::Undone { intent_seq: seq };
@@ -253,8 +265,16 @@ impl Store {
         let root = &set.workspace;
         let mut pending: Vec<&Change> = Vec::new();
         let mut drifted = Vec::new();
-        let mut not_restored = Vec::new();
+        let (mut not_restored, mut left_alone) = (Vec::new(), Vec::new());
         for change in &set.changes {
+            // Git's own files are never touched after an interruption: the command could not write
+            // them, so whoever did was the user.
+            if set.unsure && snapshot::is_control(&change.path) {
+                if !matches!(change.after, Some(snapshot::Kind::Folder { .. })) {
+                    left_alone.push(change.path.clone());
+                }
+                continue;
+            }
             if !snapshot::restorable(change) {
                 not_restored.push(change.path.clone());
                 continue;
@@ -269,8 +289,12 @@ impl Store {
             }
             pending.push(change);
         }
+        // An effect of which nothing can be restored is still named, not skipped.
         if pending.is_empty() {
-            return Ok(None);
+            let empty = not_restored.is_empty() && left_alone.is_empty();
+            let (restored, removed, moved_aside, kept_in) = Default::default();
+            let report = UndoReport { restored, removed, not_restored, left_alone, moved_aside, kept_in };
+            return Ok((!empty).then_some(report));
         }
         for (unit, after) in &set.units {
             if snapshot::digest(root, unit) != *after {
@@ -281,36 +305,51 @@ impl Store {
         if set.unsure {
             drifted.extend(pending.iter().map(|change| change.path.clone()));
         }
+        let (mut moved_aside, mut kept_in) = (Vec::new(), None);
         if !drifted.is_empty() {
             drifted.sort();
             drifted.dedup();
             if !force {
                 return Err(StoreError::ChangedSince(drifted));
             }
-            self.keep(set, &drifted, blobs)?;
+            (moved_aside, kept_in) = self.keep(set, &drifted, blobs)?;
         }
         let (restored, removed, left) = snapshot::restore(root, &pending, blobs);
         not_restored.extend(left);
-        Ok(Some(UndoReport { restored, removed, not_restored }))
+        Ok(Some(UndoReport { restored, removed, not_restored, left_alone, moved_aside, kept_in }))
     }
 
-    /// Copies what `--force` is about to overwrite to `saved/<effect>/`.
-    fn keep(&self, set: &ChangeSet, paths: &[String], blobs: &mut Blobs) -> Result<(), StoreError> {
+    /// Copies what `--force` is about to overwrite to `saved/<effect>/`, and says what and where.
+    fn keep(
+        &self,
+        set: &ChangeSet,
+        paths: &[String],
+        blobs: &mut Blobs,
+    ) -> Result<(Vec<String>, Option<PathBuf>), StoreError> {
+        let mut kept = Vec::new();
         let folder = self.folder.join("saved").join(set.intent_seq.to_string());
         for path in paths {
             let from = set.workspace.join(path);
-            if fs::symlink_metadata(&from).is_ok_and(|meta| meta.is_file()) {
+            let Ok(meta) = fs::symlink_metadata(&from) else { continue };
+            let content = if meta.is_file() {
                 let saved = blobs.save(&from)?;
-                let content = blobs.load(&saved)?;
-                let to = folder.join(path);
-                if let Some(parent) = to.parent() {
-                    fs::create_dir_all(parent)?;
-                }
-                fs::write(&to, content)?;
-                set_mode(&to, 0o600)?;
+                blobs.load(&saved)?
+            } else if meta.is_symlink() {
+                // Where the link pointed, as text: a copy of the link would be followed by accident.
+                format!("link to {}", fs::read_link(&from)?.display()).into_bytes()
+            } else {
+                continue;
+            };
+            let to = folder.join(path);
+            if let Some(parent) = to.parent() {
+                fs::create_dir_all(parent)?;
             }
+            fs::write(&to, content)?;
+            set_mode(&to, 0o600)?;
+            kept.push(path.clone());
         }
-        Ok(())
+        let folder = (!kept.is_empty()).then_some(folder);
+        Ok((kept, folder))
     }
 
     /// Checks the hash chain and returns its head. `known_head` also finds a cut end.

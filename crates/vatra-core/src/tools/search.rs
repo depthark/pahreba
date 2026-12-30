@@ -1,4 +1,7 @@
-use std::{io::Read as _, path::Path};
+use std::{
+    io::Read as _,
+    path::{Path, PathBuf},
+};
 
 use ignore::WalkBuilder;
 use serde::Deserialize;
@@ -11,7 +14,7 @@ use crate::{
     files::open_nofollow,
     journal::{Intent, redact},
     tool::{Plan, Tool},
-    workspace::Workspace,
+    workspace::{Workspace, real_name},
 };
 
 const MAX_FILE: u64 = 1024 * 1024;
@@ -63,16 +66,17 @@ impl Tool for Search {
 
     fn execute(&self, intent: Intent, payload: Vec<u8>, workspace: &Workspace) -> ToolOutput {
         foreign(match intent.effect() {
-            Effect::Search { target } => match workspace.resolve(&target.path.to_string_lossy()) {
-                Ok(now) if now == *target => Ok(search(target, &String::from_utf8_lossy(&payload))),
-                _ => Err("the folder changed while Vatra was opening it".to_owned()),
-            },
+            Effect::Search { target } if workspace.unchanged(target) => workspace
+                .secret_targets()
+                .map(|secret| search(target, &secret, &String::from_utf8_lossy(&payload)))
+                .map_err(|error| error.to_string()),
+            Effect::Search { .. } => Err("the folder changed while Vatra was opening it".to_owned()),
             _ => Err("wrong intent for this tool".to_owned()),
         })
     }
 }
 
-fn search(target: &Target, text: &str) -> String {
+fn search(target: &Target, secret: &[(PathBuf, String)], text: &str) -> String {
     let walk = WalkBuilder::new(&target.path)
         .hidden(false)
         .require_git(false)
@@ -89,7 +93,8 @@ fn search(target: &Target, text: &str) -> String {
         }
         let shown = shown(target, entry.path());
         // Decided by the name, before the file is opened.
-        if matches!(classify(&shown), PathClass::Secret | PathClass::Control) {
+        let linked = secret.iter().any(|(path, _)| entry.path().starts_with(path));
+        if linked || matches!(classify(&shown), PathClass::Secret | PathClass::Control) {
             continue;
         }
         files += 1;
@@ -114,7 +119,7 @@ fn search(target: &Target, text: &str) -> String {
 fn shown(target: &Target, path: &Path) -> String {
     let inside = path.strip_prefix(&target.path).unwrap_or(path);
     let base = match target.root {
-        Root::Workspace => Path::new(&target.shown).join(inside),
+        Root::Workspace => Path::new(real_name(target)).join(inside),
         Root::Outside => path.to_path_buf(),
     };
     base.to_string_lossy().trim_end_matches('/').replace('\\', "/")

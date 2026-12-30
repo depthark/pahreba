@@ -7,7 +7,7 @@ use vatra_contracts::{
 };
 
 use crate::{
-    paths::{classify, stricter},
+    paths::{classify, names, stricter},
     permit::{Pending, Permit, Verdict},
 };
 
@@ -76,7 +76,9 @@ fn rule(context: &Context<'_>, effect: &Effect) -> Rule {
 /// acts on `path` and the person reads `shown`, so a disagreement is never allowed.
 fn class_of(target: &Target) -> Option<PathClass> {
     let path = target.path.to_string_lossy().replace('\\', "/");
-    let shown = target.shown.replace('\\', "/");
+    let (asked, shown) = names(&target.shown);
+    let shown = shown.replace('\\', "/");
+    let asked = asked.map(|asked| asked.replace('\\', "/"));
     if path.split('/').chain(shown.split('/')).any(|part| part == "..") {
         return None;
     }
@@ -102,7 +104,19 @@ fn class_of(target: &Target) -> Option<PathClass> {
     let mut tail: Vec<&str> = above.split('/').rev().take(2).collect();
     tail.reverse();
     tail.push(&shown);
-    Some(stricter(class, classify(&tail.join("/"))))
+    let class = stricter(class, classify(&tail.join("/")));
+    Some(asked.map_or(class, |asked| stricter(class, asked_class(&asked))))
+}
+
+/// The class of the name that was asked for, so that a link cannot make a file look harmless.
+fn asked_class(asked: &str) -> PathClass {
+    let class = classify(asked);
+    // A full path leads through folders outside the workspace, which do not count as on the real one.
+    if asked.starts_with('/') && !matches!(class, PathClass::Secret | PathClass::Control) {
+        PathClass::Ordinary
+    } else {
+        class
+    }
 }
 
 fn look(target: &Target) -> Rule {
@@ -279,6 +293,23 @@ mod tests {
         }
         assert!(model_may_receive(SECRET, Locality::ThisComputer).is_err());
         assert!(model_may_receive(Label::FOREIGN, Locality::Cloud).is_ok());
+    }
+
+    #[test]
+    fn the_name_that_was_asked_for_counts_too() {
+        use DenyReason as D;
+        let linked = |asked: &str, real: &str| {
+            let shown = crate::linked_name(asked, real);
+            lying(Root::Workspace, &format!("/w/{real}"), &shown)
+        };
+        let secret = Effect::Read { target: linked(".env", "config/local") };
+        assert_eq!(check(Label::USER, secret), Got::Deny(D::SecretFile));
+        let starts = edit_of(linked(".vscode/tasks.json", "conf/tasks.json"));
+        assert_eq!(check(Label::USER, starts), Got::Ask(Reason::StartsByItself));
+        // The real name still counts, and it still has to describe the path.
+        assert_eq!(check(Label::USER, edit_of(linked("notes", ".git/config"))), Got::Deny(D::ControlFile));
+        let shown = crate::linked_name("a", "other");
+        assert_eq!(check(Label::USER, edit_of(lying(Root::Workspace, "/w/b", &shown))), Got::Deny(D::BadTarget));
     }
 
     fn lying(root: Root, path: &str, shown: &str) -> Target {

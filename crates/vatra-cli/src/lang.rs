@@ -209,6 +209,11 @@ impl Lang {
                 let files = safe(&files.join(", "), false);
                 self.with("notice-runs-later", &[("n", Arg::Number(*total)), ("files", Arg::Text(&files))])
             }
+            Notice::NotReverted { files, total } => {
+                let files = safe(&files.join(", "), false);
+                self.with("notice-not-reverted", &[("n", Arg::Number(*total)), ("files", Arg::Text(&files))])
+            }
+            Notice::IgnoredNotSaved => self.t("notice-ignored-not-saved"),
             Notice::CannotUndo { files, total } => {
                 let files = safe(&files.join(", "), false);
                 self.with("notice-cannot-undo", &[("n", Arg::Number(*total)), ("files", Arg::Text(&files))])

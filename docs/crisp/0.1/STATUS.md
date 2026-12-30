@@ -36,8 +36,10 @@ screen reader.
 
 ## Known limits, to be written into SECURITY.md
 
-- After `kill -9` in the middle of a command, forbidden changes are taken back only when the task is
-  continued or undone.
+- After `kill -9` in the middle of a command, nothing is taken back by itself, because nobody knows
+  who changed what. Continuing the task lists the changed files that start by themselves; `vatra undo
+  --force` moves them aside. Changes under `.git` are never touched then.
+- A forbidden change that cannot be taken back is named and ends the task with an error.
 - Saved copies for undo hold file contents, secret files included, in `~/.vatra` with mode 0700.
 - An approved host can receive anything the command can read. The proxy does not stop domain fronting.
 - Windows: hard links are not detected.

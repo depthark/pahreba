@@ -3,7 +3,7 @@ use std::{fs, io::Read as _, path::Path};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use vatra_contracts::{Effect, Hash, Label, PathClass, Preview, Root, Target, ToolOutput, ToolSpec};
-use vatra_guard::classify;
+use vatra_guard::{classify, names};
 
 use super::{parse, read::MAX_BYTES};
 use crate::{
@@ -67,7 +67,9 @@ impl Tool for Edit {
         let target = workspace.resolve_new(path).map_err(|error| format!("{path}: {error}"))?;
         // Such a file is not opened at all: an error about its content would tell the model something
         // before the Guard has spoken. The Guard says why it is refused.
-        let closed = target.root == Root::Outside || target.links > 1 || classify(&target.shown) == PathClass::Secret;
+        let (asked, real) = names(&target.shown);
+        let secret = |name: &str| classify(name) == PathClass::Secret;
+        let closed = target.root == Root::Outside || target.links > 1 || asked.is_some_and(secret) || secret(real);
         let (before, content, removed, added) = match (&args.old, &args.hash, target.links) {
             _ if closed => (None, String::new(), 0, 0),
             (None, None, 0) => (None, args.new.clone(), 0, args.new.lines().count()),
@@ -152,7 +154,7 @@ fn replace(bytes: Vec<u8>, old: &str, new: &str) -> Result<String, String> {
 fn apply(workspace: &Workspace, target: &Target, before: Option<Hash>, payload: &[u8], seq: u64) -> Result<(), String> {
     let changed = || "the file changed since it was checked; nothing was written".to_owned();
     let io = |error: std::io::Error| error.to_string();
-    if target.root != Root::Workspace || workspace.resolve_new(&target.shown).map_err(io)? != *target {
+    if target.root != Root::Workspace || !workspace.unchanged(target) {
         return Err(changed());
     }
     let parent = target.path.parent().ok_or_else(changed)?;

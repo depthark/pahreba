@@ -210,3 +210,11 @@ failure-cannot-summarize = the conversation is too long and the model could not 
 failure-already-finished = this task is already finished
 failure-other-folder = this task belongs to the folder { $folder }. Continue it there.
 failure-nothing-to-continue = there is nothing to continue in this task
+notice-not-reverted = { $n ->
+    [one] { $n } change was not taken back. Check it before you open or build the project: { $files }
+   *[other] { $n } changes were not taken back. Check them before you open or build the project, for example: { $files }
+}
+notice-ignored-not-saved = Files that git ignores are not saved, so changes to them cannot be undone.
+undo-left-alone = Left as it is, because git files are not touched after an interruption: { $path }
+undo-kept = Moved aside: { $path }. It is kept in { $folder }
+field-real = Real file

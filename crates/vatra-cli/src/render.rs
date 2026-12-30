@@ -10,6 +10,7 @@ use std::{
 };
 
 use vatra_contracts::{Effect, Envelope, Exit, Failure, UiEvent};
+use vatra_guard::names;
 
 use crate::{
     lang::{Arg, Lang},
@@ -251,12 +252,12 @@ impl Renderer {
     fn effect(&self, effect: &Effect) -> String {
         let lang = &self.lang;
         match effect {
-            Effect::Read { target } => lang.about("do-read", "path", &target.shown),
-            Effect::Search { target } => lang.about("do-search", "path", &target.shown),
+            Effect::Read { target } => lang.about("do-read", "path", &both_names(&target.shown)),
+            Effect::Search { target } => lang.about("do-search", "path", &both_names(&target.shown)),
             Effect::Edit { target, added, removed, .. } => lang.with(
                 "do-edit",
                 &[
-                    ("path", Arg::Text(&safe(&target.shown, false))),
+                    ("path", Arg::Text(&safe(&both_names(&target.shown), false))),
                     ("added", Arg::Number(u64::from(*added))),
                     ("removed", Arg::Number(u64::from(*removed))),
                 ],
@@ -268,6 +269,14 @@ impl Renderer {
             }
             Effect::Unknown { tool } => lang.about("do-unknown", "tool", tool),
         }
+    }
+}
+
+/// `asked -> real` when a link makes the two names differ.
+fn both_names(shown: &str) -> String {
+    match names(shown) {
+        (Some(asked), real) => format!("{asked} -> {real}"),
+        (None, real) => real.to_owned(),
     }
 }
 

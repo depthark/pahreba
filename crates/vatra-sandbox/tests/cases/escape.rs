@@ -18,6 +18,8 @@ pub const CASES: &[Case] = &[
     #[cfg(target_os = "macos")]
     ("macos_services_do_not_act_for_the_command", macos_services_do_not_act_for_the_command),
     ("too_wide_or_secret_folders_are_refused", too_wide_or_secret_folders_are_refused),
+    #[cfg(target_os = "macos")]
+    ("flags_and_access_lists_cannot_be_set", flags_and_access_lists_cannot_be_set),
 ];
 
 /// The script fails outside the sandbox's rights and succeeds without the sandbox.
@@ -36,6 +38,17 @@ fn escapes(prepare: fn(&Fixture), script: &str) {
 }
 
 fn nothing(_: &Fixture) {}
+
+/// Either would keep Vatra from taking a forbidden change back.
+#[cfg(target_os = "macos")]
+fn flags_and_access_lists_cannot_be_set() {
+    for script in ["echo x > a && chflags uchg a", "echo x > a && chmod +a 'everyone deny delete' a"] {
+        let fixture = Fixture::new();
+        let ran = fixture.run(script);
+        assert!(!ran.ok() && ran.text.contains("Operation not permitted"), "{script}: {}", ran.text);
+        fs::remove_file(fixture.workspace().join("a")).unwrap();
+    }
+}
 
 fn outside_files_are_out_of_reach() {
     for script in [

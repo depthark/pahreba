@@ -220,3 +220,12 @@ failure-cannot-summarize = rozhovor je príliš dlhý a model ho nedokázal zhrn
 failure-already-finished = táto úloha je už dokončená
 failure-other-folder = táto úloha patrí do priečinka { $folder }. Pokračujte v ňom.
 failure-nothing-to-continue = v tejto úlohe nie je v čom pokračovať
+notice-not-reverted = { $n ->
+    [one] { $n } zmena nebola vrátená. Skontrolujte ju, kým projekt otvoríte alebo zostavíte: { $files }
+    [few] { $n } zmeny neboli vrátené. Skontrolujte ich, kým projekt otvoríte alebo zostavíte, napríklad: { $files }
+   *[other] { $n } zmien nebolo vrátených. Skontrolujte ich, kým projekt otvoríte alebo zostavíte, napríklad: { $files }
+}
+notice-ignored-not-saved = Súbory, ktoré git ignoruje, sa neukladajú, takže ich zmeny sa nedajú vrátiť.
+undo-left-alone = Ponechané tak, lebo po prerušení sa na súbory gitu nesiaha: { $path }
+undo-kept = Odložené nabok: { $path }. Nájdete ho v priečinku { $folder }
+field-real = Skutočný súbor
