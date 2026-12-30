@@ -189,3 +189,12 @@ fn long_output_keeps_head_and_tail() {
     assert!(content.contains("Exit code 1.") && content.contains("FIRST") && content.ends_with("LAST"));
     assert!(content.contains("left out"));
 }
+
+#[test]
+fn edit_does_not_open_a_secret_file_before_the_guard_speaks() {
+    let (_dir, ws) = folder(&[(".env", "invented")]);
+    for old in ["invented", "something else"] {
+        let args = json!({ "path": ".env", "hash": "0000000000000000", "old": old, "new": "x" });
+        assert_eq!(act(&Edit, args, &ws).unwrap_err(), "the file may contain secrets");
+    }
+}

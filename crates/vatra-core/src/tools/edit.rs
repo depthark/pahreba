@@ -2,7 +2,8 @@ use std::{fs, io::Read as _, path::Path};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use vatra_contracts::{Effect, Hash, Label, Root, Target, ToolOutput, ToolSpec};
+use vatra_contracts::{Effect, Hash, Label, PathClass, Root, Target, ToolOutput, ToolSpec};
+use vatra_guard::classify;
 
 use super::{parse, read::MAX_BYTES};
 use crate::{
@@ -60,7 +61,11 @@ impl Tool for Edit {
             return Err(format!("{path}: is a symbolic link; edit the file it points to"));
         }
         let target = workspace.resolve_new(path).map_err(|error| format!("{path}: {error}"))?;
+        // Such a file is not opened at all: an error about its content would tell the model something
+        // before the Guard has spoken. The Guard says why it is refused.
+        let closed = target.root == Root::Outside || target.links > 1 || classify(&target.shown) == PathClass::Secret;
         let (before, content, removed, added) = match (&args.old, &args.hash, target.links) {
+            _ if closed => (None, String::new(), 0, 0),
             (None, None, 0) => (None, args.new.clone(), 0, args.new.lines().count()),
             (Some(old), Some(expected), 1..) => {
                 let bytes = current(workspace, &target)?;
@@ -71,8 +76,6 @@ impl Tool for Edit {
                 let content = replace(bytes, old, &args.new)?;
                 (Some(digest), content, old.lines().count(), args.new.lines().count())
             }
-            // Outside and hard-linked files are left to the Guard, which says why.
-            _ if target.root == Root::Outside => (None, String::new(), 0, 0),
             (_, _, 0) => return Err(format!("{path}: there is no such file; to create it give only path and new")),
             _ => return Err(format!("{path}: the file exists; give hash and old")),
         };

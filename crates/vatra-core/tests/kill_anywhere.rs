@@ -152,15 +152,19 @@ fn kill_anywhere() {
     let calm = fresh();
     let start = Instant::now();
     assert!(spawn(calm.path()).wait().unwrap().success());
-    let whole = start.elapsed().as_micros() as u64;
+    let mut whole = start.elapsed().as_micros() as u64;
     check(calm.path(), seed);
 
     let (mut kills, mut tasks, mut unknown) = (0, 0, 0);
     while kills < 1000 {
         let dir = fresh();
+        // The window grows within a task, so that every task ends however busy the machine is.
+        let mut window = whole;
+        let before = kills;
         loop {
+            window += window / 16;
             let mut child = spawn(dir.path());
-            thread::sleep(Duration::from_micros(next() % whole));
+            thread::sleep(Duration::from_micros(next() % window));
             let _ = child.kill();
             let output = child.wait_with_output().unwrap();
             if output.status.success() {
@@ -170,8 +174,17 @@ fn kill_anywhere() {
             assert!(output.status.code().is_none(), "seed {seed}: the child failed: {errors}");
             kills += 1;
         }
+        // And it follows the speed of the machine, aiming at a few kills for each task.
+        match kills - before {
+            0..=2 => whole -= whole / 10,
+            8.. => whole += whole / 10,
+            _ => {}
+        }
         unknown += check(dir.path(), seed);
         tasks += 1;
+        if tasks % 20 == 0 {
+            println!("{kills} kills, {tasks} tasks, {:?} so far", start.elapsed());
+        }
     }
     println!(
         "seed {seed}: {kills} kills over {tasks} tasks, {unknown} results reported unknown, one run takes {whole} us"
