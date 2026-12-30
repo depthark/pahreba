@@ -329,6 +329,10 @@ mod tests {
         ] {
             assert_eq!(check(Label::USER, edit_of(ws(path, shown))), Got::Ask(Reason::StartsByItself), "{path}");
         }
+        // Also when the workspace starts several folders below the protected one.
+        assert_eq!(check(Label::USER, edit_of(ws("/r/.git/modules/lib/deep/x", "x"))), Got::Deny(D::ControlFile));
+        let deep = ws("/h/.ssh/a/b/notes", "notes");
+        assert_eq!(check(Label::USER, Effect::Read { target: deep }), Got::Deny(D::SecretFile));
         // A project that merely lives below a tool folder is ordinary.
         let below = ws("/h/.claude/worktrees/x/src/a.rs", "src/a.rs");
         assert_eq!(check(Label::USER, edit_of(below)), Got::Allow);
