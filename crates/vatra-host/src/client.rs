@@ -48,6 +48,15 @@ impl Sender {
         let mut writer = writer.lock().unwrap_or_else(PoisonError::into_inner);
         writer.write_all(&line).map_err(|_| Error::NotRunning)
     }
+
+    /// Says that nothing more comes. The session takes what was sent before, then ends the
+    /// connection, so that a thread waiting in [`Connection::recv`] comes back. It goes on itself.
+    /// UNVERIFIED on Windows: a pipe cannot be closed by half, so nothing happens there.
+    pub fn finish(&self) {
+        if let Some(writer) = &self.0 {
+            net::finish(&writer.lock().unwrap_or_else(PoisonError::into_inner));
+        }
+    }
 }
 
 impl Connection {
