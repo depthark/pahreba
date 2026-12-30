@@ -269,6 +269,72 @@ pub(crate) fn stricter(a: PathClass, b: PathClass) -> PathClass {
     if rank(a) >= rank(b) { a } else { b }
 }
 
+/// Files that run code when a person builds, installs or tests the project. They are ordinary work
+/// for an agent, so changing them needs no approval, but Vatra lists them at the end of a task.
+const BUILD_FILES: &[&str] = &[
+    "package.json",
+    "build.rs",
+    "cargo.toml",
+    "makefile",
+    "gnumakefile",
+    "justfile",
+    "taskfile.yml",
+    "taskfile.yaml",
+    "rakefile",
+    "gemfile",
+    "cmakelists.txt",
+    "meson.build",
+    "build.xml",
+    "pom.xml",
+    "gradlew",
+    "gradlew.bat",
+    "mvnw",
+    "mvnw.cmd",
+    "configure",
+    "setup.py",
+    "setup.cfg",
+    "pyproject.toml",
+    "conftest.py",
+    "noxfile.py",
+    "tox.ini",
+    "dockerfile",
+    "containerfile",
+    "docker-compose.yml",
+    "docker-compose.yaml",
+    "compose.yml",
+    "compose.yaml",
+    "package.swift",
+    "podfile",
+];
+
+const BUILD_ENDINGS: &[&str] = &[
+    ".mk",
+    ".cmake",
+    ".gradle",
+    ".gradle.kts",
+    ".gemspec",
+    ".podspec",
+    ".csproj",
+    ".vcxproj",
+    ".targets",
+    ".props",
+    ".config.js",
+    ".config.cjs",
+    ".config.mjs",
+    ".config.ts",
+    ".config.cts",
+    ".config.mts",
+];
+
+/// Does this file run code later, without a word from Vatra?
+#[must_use]
+pub fn runs_later(path: &str) -> bool {
+    classify(path) == PathClass::StartsByItself
+        || parts(path, true).last().is_some_and(|name| {
+            BUILD_FILES.contains(&name.as_str()) || BUILD_ENDINGS.iter().any(|ending| name.ends_with(ending))
+        })
+}
+
 fn parts(path: &str, cut_streams: bool) -> Vec<String> {
     path.split(['/', '\\'])
         .filter_map(|raw| {
@@ -582,6 +648,28 @@ mod tests {
                 "src/config",
             ],
         );
+    }
+
+    #[test]
+    fn files_that_run_code_later_are_known() {
+        for path in [
+            "package.json",
+            "build.rs",
+            "sub/Cargo.toml",
+            "Makefile",
+            "setup.py",
+            "pyproject.toml",
+            "Rakefile",
+            "vite.config.ts",
+            "app/build.gradle.kts",
+            ".envrc",
+            ".github/workflows/ci.yml",
+        ] {
+            assert!(runs_later(path), "{path}");
+        }
+        for path in ["src/main.rs", "README.md", "package.json.md", "docs/makefile/notes.txt"] {
+            assert!(!runs_later(path), "{path}");
+        }
     }
 
     #[test]

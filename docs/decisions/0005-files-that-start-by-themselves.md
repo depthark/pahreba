@@ -7,6 +7,12 @@ asking (`.envrc`, `.github/`, `.husky/`, `.vscode/`, `.cargo/`, shell profiles a
 approval in `edit`. After each `run`, the tree is compared: changes to such files are reverted and
 reported. Files with more than one hard link are refused.
 
+Files that run code when a person builds, installs or tests the project (`package.json`, `build.rs`,
+`Makefile`, `setup.py` and similar) are ordinary work: `edit` needs no approval. Vatra lists the changed
+ones, together with approved files of the first kind, at the end of the task and asks the person to read
+them first. The attacker of wave 3 proposed an approval for each. We chose the list, because every source
+file runs in the next build too, and a question at each edit teaches people to say yes without reading.
+
 **Why.** Two research spikes leaked an invented secret: one through a git hook written inside the
 sandbox, one by renaming `.git`, editing it and renaming it back.
 

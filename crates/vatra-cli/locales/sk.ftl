@@ -205,6 +205,12 @@ notice-cannot-undo = { $n ->
     [few] { $n } zmeny sa nedajú vrátiť, napríklad: { $files }
    *[other] { $n } zmien sa nedá vrátiť, napríklad: { $files }
 }
+notice-runs-later = { $n ->
+    [one] { $n } zmenený súbor spúšťa kód, keď projekt zostavíte, nainštalujete alebo otvoríte. Najprv si ho prečítajte: { $files }
+    [few] { $n } zmenené súbory spúšťajú kód, keď projekt zostavíte, nainštalujete alebo otvoríte. Najprv si ich prečítajte, napríklad: { $files }
+   *[other] { $n } zmenených súborov spúšťa kód, keď projekt zostavíte, nainštalujete alebo otvoríte. Najprv si ich prečítajte, napríklad: { $files }
+}
+failure-folder-busy = v tomto priečinku pracuje iná úloha; počkajte, kým skončí, alebo ju zastavte príkazom: vatra stop
 failure-limit = úloha dosiahla limit: { $limit }
 failure-repeating = model stále žiada to isté
 failure-answer-too-long = odpoveď je dlhšia ako limit

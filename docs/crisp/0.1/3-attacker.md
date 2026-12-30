@@ -140,3 +140,13 @@ snapshot is taken.
   source only, did not drive a live terminal in those locales.
 - `gh`/npm registry credential files actually present under a real `~/.cargo`,
   `~/.config/gh` etc.: tested against decoy files of my own making only, as required.
+
+## What the lead architect did with it
+
+- Finding 1 is real: Vatra never listed files that run later, although the brief promises it. It now does,
+  at the end of each task (`Notice::RunsLater`), for files changed by `edit` and by commands. There is
+  still no approval for them; decision 0005 says why. The proposed test asked for an approval, so it was
+  replaced by `files_that_run_code_later_are_known` and
+  `changed_files_that_run_code_later_are_listed_at_the_end`.
+- Finding 2 is fixed: one task per folder, also for folders inside each other, and undo waits too. Test:
+  `only_one_task_works_in_a_folder_at_a_time`.

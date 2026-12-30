@@ -7,7 +7,7 @@ mod rules;
 pub mod sandbox;
 mod secrets;
 
-pub use paths::classify;
+pub use paths::{classify, runs_later};
 pub use permit::{Pending, Permit, Verdict};
 pub use rules::{Context, decide, model_may_receive};
 pub use sandbox::{Limits, Refusal, RunEnd, RunEnvironment, RunResult, Sandbox, SandboxPolicy, StopFlag, StreamKind};

@@ -196,6 +196,11 @@ notice-cannot-undo = { $n ->
     [one] { $n } change cannot be undone: { $files }
    *[other] { $n } changes cannot be undone, for example: { $files }
 }
+notice-runs-later = { $n ->
+    [one] { $n } changed file runs code when you build, install or open the project. Read it first: { $files }
+   *[other] { $n } changed files run code when you build, install or open the project. Read them first, for example: { $files }
+}
+failure-folder-busy = another task is working in this folder; wait until it ends or stop it with: vatra stop
 failure-limit = the task reached its limit: { $limit }
 failure-repeating = the model keeps asking for the same thing
 failure-answer-too-long = the answer is longer than the limit

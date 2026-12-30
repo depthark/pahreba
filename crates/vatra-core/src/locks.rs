@@ -24,6 +24,30 @@ pub(crate) fn try_lock(path: &Path) -> io::Result<Option<File>> {
     }
 }
 
+/// Holds a folder for one task. Taken when no other task works in it, above it or below it.
+pub(crate) fn hold_folder(run: &Path, folder: &Path) -> io::Result<Option<File>> {
+    let shown = folder.to_string_lossy();
+    let name = crate::files::hex(&crate::files::hash(shown.as_bytes()));
+    let own = run.join(name).with_extension("folder");
+    let Some(lock) = try_lock(&own)? else { return Ok(None) };
+    // Written before the others are looked at: of two tasks that start together, at most one goes on.
+    let note = own.with_extension("path");
+    fs::write(&note, shown.as_bytes())?;
+    crate::files::set_mode(&note, 0o600)?;
+    for entry in fs::read_dir(run)? {
+        let other = entry?.path();
+        if other == note || other.extension().is_none_or(|ending| ending != "path") {
+            continue;
+        }
+        let path = fs::read_to_string(&other)?;
+        let near = Path::new(&path).starts_with(&*shown) || Path::new(&*shown).starts_with(&path);
+        if near && is_held(&other.with_extension("folder")) {
+            return Ok(None);
+        }
+    }
+    Ok(Some(lock))
+}
+
 pub(crate) fn is_held(path: &Path) -> bool {
     path.exists() && matches!(try_lock(path), Ok(None))
 }

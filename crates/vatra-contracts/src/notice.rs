@@ -30,6 +30,9 @@ pub enum Notice {
     /// `files` holds the first few of `total`.
     #[error("{total} changes cannot be undone, for example: {}", files.join(", "))]
     CannotUndo { files: Vec<String>, total: u64 },
+    /// Said at the end. `files` holds the first few of `total`.
+    #[error("this task changed {total} files that run code when you build, install or open the project: {}", files.join(", "))]
+    RunsLater { files: Vec<String>, total: u64 },
 }
 
 /// Why a task ended without an answer.
@@ -57,6 +60,9 @@ pub enum Failure {
     AlreadyFinished,
     #[error("this task belongs to the folder {folder}; continue it there")]
     OtherFolder { folder: String },
+    /// Two tasks in one folder would take each other's changes for forbidden ones.
+    #[error("another task is working in this folder")]
+    FolderBusy,
     #[error("there is nothing to continue in this task")]
     NothingToContinue,
     #[error("{error}")]

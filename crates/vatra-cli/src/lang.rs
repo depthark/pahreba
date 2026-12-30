@@ -151,6 +151,7 @@ impl Lang {
             StoreError::Damaged { seq } => self.with("store-damaged", &[("seq", Arg::Number(*seq))]),
             StoreError::Truncated => self.t("store-truncated"),
             StoreError::Running => self.t("store-running"),
+            StoreError::FolderBusy => self.t("failure-folder-busy"),
             StoreError::NoSuchTask => self.t("store-no-task"),
             StoreError::NothingToUndo => self.t("store-nothing-to-undo"),
             StoreError::ChangedSince(files) => self.about("store-changed", "files", &files.join(", ")),
@@ -204,6 +205,10 @@ impl Lang {
                     None => text,
                 }
             }
+            Notice::RunsLater { files, total } => {
+                let files = safe(&files.join(", "), false);
+                self.with("notice-runs-later", &[("n", Arg::Number(*total)), ("files", Arg::Text(&files))])
+            }
             Notice::CannotUndo { files, total } => {
                 let files = safe(&files.join(", "), false);
                 self.with("notice-cannot-undo", &[("n", Arg::Number(*total)), ("files", Arg::Text(&files))])
@@ -221,6 +226,7 @@ impl Lang {
             Failure::NoAnswer => self.t("failure-no-answer"),
             Failure::CannotSummarize => self.t("failure-cannot-summarize"),
             Failure::SecretInContext => self.t("deny-secret-in-context"),
+            Failure::FolderBusy => self.t("failure-folder-busy"),
             Failure::AlreadyFinished => self.t("failure-already-finished"),
             Failure::OtherFolder { folder } => self.about("failure-other-folder", "folder", folder),
             Failure::NothingToContinue => self.t("failure-nothing-to-continue"),

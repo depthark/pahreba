@@ -1,6 +1,8 @@
 //! Rebuilding a task from its journal. Labels come from the entries and are never recomputed.
 
-use vatra_contracts::{Answer, Block, Exit, Failure, Message, Record, Role, Stop};
+use vatra_contracts::{Answer, Block, Effect, Exit, Failure, Message, Record, Role, Stop};
+
+use vatra_guard::runs_later;
 
 use crate::agent::{Agent, Call, Task, calls, summary_message, user_message};
 
@@ -51,6 +53,9 @@ impl Agent<'_> {
                 Record::Summary { text } => {
                     open = None;
                     state.messages = vec![summary_message(&state.text, text)];
+                }
+                Record::Intent { effect: Effect::Edit { target, .. }, .. } if runs_later(&target.shown) => {
+                    state.runs_later.insert(target.shown.clone());
                 }
                 Record::Answered { answer: Answer::Refused, .. } => state.refused = true,
                 Record::TaskFinished { exit } => over = matches!(exit, Exit::Done | Exit::Denied),

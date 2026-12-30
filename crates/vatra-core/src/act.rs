@@ -5,7 +5,7 @@ use vatra_contracts::{
     Answer, Block, DenyReason, Effect, Failure, Grade, Label, Message, Notice, Preview, Record, Role, Target,
     ToolOutput, UiEvent,
 };
-use vatra_guard::{Context, Verdict, decide, user_urls};
+use vatra_guard::{Context, Verdict, decide, runs_later, user_urls};
 
 use crate::{
     agent::{Agent, Call, Next, Task, fact},
@@ -144,6 +144,12 @@ impl Agent<'_> {
                 output
             }
         };
+        if let Effect::Edit { target, .. } = &effect
+            && !output.is_error
+            && runs_later(&target.shown)
+        {
+            state.runs_later.insert(target.shown.clone());
+        }
         (state.ui)(UiEvent::ToolFinished { effect, ok: !output.is_error });
         Ok(output)
     }
@@ -331,6 +337,8 @@ fn check(state: &mut Task<'_>, snapshot: &Snapshot, unsure: bool) -> Result<(), 
     if !reverted.is_empty() {
         state.notice(Notice::Reverted { files: reverted, kept_in: quarantine.map(|q| q.display().to_string()) });
     }
+    let later = set.changes.iter().filter(|change| change.after.is_some() && runs_later(&change.path));
+    state.runs_later.extend(later.map(|change| change.path.clone()));
     let lost: Vec<&str> = set.changes.iter().filter(|c| !snapshot::restorable(c)).map(|c| c.path.as_str()).collect();
     if !lost.is_empty() {
         let files = lost.iter().take(5).map(|path| (*path).to_owned()).collect();

@@ -32,6 +32,8 @@ pub enum StoreError {
     Truncated,
     #[error("the task is running in another vatra")]
     Running,
+    #[error("a task is working in this folder")]
+    FolderBusy,
     #[error("there is no such task")]
     NoSuchTask,
     #[error("there is nothing to undo")]
@@ -116,7 +118,13 @@ impl Store {
     fn take(&self, id: &str) -> Result<Disk, StoreError> {
         let lock = locks::try_lock(&self.lock_file(id))?.ok_or(StoreError::Running)?;
         locks::write_owner(&self.pid_file(id))?;
-        Ok(Disk { conn: self.connect()?, task: id.to_owned(), folder: self.folder.clone(), _lock: lock })
+        Ok(Disk {
+            conn: self.connect()?,
+            task: id.to_owned(),
+            folder: self.folder.clone(),
+            _lock: lock,
+            folder_lock: None,
+        })
     }
 
     /// Starts a task and takes its lock. The lock is free again when the journal is dropped.
@@ -194,6 +202,12 @@ impl Store {
             .collect();
         let mut blobs = Blobs::Folder(self.folder.join("blobs"));
         for (seq, task, found) in self.effects(&conn, &undone)? {
+            let folder = match &found {
+                Found::Changes(set) => &set.workspace,
+                Found::Interrupted(snapshot) => &snapshot.workspace,
+            };
+            // A running task would take the restored files for changes of its own command.
+            let _lock = locks::hold_folder(&self.folder.join("run"), folder)?.ok_or(StoreError::FolderBusy)?;
             let set = match found {
                 Found::Changes(set) => set,
                 Found::Interrupted(snapshot) => {

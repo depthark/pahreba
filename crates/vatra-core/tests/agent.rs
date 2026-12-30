@@ -309,3 +309,59 @@ fn a_tool_cannot_ask_for_one_thing_and_send_another() {
         assert_eq!((got.exit, got.asked.len()), (exit, usize::from(honest)));
     }
 }
+
+#[test]
+fn only_one_task_works_in_a_folder_at_a_time() {
+    let (home, ws) = folder(&[("a", "one"), ("sub/b", "two")]);
+    let store = Store::open(&home.path().join("home")).unwrap();
+    let below = Workspace::open(&ws.root().join("sub")).unwrap();
+    let edit = json!({ "path": "a", "old": "one", "new": "1" });
+    let model = FakeModel::turns(vec![vec![call("edit", edit)]]);
+    let tools = no_commands(&ws);
+    let mut first = store.new_task().unwrap();
+    assert_eq!(Setup::new(&model, &tools, &ws).run("go", &mut first).exit, Exit::Done);
+
+    // The first journal is still open, so its task counts as running.
+    for folder in [&ws, &below] {
+        let other = FakeModel::turns(vec![]);
+        let mut second = store.new_task().unwrap();
+        let got = Setup::new(&other, &tools, folder).run("go", &mut second);
+        assert_eq!(got.exit, Exit::Error);
+        assert!(got.events.iter().any(|event| matches!(event, UiEvent::Error { failure: Failure::FolderBusy, .. })));
+        assert!(other.seen.borrow().is_empty(), "the model was asked");
+    }
+    let mut elsewhere = store.new_task().unwrap();
+    let (_other_home, other_ws) = folder(&[]);
+    let other = FakeModel::turns(vec![]);
+    assert_eq!(Setup::new(&other, &tools, &other_ws).run("go", &mut elsewhere).exit, Exit::Done);
+
+    drop(first);
+    let other = FakeModel::turns(vec![]);
+    let mut second = store.new_task().unwrap();
+    assert_eq!(Setup::new(&other, &tools, &below).run("go", &mut second).exit, Exit::Done);
+    assert!(matches!(store.undo_last(false), Err(vatra_core::StoreError::FolderBusy)));
+    drop(second);
+    assert_eq!(store.undo_last(false).unwrap().restored, ["a"]);
+}
+
+#[test]
+fn changed_files_that_run_code_later_are_listed_at_the_end() {
+    let (_dir, ws) = folder(&[("package.json", "{}"), ("notes.md", "x")]);
+    let change = |path: &str, old: &str| call("edit", json!({ "path": path, "old": old, "new": "changed" }));
+    let model = FakeModel::turns(vec![vec![change("package.json", "{}"), change("notes.md", "x")]]);
+    let tools = no_commands(&ws);
+    let got = Setup::new(&model, &tools, &ws).run("go", &mut Journal::in_memory());
+    assert_eq!(got.exit, Exit::Done);
+    assert!(got.asked.is_empty(), "an ordinary file needs no approval");
+    let listed: Vec<_> = got
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            UiEvent::Notice { notice: vatra_contracts::Notice::RunsLater { files, total }, .. } => {
+                Some((files.clone(), *total))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(listed, [(vec!["package.json".to_owned()], 1)]);
+}

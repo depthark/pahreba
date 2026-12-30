@@ -1,6 +1,9 @@
 //! The agent loop. It can only ask: the Guard decides, the journal records, tools act.
 
-use std::time::{Duration, Instant};
+use std::{
+    collections::BTreeSet,
+    time::{Duration, Instant},
+};
 
 use vatra_contracts::{
     Approver, Block, Completion, DenyReason, Effect, Exit, Failure, Grade, Integrity, Label, LimitKind, Message, Model,
@@ -63,6 +66,8 @@ pub(crate) struct Task<'a> {
     warned: [bool; 3],
     /// The last call and how many times in a row the model made it.
     pub last_call: (String, String, u32),
+    /// Changed files that run code when the person builds or opens the project.
+    pub runs_later: BTreeSet<String>,
 }
 
 /// What happens with the task after a tool call.
@@ -124,6 +129,7 @@ impl<'a> Task<'a> {
             started: Instant::now(),
             warned: [false; 3],
             last_call: Default::default(),
+            runs_later: BTreeSet::new(),
         }
     }
 
@@ -215,6 +221,10 @@ impl Agent<'_> {
                 Exit::Error
             }
         };
+        if !state.runs_later.is_empty() {
+            let files = state.runs_later.iter().take(5).cloned().collect();
+            state.notice(Notice::RunsLater { files, total: state.runs_later.len() as u64 });
+        }
         if let Err(error) = state.journal.append(Record::TaskFinished { exit }, state.label) {
             (state.ui)(Failure::from(error.to_string()).into());
         }
@@ -231,6 +241,9 @@ impl Agent<'_> {
     }
 
     pub(crate) async fn announce(&self, state: &mut Task<'_>, record: bool) -> Result<ModelInfo, Failure> {
+        if !state.journal.hold_folder(self.workspace.root()).map_err(|error| error.to_string())? {
+            return Err(Failure::FolderBusy);
+        }
         let info = self.model.info().await?;
         let workspace = self.workspace.root().to_string_lossy().into_owned();
         if record {

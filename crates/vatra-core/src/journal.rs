@@ -3,7 +3,12 @@
 //! CONTRACT: the public functions and [`Intent`] are changed only by the lead architect. Entries are
 //! kept in SQLite for tasks of a [`crate::Store`], and in memory for tests (decision 0008).
 
-use std::{fs::File, ops::Range, path::PathBuf};
+use std::{
+    fs::File,
+    io,
+    ops::Range,
+    path::{Path, PathBuf},
+};
 
 use rusqlite::Connection;
 use serde::Serialize;
@@ -11,7 +16,7 @@ use serde_json::Value;
 use vatra_contracts::{Effect, Label, Record};
 use vatra_guard::Permit;
 
-use crate::{blobs::Blobs, chain};
+use crate::{blobs::Blobs, chain, locks};
 
 /// Put where [`vatra_guard::scan_secrets`] found something.
 pub(crate) const REMOVED: &str = "[secret removed by Vatra]";
@@ -66,6 +71,7 @@ pub(crate) struct Disk {
     pub task: String,
     pub folder: PathBuf,
     pub _lock: File,
+    pub folder_lock: Option<File>,
 }
 
 #[derive(Debug, Default)]
@@ -110,6 +116,13 @@ impl Journal {
         };
         self.entries.push(Entry { seq, label, record });
         Ok(seq)
+    }
+
+    /// Keeps other tasks out of the folder until the journal is dropped.
+    pub(crate) fn hold_folder(&mut self, folder: &Path) -> io::Result<bool> {
+        let Some(disk) = self.disk.as_mut().filter(|disk| disk.folder_lock.is_none()) else { return Ok(true) };
+        disk.folder_lock = locks::hold_folder(&disk.folder.join("run"), folder)?;
+        Ok(disk.folder_lock.is_some())
     }
 
     /// Turns a permit into an intent after storing it.
