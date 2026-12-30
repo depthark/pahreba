@@ -133,7 +133,10 @@ fn vatra(folder: &Path, home: &Path) -> Command {
 #[track_caller]
 fn assert_clean(text: &str) {
     assert!(!text.contains('\u{1b}'), "escape: {text:?}");
-    assert_eq!(text.matches('\r').count(), text.matches("\r\n").count(), "carriage return: {text:?}");
+    // The terminal writes each newline as CR LF, and macOS sometimes doubles that CR when its buffer is
+    // full. A CR before anything else would rewrite a line.
+    let mut rest = text.split('\r').skip(1);
+    assert!(rest.all(|after| after.is_empty() || after.starts_with('\n')), "carriage return: {text:?}");
     assert!(!text.chars().any(|ch| ('\u{2500}'..='\u{259f}').contains(&ch)), "box: {text:?}");
 }
 
@@ -332,8 +335,10 @@ fn piped(setup: &Setup, args: &[&str], input: &str) -> Piped {
     let output = child.wait_with_output().unwrap();
     let text = |bytes| String::from_utf8(bytes).unwrap();
     let piped = Piped { code: output.status.code(), out: text(output.stdout), err: text(output.stderr) };
-    assert_clean(&piped.out);
-    assert_clean(&piped.err);
+    for text in [&piped.out, &piped.err] {
+        assert_clean(text);
+        assert!(!text.contains('\r'), "no terminal adds one here: {text:?}");
+    }
     piped
 }
 
@@ -384,6 +389,7 @@ fn exit_codes() {
     assert_eq!(piped(&setup, &[""], "").code, Some(64));
     assert_eq!(piped(&setup, &[], "a task\n").code, Some(64), "bare vatra needs a terminal");
     assert_eq!(piped(&setup, &["--version"], "").code, Some(0));
+    assert_eq!(piped(&setup, &["--help"], "").code, Some(0));
 }
 
 #[test]
