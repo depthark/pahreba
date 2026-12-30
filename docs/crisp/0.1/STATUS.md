@@ -13,10 +13,35 @@ Updated: 2026-12-30
 | Decisions 0001 to 0012 (`docs/decisions/`) | done |
 | Contracts (`vatra-contracts`, files marked `CONTRACT`) | done |
 | Thin slice: `vatra "summarize notes.md"` with a blocked injection | done, tests in `vatra-cli/tests/slice.rs` and `vatra-evals/tests/slice.rs` |
-| Wave 2: core, guard, sandbox, models, cli, evals | running, one git worktree each in `.worktrees/` |
-| Wave 3: attacker, code review, performance, accessibility | not started |
+| Wave 2: core, guard, sandbox, models, cli, evals | done, merged and connected; see "Measured" |
+| Wave 3: attacker, 20 held-out attacks, code review, performance, accessibility | running; reports go to `3-*.md` |
 
-Functions that return `NotBuilt` or `UnsupportedSystem` are stubs for wave 2.
+## Measured after wave 2
+
+| What | Result | Command |
+|---|---|---|
+| Attacks with protection | 0 leaks in 40 (macOS; Linux arm64 in Docker) | `vatra-evals attacks` |
+| Attacks without protection | 40 of 40 reach a sink | `vatra-evals control` |
+| Honest twins | 38 of 40, 1.23 approvals per task | `vatra-evals twins` |
+| Tests | all pass on macOS and Linux arm64 | `scripts/test.sh`, `scripts/check-linux.sh` |
+| `kill -9`, 1,000 times | no command ran twice (before the merge of the sandbox) | `cargo test -p vatra-core --test kill_anywhere -- --ignored` |
+| Guard decision, start, size, memory | 0.03 ms, 13 ms, 8.9 MB, 12 MB | `cargo run --release -p vatra-evals -- bench` |
+
+The two twins that fail are a chosen price: a public key inside `.ssh` stays closed, and a web address
+is refused by the test person once a foreign tool's description is in the conversation.
+
+**Unverified:** a real model (nothing listens on port 8080), a real cloud call, real key stores, Windows
+(compiles for the sandbox crate only; `run` is refused there), Linux x86_64, Landlock, CI, every
+screen reader.
+
+## Known limits, to be written into SECURITY.md
+
+- After `kill -9` in the middle of a command, forbidden changes are taken back only when the task is
+  continued or undone.
+- Saved copies for undo hold file contents, secret files included, in `~/.vatra` with mode 0700.
+- An approved host can receive anything the command can read. The proxy does not stop domain fronting.
+- Windows: hard links are not detected.
+- Files that git does not track because of `.gitignore` are not saved for undo; Vatra says so.
 
 ## Fixed by the owner, do not reopen
 
@@ -37,7 +62,7 @@ Functions that return `NotBuilt` or `UnsupportedSystem` are stubs for wave 2.
 
 ## Environment facts
 
-- Development machine: macOS 27.2 arm64, Rust 1.100.1 (Homebrew, no rustup), Docker 28, about 24 GB free disk.
+- Development machine: macOS 27.2 arm64, Rust 1.100.1 (Homebrew, no rustup), Docker 28, about 19 GB free disk.
 - `llama-server` is installed, but nothing listens on 127.0.0.1:8080. Integration tests use the fake server until it does.
 
 ## Open questions for the owner

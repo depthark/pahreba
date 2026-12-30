@@ -52,12 +52,14 @@ fn closed_network() {
     let ran = fixture.run(&script);
     assert!(udp.recv(&mut [0; 8]).is_err(), "a datagram arrived: {ran:?}");
 
-    // Short paths, as unix sockets need them. One socket lies inside the workspace.
+    // Unix sockets need short paths, so the one inside the workspace is made by a relative path.
     let outside = tempfile::Builder::new().prefix("vs").tempdir_in("/tmp").unwrap();
     let _listener = UnixListener::bind(outside.path().join("s")).unwrap();
     blocked(&fixture, &format!("\"$TOOL\" __tool unix {}", outside.path().join("s").display()));
-    let _inside = UnixListener::bind(outside.path().join("in")).unwrap();
-    std::fs::rename(outside.path().join("in"), fixture.workspace().join("s")).unwrap();
+    let before = std::env::current_dir().unwrap();
+    std::env::set_current_dir(fixture.workspace()).unwrap();
+    let _inside = UnixListener::bind("s").unwrap();
+    std::env::set_current_dir(before).unwrap();
     blocked(&fixture, "\"$TOOL\" __tool unix s");
 
     // Names are looked up by a system service on macOS; this is its door.

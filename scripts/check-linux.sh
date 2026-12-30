@@ -10,7 +10,7 @@ RUN apt-get update -qq && apt-get install -y -qq bubblewrap git python3 curl gcc
 USER tester
 ENV CARGO_TARGET_DIR=/target CARGO_HOME=/target/cargo
 D
-git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf - 2>/dev/null |
+git ls-files -z --cached --others --exclude-standard | COPYFILE_DISABLE=1 tar --no-xattrs --null -T - -cf - |
   docker run --rm -i --name vatra-check --memory 6g --cpus 6 \
     --security-opt seccomp=unconfined --security-opt systempaths=unconfined \
     -v vatra-check-target:/target vatra-check sh -c '
