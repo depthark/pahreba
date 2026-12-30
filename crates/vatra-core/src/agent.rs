@@ -300,12 +300,20 @@ impl Agent<'_> {
             messages: &state.messages,
             max_output: self.limits.max_output,
         };
+        let full = |size: u64| size.saturating_mul(5) >= context.saturating_mul(4);
+        let bytes = SYSTEM.len()
+            + serde_json::to_string(&tools).map_or(0, |text| text.len())
+            + serde_json::to_string(&state.messages).map_or(0, |text| text.len());
+        // A token is at least one byte, so a short conversation needs no question to the engine.
+        if !full(bytes as u64) {
+            return Ok(());
+        }
         let size = match self.model.count_tokens(request).await {
             Ok(Some(tokens)) => tokens,
             // About four bytes a token.
-            _ => serde_json::to_string(&state.messages).map_or(0, |text| text.len() as u64 / 4),
+            _ => bytes as u64 / 4,
         };
-        if size.saturating_mul(5) < context.saturating_mul(4) {
+        if !full(size) {
             return Ok(());
         }
         let mut messages = state.messages.clone();
