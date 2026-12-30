@@ -2,7 +2,8 @@
 
 Vatra is an AI agent for the terminal. Its promise: even a model controlled by an attacker cannot
 leak data during a run. Read `docs/crisp/0.1/STATUS.md` for the current state and
-`docs/decisions/` before changing a design.
+`docs/decisions/` before changing a design. What comes after 0.1 is in `docs/roadmap.md`; do not build it
+before its release starts.
 
 ## Layout
 

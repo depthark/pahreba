@@ -50,6 +50,7 @@ vatra journal verify
 
 - What 0.1 will do and how we prove it: [docs/crisp/0.1/1-brief.md](docs/crisp/0.1/1-brief.md)
 - Current state and known limits: [docs/crisp/0.1/STATUS.md](docs/crisp/0.1/STATUS.md)
+- What comes next: [docs/roadmap.md](docs/roadmap.md)
 - Decisions: [docs/decisions](docs/decisions)
 - Attack suite: [evals/README.md](evals/README.md)
 - Working on the code: [AGENTS.md](AGENTS.md)

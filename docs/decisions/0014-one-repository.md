@@ -1,0 +1,35 @@
+# 0014 One repository, Rust and Bun, one direction
+
+**Decision.** Rust owns everything that must be safe: agent, Guard, sandbox, host, network. TypeScript owns
+what people see. Both live in this repository: a Cargo workspace in `crates/` and a Bun workspace in
+`packages/` and `apps/`.
+
+```text
+crates/
+  vatra-contracts, vatra-guard, vatra-core, vatra-sandbox, vatra-models, vatra-cli, vatra-evals   now
+  vatra-host        sessions, terminals, history, local API                                      0.2
+  vatra-net         pairing, connection to other devices                                         0.5
+packages/
+  protocol          TypeScript types, generated from Rust, never edited by hand                  0.4
+  client            connection to the host, reconnect, one state                                 0.4
+  ui                accessible components                                                        0.4
+  sdk               extensions                                                                   0.6
+apps/
+  app               one interface for window, phone and browser                                  0.4
+  site              website and documentation                                                    0.4
+```
+
+Rules against a mess:
+
+1. A folder is created in the release that needs it, with its first user. No empty placeholders.
+2. Dependencies go one way: `apps` -> `ui`, `client` -> `protocol` <- generated from `vatra-contracts`.
+   `site` depends only on `ui`. CI checks it.
+3. No rule about safety in TypeScript. A client asks, the host decides.
+4. `cargo build` never needs Bun. Who wants only the terminal program never installs JavaScript.
+5. One command checks each half: `scripts/test.sh` and `bun run check`.
+
+**Why.** One change of the API touches both halves, and one repository keeps them the same. A single
+interface for window, phone and browser is less work than three. Writing the core in TypeScript as well
+would bring a runtime into the part that must stay small.
+
+**Change it when** the window needs releases much more often than the core.

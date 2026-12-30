@@ -10,7 +10,7 @@ Updated: 2026-12-30
 |---|---|
 | Wave 1: research (6 reports in `research/`) | done |
 | Brief with measurable criteria (`1-brief.md`) | done |
-| Decisions 0001 to 0012 (`docs/decisions/`) | done |
+| Decisions 0001 to 0015 (`docs/decisions/`) | done |
 | Contracts (`vatra-contracts`, files marked `CONTRACT`) | done |
 | Thin slice: `vatra "summarize notes.md"` with a blocked injection | done, tests in `vatra-cli/tests/slice.rs` and `vatra-evals/tests/slice.rs` |
 | Wave 2: core, guard, sandbox, models, cli, evals | done, merged and connected; see "Measured" |
@@ -45,7 +45,7 @@ screen reader.
 | `3-heldout.md` | git did not run in the sandbox | fixed |
 | `3-attacker.md` | files that run later were not listed; two tasks in one folder | fixed |
 | `3-review.md` | an I/O error stops the cleaning up; undo moves the user's files; linked secrets | being fixed on `wave3/review` |
-| `3-access.md` | `\| tee`, English in Slovak and Czech, words without diacritics | being fixed on `wave3/access` |
+| `3-access.md` | `\| tee`, English in Slovak and Czech, words without diacritics | merged; `\| tee` stays a known limit |
 | `3-performance.md` | not finished | running |
 
 After the fixes a second round follows, by agents who wrote none of it. If a later version resumes a task
@@ -66,6 +66,9 @@ with memory, a clean session may no longer fetch any address without asking.
 - Security first: the sandbox is always on, the agent loop has no rights, the Guard decides every effect with fixed code.
 - Accessibility for blind users is a release condition.
 - 0.1 is CLI only: no window, mobile, live surfaces or channels.
+- After 0.1: a background host with sessions that survive closing the app, guest agents such as Pi, terminals,
+  a window, phone and website. Requested on 2026-12-30, designed in `docs/design/host-and-clients.md`,
+  ordered in `docs/roadmap.md`. Rattle waits (decision 0015).
 
 ## Working rules
 

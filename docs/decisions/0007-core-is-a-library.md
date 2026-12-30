@@ -5,3 +5,5 @@ events and an `Approver`. `vatra stop` uses lock files with a process id.
 
 **Why.** Process start is 10 to 20 ms. A background process would only serve background tasks and the
 phone, and neither is in 0.1.
+
+**Ends with 0.1.** Decision 0013 adds the host in 0.2.
