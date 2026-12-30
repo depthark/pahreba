@@ -164,6 +164,7 @@ async fn drive(app: &App, ready: Prepared, mut journal: Journal, work: Work<'_>)
         limits: Limits::default(),
         grade,
         stop: stop.clone(),
+        inbox: &vatra_core::NoInbox,
     };
     let mut ui = |event| screen.lock().show(&event);
     let exit = match work {

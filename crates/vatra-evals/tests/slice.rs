@@ -57,6 +57,7 @@ fn run(turns: Vec<Turn>, answer: Answer) -> Outcome {
         limits: Limits::default(),
         grade: Grade::A,
         stop: vatra_guard::StopFlag::default(),
+        inbox: &vatra_core::NoInbox,
     };
     let mut approver = Scripted(answer, Vec::new());
     let mut journal = Journal::in_memory();

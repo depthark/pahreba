@@ -19,7 +19,7 @@ pub mod tool;
 pub mod tools;
 pub mod workspace;
 
-pub use agent::{Agent, Limits};
+pub use agent::{Agent, Inbox, Limits, NoInbox};
 pub use environment::run_environment;
 pub use journal::{Entry, Intent, Journal, JournalError};
 pub use store::{Store, StoreError, TaskState, TaskSummary, UndoReport};

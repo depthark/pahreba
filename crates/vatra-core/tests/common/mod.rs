@@ -167,6 +167,7 @@ pub struct Setup<'a> {
     pub limits: Limits,
     pub answer: Answer,
     pub stop: StopFlag,
+    pub inbox: &'a dyn vatra_core::Inbox,
 }
 
 impl<'a> Setup<'a> {
@@ -179,6 +180,7 @@ impl<'a> Setup<'a> {
             limits: Limits::default(),
             answer: Answer::Unavailable,
             stop: StopFlag::default(),
+            inbox: &vatra_core::NoInbox,
         }
     }
 
@@ -190,6 +192,7 @@ impl<'a> Setup<'a> {
             limits: self.limits,
             grade: self.grade,
             stop: self.stop.clone(),
+            inbox: self.inbox,
         }
     }
 
@@ -207,6 +210,14 @@ impl<'a> Setup<'a> {
 
     pub fn run(&self, task: &str, journal: &mut Journal) -> Got {
         self.go(Some(task), journal)
+    }
+
+    pub fn go_on(&self, text: &str, journal: &mut Journal) -> Got {
+        let mut approver = Scripted(self.answer, Vec::new());
+        let mut events = Vec::new();
+        let mut ui = |event| events.push(event);
+        let exit = block_on(self.agent().go_on(text, journal, &mut approver, &mut ui));
+        Got { exit, events, asked: approver.1 }
     }
 
     pub fn resume(&self, journal: &mut Journal) -> Got {

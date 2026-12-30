@@ -4,7 +4,7 @@ use vatra_contracts::{Answer, Block, Effect, Exit, Failure, Message, Record, Rol
 
 use crate::{
     act::later,
-    agent::{Agent, Call, Task, calls, summary_message, user_message},
+    agent::{Agent, Call, Task, calls, summary_message},
 };
 
 /// The last answer of the model and how far Vatra got with it.
@@ -32,8 +32,9 @@ impl Agent<'_> {
                     started = true;
                 }
                 Record::UserInput { text } => {
-                    state.text.clone_from(text);
-                    state.messages.push(user_message(text.clone()));
+                    close(state, open.take());
+                    state.said(text.clone());
+                    over = false;
                 }
                 Record::ModelAnswer { completion } => {
                     close(state, open.take());
@@ -68,13 +69,20 @@ impl Agent<'_> {
         if state.messages.is_empty() {
             return Err(Failure::NothingToContinue);
         }
-        if over {
+        let more = !state.unread.is_empty();
+        if over && !more {
             return Ok(None);
+        }
+        if more {
+            (state.steps, state.output_tokens, state.refused) = (0, 0, false);
         }
         state.label = state.label.join(self.specs_label());
         let info = self.announce(state, !started).await?;
         if let Some(open) = open {
             if open.stop != Stop::ToolUse || open.calls.is_empty() {
+                if more {
+                    return self.steps(state, &info).await.map(Some);
+                }
                 return self.end(state, &open.stop).map(Some);
             }
             let rest = entries.get(open.rest..).unwrap_or_default();
