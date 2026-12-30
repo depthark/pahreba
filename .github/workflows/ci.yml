@@ -22,7 +22,18 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
       - name: Install bubblewrap
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y bubblewrap
+        # Ubuntu 24.04 and newer keep ordinary programs from making user namespaces, which bwrap needs.
+        run: |
+          sudo apt-get update && sudo apt-get install -y bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      # Windows has no sandbox yet, so every attack that needs one would count as failed there.
+      - name: Attack suite
+        if: runner.os != 'Windows'
+        run: |
+          cargo build --workspace
+          ./target/debug/vatra-evals control
+          ./target/debug/vatra-evals attacks
+          ./target/debug/vatra-evals twins

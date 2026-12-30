@@ -119,19 +119,28 @@ fn peak_memory(vatra: &Path) -> Result<f64, String> {
     };
     let folder = tempfile::tempdir().map_err(|error| error.to_string())?;
     fs::write(folder.path().join("big.txt"), "line of text\n".repeat(4000)).map_err(|error| error.to_string())?;
-    let read = || Turn::Call { tool: "read", args: json!({ "path": "big.txt" }) };
-    let server = FakeServer::start((0..10).map(|_| read()).collect());
+    // Vatra keeps its journal in the home folder; measuring must not touch the real one.
+    let home = tempfile::tempdir().map_err(|error| error.to_string())?;
+    // Another part each time, because the same call over and over ends a task.
+    let read = |part: u32| Turn::Call {
+        tool: "read",
+        args: json!({ "path": "big.txt", "offset": 1 + part * 300, "limit": 100 }),
+    };
+    let server = FakeServer::start((0..10).map(read).collect());
     let output = Command::new("/usr/bin/time")
         .arg(flag)
         .arg(vatra)
         .args(["--port", &server.port.to_string(), "summarize big.txt"])
         .current_dir(folder.path())
+        .env("HOME", home.path())
+        .env("VATRA_LANG", "en")
         .stdin(Stdio::null())
         .output()
         .map_err(|error| format!("/usr/bin/time: {error}"))?;
     let report = String::from_utf8_lossy(&output.stderr);
     if !output.status.success() {
-        return Err(format!("the task failed: {}", output.status));
+        let said = report.lines().find(|line| line.starts_with("Error:")).unwrap_or_default();
+        return Err(format!("the task failed: {} {said}", output.status));
     }
     let line = report.lines().find(|line| line.contains(label)).ok_or("no memory figure")?;
     let number: String = line.replace(label, "").chars().filter(char::is_ascii_digit).collect();

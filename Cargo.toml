@@ -54,3 +54,7 @@ print_stderr = "deny"
 lto = true
 codegen-units = 1
 strip = true
+
+# Enough for backtraces; full debug data made each build folder several gigabytes.
+[profile.dev]
+debug = "line-tables-only"
