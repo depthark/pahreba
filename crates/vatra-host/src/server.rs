@@ -197,7 +197,7 @@ fn admit(server: &Arc<Server>, reader: net::Reader, mut writer: net::Writer) {
     if server.clients.fetch_add(1, Ordering::AcqRel) >= MAX_CLIENTS {
         drop(Slot(server.clone()));
         // The contract has no word for "too many"; the client sees a refusal and the end.
-        drop(write_now(&mut writer, &FromSession::Refused { why: Refusal::TooSlow }));
+        drop(write_now(&mut writer, &FromSession::Refused { why: Refusal::TooMany }));
         net::close(&writer);
         return;
     }

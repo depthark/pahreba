@@ -194,6 +194,8 @@ pub enum Refusal {
     BadMessage,
     #[error("the client was too slow")]
     TooSlow,
+    #[error("too many clients show this session")]
+    TooMany,
 }
 
 /// From a session to a client.
@@ -238,6 +240,9 @@ pub trait Session: Send + Sync {
 /// Work that a session runs: a task, a guest agent or a terminal.
 pub trait Body {
     /// Draws the terminal for a client that has just come. `None` when there is no terminal.
+    ///
+    /// The session calls it while it holds its own lock. A body must therefore not hold the lock of its
+    /// screen while it calls `emit`, and the function must not call the session.
     fn screen(&self) -> Option<Box<dyn Fn() -> SessionEvent + Send + Sync>> {
         None
     }

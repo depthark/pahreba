@@ -2520,6 +2520,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "vatra-gateway"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+ "vatra-contracts",
+ "vatra-guard",
+ "vatra-host",
+]
+
+[[package]]
 name = "vatra-guard"
 version = "0.1.0"
 dependencies = [

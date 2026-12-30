@@ -18,6 +18,7 @@ vatra-models = { path = "crates/vatra-models" }
 vatra-host = { path = "crates/vatra-host" }
 vatra-terminal = { path = "crates/vatra-terminal" }
 vatra-guests = { path = "crates/vatra-guests" }
+vatra-gateway = { path = "crates/vatra-gateway" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -44,6 +45,7 @@ base64 = "0.23"
 portable-pty = "0.9"
 alacritty_terminal = "0.26"
 interprocess = "2"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
