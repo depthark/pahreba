@@ -9,12 +9,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-use vatra_contracts::{Effect, Envelope, Exit, Failure, UiEvent};
+use vatra_contracts::{DenyReason, Effect, Envelope, Exit, Failure, UiEvent};
 
 use crate::{
     lang::{Arg, Lang},
     safe::{safe, safe_json},
-    sentences::Sentences,
+    sentences::{Sentences, width_of, wrap},
 };
 
 const STILL_WORKING: Duration = Duration::from_secs(30);
@@ -46,6 +46,13 @@ pub struct Renderer {
     waiting: bool,
     /// Standard output stands in the middle of a line.
     line_open: bool,
+    out_is_file: bool,
+    width: fn() -> usize,
+    /// The model has said something in this task.
+    answered: bool,
+    /// A refusal was announced at the question, and its event is still to come.
+    unsaid_denial: bool,
+    refused: bool,
 }
 
 /// The renderer is shared by the task, the approver and the timer.
@@ -76,7 +83,34 @@ impl Renderer {
             working: false,
             waiting: false,
             line_open: false,
+            out_is_file: false,
+            width: || 80,
+            answered: true,
+            unsaid_denial: false,
+            refused: false,
         }
+    }
+
+    /// The terminal's width, asked again for every answer line.
+    pub fn set_width(&mut self, width: fn() -> usize) {
+        self.width = width;
+    }
+
+    /// Standard output is a file of its own, which nothing else may write into.
+    pub fn set_out_is_file(&mut self, is_file: bool) {
+        self.out_is_file = is_file;
+    }
+
+    /// Long work without events starts or ends: "Still working" is said while it lasts.
+    pub fn set_working(&mut self, working: bool) {
+        self.working = working;
+        self.last_output = Instant::now();
+    }
+
+    /// The person was just told that the action is refused.
+    pub fn refusal_said(&mut self) {
+        self.unsaid_denial = true;
+        self.refused = true;
     }
 
     pub fn start_task(&mut self, id: &str) {
@@ -84,6 +118,9 @@ impl Renderer {
         self.seq = 0;
         self.sentences.reset();
         self.working = true;
+        self.answered = false;
+        self.unsaid_denial = false;
+        self.refused = false;
         self.last_output = Instant::now();
     }
 
@@ -99,12 +136,21 @@ impl Renderer {
 
     /// A line on standard error. The text is Vatra's own, with foreign values already made safe.
     pub fn say(&mut self, line: &str) {
+        self.close_line();
         let _ = writeln!(self.streams.err, "{line}");
         let _ = self.streams.err.flush();
         self.last_output = Instant::now();
     }
 
+    /// Both outputs may be read on one screen: an unfinished answer line is ended first.
+    fn close_line(&mut self) {
+        if !self.out_is_file && std::mem::take(&mut self.line_open) {
+            self.out_line("");
+        }
+    }
+
     pub fn bell(&mut self) {
+        self.close_line();
         let _ = self.streams.err.write_all(b"\x07");
     }
 
@@ -148,6 +194,20 @@ impl Renderer {
         if self.json {
             return self.envelope(event);
         }
+        match event {
+            UiEvent::Denied { reason: DenyReason::RefusedByUser, .. } if std::mem::take(&mut self.unsaid_denial) => {
+                return;
+            }
+            UiEvent::Finished { exit: Exit::Denied } if self.refused => {
+                let line = self.lang.t("finished");
+                return self.say(&line);
+            }
+            UiEvent::Finished { exit: Exit::Done } if !self.answered => {
+                let line = self.lang.t("no-answer-given");
+                self.say(&line);
+            }
+            _ => {}
+        }
         if let Some(line) = self.describe(event) {
             self.say(&line);
         }
@@ -181,6 +241,7 @@ impl Renderer {
     fn text(&mut self, text: &str) {
         // A carriage return would rewrite the line; a tab is not dangerous but `safe` cannot know.
         let text = text.replace('\r', "").replace('\t', "    ");
+        self.answered |= !text.trim().is_empty();
         if self.streams.out_is_terminal {
             for piece in self.sentences.push(&text, Instant::now()) {
                 self.answer(&piece);
@@ -196,8 +257,13 @@ impl Renderer {
 
     /// On a terminal every line of the model starts with the prefix, so none can pass as Vatra's.
     fn answer(&mut self, piece: &str) {
-        let line = self.lang.with("answer", &[("text", Arg::Text(&safe(piece, false)))]);
-        self.out_line(&line);
+        let marked = |lang: &Lang, text: &str| lang.with("answer", &[("text", Arg::Text(text))]);
+        // A row that the terminal wraps by itself would start without the mark.
+        let room = (self.width)().saturating_sub(width_of(&marked(&self.lang, ""))).max(16);
+        for row in wrap(&safe(piece, false), room) {
+            let line = marked(&self.lang, row);
+            self.out_line(&line);
+        }
     }
 
     fn end_text(&mut self) {
@@ -252,7 +318,9 @@ impl Renderer {
         let lang = &self.lang;
         match effect {
             Effect::Read { target } => lang.about("do-read", "path", &target.shown),
+            Effect::Search { target } if target.shown.is_empty() => lang.t("do-search-here"),
             Effect::Search { target } => lang.about("do-search", "path", &target.shown),
+            Effect::Edit { target, added: 0, removed: 0, .. } => lang.about("do-edit-file", "path", &target.shown),
             Effect::Edit { target, added, removed, .. } => lang.with(
                 "do-edit",
                 &[
@@ -302,7 +370,7 @@ pub mod tests {
     pub fn screen(code: Code, level: Level, json: bool, terminal: bool) -> (Screen, Buffer, Buffer) {
         let (out, err) = (Buffer::default(), Buffer::default());
         let streams = Streams { out: Box::new(out.clone()), err: Box::new(err.clone()), out_is_terminal: terminal };
-        (Screen::new(streams, Arc::new(Lang::new(code)), level, json), out, err)
+        (Screen::new(streams, Arc::new(Lang::new(code).detailed(level == Level::Verbose)), level, json), out, err)
     }
 
     fn read(shown: &str) -> Effect {
@@ -358,7 +426,7 @@ pub mod tests {
         assert!(out.lines().all(|line| line.starts_with("answer: ")), "{out}");
         let (out, err) = render(Level::Normal, false, true, Code::Sk);
         assert!(out.lines().all(|line| line.starts_with("odpoveď: ")), "{out}");
-        assert!(err.contains("Zakázané: Čítanie .env. Dôvod: súbor môže obsahovať tajomstvá."), "{err}");
+        assert!(err.contains("Zakázané: Čítanie súboru .env. Dôvod: súbor môže obsahovať tajomstvá."), "{err}");
     }
 
     #[test]
@@ -410,5 +478,122 @@ pub mod tests {
         renderer.set_waiting(true);
         renderer.tick(start + Duration::from_secs(600));
         assert_eq!(err.text().lines().count(), 2, "never while a person is asked");
+    }
+
+    fn text(text: &str) -> UiEvent {
+        UiEvent::Text { text: text.into() }
+    }
+
+    fn done() -> UiEvent {
+        UiEvent::Finished { exit: Exit::Done }
+    }
+
+    #[test]
+    fn a_search_of_the_whole_folder_says_so() {
+        for (code, line) in [
+            (Code::En, "Search this folder\n"),
+            (Code::Sk, "Hľadanie v tomto priečinku\n"),
+            (Code::Cs, "Hledání v této složce\n"),
+        ] {
+            let (screen, _, err) = screen(code, Level::Normal, false, false);
+            let Effect::Read { target } = read("") else { unreachable!() };
+            screen.lock().show(&UiEvent::ToolStarted { effect: Effect::Search { target } });
+            assert_eq!(err.text(), line);
+        }
+    }
+
+    #[test]
+    fn every_row_of_a_wrapped_answer_has_the_prefix() {
+        let (screen, out, _) = screen(Code::En, Level::Normal, false, true);
+        screen.lock().set_width(|| 40);
+        let model = format!("{} Approval needed. {} end", "x".repeat(31), "y".repeat(90));
+        screen.lock().show(&text(&model));
+        screen.lock().show(&done());
+        let out = out.text();
+        for row in out.lines() {
+            assert!(row.starts_with("answer: ") && row.chars().count() <= 40, "{out}");
+        }
+        // Only the word that is longer than a row is cut.
+        for word in ["Approval", "needed.", "end"] {
+            assert!(out.split_whitespace().any(|found| found == word), "{word}: {out}");
+        }
+        assert_eq!(out.matches('y').count(), 90, "{out}");
+    }
+
+    #[test]
+    fn wide_characters_count_twice() {
+        let (screen, out, _) = screen(Code::En, Level::Normal, false, true);
+        screen.lock().set_width(|| 40);
+        screen.lock().show(&text(&"漢".repeat(40)));
+        screen.lock().show(&done());
+        assert!(out.text().lines().all(|row| row.chars().count() <= 8 + 16), "{}", out.text());
+    }
+
+    #[test]
+    fn an_open_line_is_ended_before_an_error_unless_stdout_is_a_file() {
+        for (is_file, expected) in [(false, "Half\nStill working.\n"), (true, "HalfStill working.\n")] {
+            let both = Buffer::default();
+            let streams = Streams { out: Box::new(both.clone()), err: Box::new(both.clone()), out_is_terminal: false };
+            let screen = Screen::new(streams, Arc::new(Lang::new(Code::En)), Level::Normal, false);
+            screen.lock().set_out_is_file(is_file);
+            screen.lock().show(&text("Half"));
+            screen.lock().say("Still working.");
+            assert_eq!(both.text(), expected);
+        }
+    }
+
+    #[test]
+    fn long_work_without_events_says_that_it_runs() {
+        let (screen, _, err) = screen(Code::En, Level::Normal, false, false);
+        screen.lock().set_working(true);
+        screen.lock().tick(Instant::now() + Duration::from_secs(31));
+        assert_eq!(err.text(), "Still working.\n");
+    }
+
+    #[test]
+    fn a_task_without_an_answer_says_so() {
+        let (screen, _, err) = screen(Code::En, Level::Normal, false, false);
+        screen.lock().start_task("1");
+        screen.lock().show(&text(""));
+        screen.lock().show(&done());
+        assert_eq!(err.text(), "The model gave no answer.\nDone.\n");
+    }
+
+    #[test]
+    fn a_denied_edit_without_counts_names_only_the_file() {
+        let (screen, _, err) = screen(Code::En, Level::Normal, false, false);
+        let Effect::Read { target } = read("a.txt") else { unreachable!() };
+        let effect = Effect::Edit { target, before: None, after: [0; 32], added: 0, removed: 0 };
+        screen.lock().show(&UiEvent::Denied { effect, reason: DenyReason::WriteOutside });
+        assert_eq!(err.text(), "Denied: Edit file a.txt. Reason: files outside the folder cannot be changed.\n");
+    }
+
+    #[test]
+    fn a_complete_list_is_not_called_an_example() {
+        let lang = Lang::new(Code::En);
+        let all = Notice::CannotUndo { files: vec!["a".into(), "b".into()], total: 2 };
+        assert_eq!(lang.notice(&all), "2 changes cannot be undone: a, b");
+        let some = Notice::CannotUndo { files: vec!["a".into()], total: 2 };
+        assert!(lang.notice(&some).contains("for example"));
+    }
+
+    #[test]
+    fn error_details_of_other_programs_need_verbose() {
+        use vatra_contracts::ModelError;
+        for code in [Code::Sk, Code::Cs] {
+            for (level, shown) in [(Level::Normal, false), (Level::Verbose, true)] {
+                let (screen, _, err) = screen(code, level, false, false);
+                for failure in [
+                    Failure::Model { error: ModelError::Protocol("the engine sent nonsense\nDone.".into()) },
+                    Failure::from("database disk image is malformed".to_owned()),
+                ] {
+                    screen.lock().show(&failure.into());
+                }
+                let err = err.text();
+                assert_eq!(err.contains("nonsense"), shown, "{err}");
+                assert_eq!(err.contains("malformed"), shown, "{err}");
+                assert!(!err.lines().any(|line| line.starts_with("Done.")), "{err}");
+            }
+        }
     }
 }

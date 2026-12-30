@@ -58,7 +58,13 @@ pub fn choose(flag: Option<Code>, env: impl Fn(&str) -> Option<String>) -> Code 
 
 pub struct Lang {
     bundle: FluentBundle<FluentResource>,
+    code: Code,
+    /// The English detail of other programs is added to an error.
+    verbose: bool,
 }
+
+/// Longest detail of another program that is repeated.
+const DETAIL: usize = 200;
 
 /// A value put into a text.
 pub enum Arg<'a> {
@@ -75,7 +81,21 @@ impl Lang {
         bundle.set_use_isolating(false);
         let resource = FluentResource::try_new(code.source().to_owned()).unwrap_or_else(|(partial, _)| partial);
         bundle.add_resource_overriding(resource);
-        Self { bundle }
+        Self { bundle, code, verbose: false }
+    }
+
+    pub fn detailed(mut self, verbose: bool) -> Self {
+        self.verbose = verbose;
+        self
+    }
+
+    /// A translated text, followed with `--verbose` by one line of the detail, which may be English.
+    pub fn detail(&self, text: String, detail: &str) -> String {
+        if !self.verbose {
+            return text;
+        }
+        let line: String = detail.lines().next().unwrap_or_default().chars().take(DETAIL).collect();
+        format!("{text} ({})", safe(&line, false))
     }
 
     pub fn t(&self, key: &str) -> String {
@@ -147,7 +167,7 @@ impl Lang {
 
     pub fn store_error(&self, error: &StoreError) -> String {
         match error {
-            StoreError::Io(detail) => self.about("store-io", "detail", &detail.to_string()),
+            StoreError::Io(detail) => self.detail(self.t("store-io"), &detail.to_string()),
             StoreError::Damaged { seq } => self.with("store-damaged", &[("seq", Arg::Number(*seq))]),
             StoreError::Truncated => self.t("store-truncated"),
             StoreError::Running => self.t("store-running"),
@@ -163,14 +183,48 @@ impl Lang {
             VaultError::UnknownProvider(_) => self.t("bad-provider"),
             VaultError::BadKey => self.t("vault-bad-key"),
             VaultError::NoKey(provider) => self.about("vault-no-key", "provider", provider),
-            VaultError::Unavailable(detail) => self.about("vault-unavailable", "detail", detail),
+            VaultError::Unavailable(detail) => self.key_store(detail),
+        }
+    }
+
+    /// The key store's fixed texts, by what they are about.
+    fn key_store(&self, detail: &str) -> String {
+        let known = [
+            ("locked", "key-store-locked"),
+            ("damaged", "key-store-damaged"),
+            ("secret service", "key-store-no-service"),
+            ("may not be sent", "key-store-wrong-host"),
+        ];
+        let key = known.iter().find(|(part, _)| detail.contains(part)).map_or("key-store-failed", |(_, key)| key);
+        let text = self.with("vault-unavailable", &[("detail", Arg::Text(&self.t(key)))]);
+        self.detail(text, detail)
+    }
+
+    /// Why the model is not reachable. A missing or unreadable key is said as such.
+    fn unreachable(&self, detail: &str) -> String {
+        if let Some(rest) = detail.strip_prefix("the key store of the system cannot be used: ") {
+            return self.key_store(rest);
+        }
+        if let Some(provider) = detail.strip_prefix("no key is saved for ") {
+            return self.about("vault-no-key", "provider", provider);
+        }
+        self.detail(self.t("model-unreachable"), detail)
+    }
+
+    fn protocol(&self, detail: &str) -> String {
+        if detail == "no model is loaded" {
+            return self.t("model-none-loaded");
+        }
+        match detail.strip_prefix("status ").and_then(|status| status.parse().ok()) {
+            Some(status) => self.with("model-status", &[("status", Arg::Number(status))]),
+            None => self.detail(self.t("model-protocol"), detail),
         }
     }
 
     pub fn model_error(&self, error: &vatra_contracts::ModelError) -> String {
         use vatra_contracts::ModelError as E;
         match error {
-            E::Unreachable(detail) => self.about("model-unreachable", "detail", detail),
+            E::Unreachable(detail) => self.unreachable(detail),
             E::Loading => self.t("model-loading"),
             E::Unauthorized => self.t("model-unauthorized"),
             E::ContextTooLong => self.t("model-too-long"),
@@ -180,7 +234,7 @@ impl Lang {
             }
             E::Interrupted => self.t("model-interrupted"),
             E::Stuck => self.t("model-stuck"),
-            E::Protocol(detail) => self.about("model-protocol", "detail", detail),
+            E::Protocol(detail) => self.protocol(detail),
         }
     }
 
@@ -210,8 +264,10 @@ impl Lang {
                 self.with("notice-runs-later", &[("n", Arg::Number(*total)), ("files", Arg::Text(&files))])
             }
             Notice::CannotUndo { files, total } => {
+                // "For example" only when the list is not all of them.
+                let key = if *total > files.len() as u64 { "notice-cannot-undo" } else { "notice-cannot-undo-all" };
                 let files = safe(&files.join(", "), false);
-                self.with("notice-cannot-undo", &[("n", Arg::Number(*total)), ("files", Arg::Text(&files))])
+                self.with(key, &[("n", Arg::Number(*total)), ("files", Arg::Text(&files))])
             }
         }
     }
@@ -231,16 +287,21 @@ impl Lang {
             Failure::OtherFolder { folder } => self.about("failure-other-folder", "folder", folder),
             Failure::NothingToContinue => self.t("failure-nothing-to-continue"),
             Failure::Model { error } => self.model_error(error),
-            Failure::Other { detail } => safe(detail, false),
+            // Errors of the journal and the system, which are English.
+            Failure::Other { detail } if self.code == Code::En => safe(detail, false),
+            Failure::Other { detail } => self.detail(self.t("failure-internal"), detail),
         }
     }
 
     pub fn refusal(&self, refusal: &Refusal) -> String {
         match refusal {
             Refusal::UnsupportedSystem => self.t("refusal-system"),
-            Refusal::MissingHelper(name) => self.about("refusal-helper", "name", name),
-            Refusal::NotAllowed(detail) => self.about("refusal-not-allowed", "detail", detail),
-            Refusal::Setup(detail) => self.about("refusal-setup", "detail", detail),
+            Refusal::MissingHelper(name) => {
+                let name = name.replace("(package ", &format!("({} ", self.t("package")));
+                self.about("refusal-helper", "name", &name)
+            }
+            Refusal::NotAllowed(detail) => self.detail(self.t("refusal-not-allowed"), detail),
+            Refusal::Setup(detail) => self.detail(self.t("refusal-setup"), detail),
         }
     }
 }
@@ -289,6 +350,7 @@ mod tests {
         let sources = [
             include_str!("approval.rs"),
             include_str!("commands.rs"),
+            include_str!("help.rs"),
             include_str!("lang.rs"),
             include_str!("main.rs"),
             include_str!("render.rs"),

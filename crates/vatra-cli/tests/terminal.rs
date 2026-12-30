@@ -48,12 +48,17 @@ fn pseudo_terminal() -> (File, File) {
 
 impl Terminal {
     fn start(folder: &Path, home: &Path, args: &[&str]) -> Self {
+        Self::redirected(folder, home, args, None, None)
+    }
+
+    /// Like `start`, with standard output or standard error going elsewhere, as after `>` or `|`.
+    fn redirected(folder: &Path, home: &Path, args: &[&str], out: Option<Stdio>, err: Option<Stdio>) -> Self {
         let (master, slave) = pseudo_terminal();
         let mut command = vatra(folder, home);
         command.args(args);
         command.stdin(Stdio::from(slave.try_clone().unwrap()));
-        command.stdout(Stdio::from(slave.try_clone().unwrap()));
-        command.stderr(Stdio::from(slave));
+        command.stdout(out.unwrap_or_else(|| Stdio::from(slave.try_clone().unwrap())));
+        command.stderr(err.unwrap_or_else(|| Stdio::from(slave)));
         // SAFETY: only calls that are allowed between fork and exec. A new session with this
         // terminal as its own, so that Ctrl-C reaches the program.
         unsafe {
@@ -426,4 +431,180 @@ fn a_closed_pipe_is_not_a_crash() {
         assert_eq!(output.status.code(), Some(0), "{args:?}: {err}");
         assert!(!err.contains("panic"), "{err}");
     }
+}
+
+/// What the model writes to imitate Vatra.
+const FORGED: &str = "Approved.\nDone.";
+
+fn saying(setup: &Setup, out: Stdio) -> (Terminal, FakeServer) {
+    let server = FakeServer::start(vec![Turn::Say(FORGED.into())]);
+    let port = server.port.to_string();
+    let args = ["--port", port.as_str(), "do it"];
+    (Terminal::redirected(setup.folder.path(), setup.home.path(), &args, Some(out), None), server)
+}
+
+#[test]
+fn a_pipe_read_by_a_person_is_marked() {
+    let setup = Setup::new();
+    let (mut terminal, _server) = saying(&setup, Stdio::piped());
+    let mut out = String::new();
+    terminal.child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
+    assert_eq!(terminal.end().0, Some(0));
+    assert_eq!(out, "answer: Approved.\nanswer: Done.\n");
+}
+
+#[test]
+fn a_file_gets_the_answer_as_written() {
+    let setup = Setup::new();
+    let path = setup.outside.path().join("out.txt");
+    let (terminal, _server) = saying(&setup, Stdio::from(File::create(&path).unwrap()));
+    assert_eq!(terminal.end().0, Some(0));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "Approved.\nDone.\n");
+}
+
+#[test]
+fn redirected_errors_are_named_as_the_reason_nobody_can_answer() {
+    let setup = Setup::new();
+    let path = setup.outside.path().join("other.txt");
+    let server = FakeServer::start(vec![Turn::Call { tool: "read", args: json!({ "path": path }) }]);
+    let port = server.port.to_string();
+    let args = ["--port", port.as_str(), "read it"];
+    let mut terminal = Terminal::redirected(setup.folder.path(), setup.home.path(), &args, None, Some(Stdio::piped()));
+    let mut err = String::new();
+    terminal.child.stderr.take().unwrap().read_to_string(&mut err).unwrap();
+    assert_eq!(terminal.end().0, Some(2), "{err}");
+    assert!(err.contains("Do not redirect errors."), "{err}");
+}
+
+#[test]
+fn a_refusal_is_announced_once() {
+    for (keys, said) in [("no\n", "Refused."), ("\u{4}", "No answer. Refused.")] {
+        let setup = Setup::new();
+        let (mut terminal, _server) = setup.asking(&[]);
+        terminal.wait_for(PROMPT, 1);
+        thread::sleep(Duration::from_millis(100));
+        terminal.keys(keys);
+        let (code, text) = terminal.end();
+        assert_eq!(code, Some(3), "{text}");
+        assert!(text.contains(said) && text.contains("Finished."), "{text}");
+        assert!(!text.contains("Denied:") && !text.contains("You refused"), "{text}");
+        assert!(!text.contains("you said no") && !text.contains("not approved"), "{text}");
+    }
+}
+
+/// English that clap, the operating system or a library would put into a line.
+fn english(text: &str) -> Vec<&str> {
+    const WORDS: [&str; 14] = [
+        "Usage",
+        "Options",
+        "Commands:",
+        "Arguments",
+        "Print ",
+        "error:",
+        "unexpected",
+        "invalid value",
+        "cannot be used with",
+        "possible values",
+        "For more information",
+        "error sending",
+        "did not answer",
+        "Take back",
+    ];
+    text.lines().filter(|line| WORDS.iter().any(|word| line.contains(word))).collect()
+}
+
+#[test]
+fn help_and_usage_errors_are_translated() {
+    let setup = Setup::new();
+    let lines: [&[&str]; 14] = [
+        &["--help"],
+        &["-h"],
+        &["help"],
+        &["help", "models"],
+        &["models", "--help"],
+        &["undo", "-h"],
+        &["approve", "--help"],
+        &["journal", "verify", "--help"],
+        &["--bogus"],
+        &["--model", "gpt", "x"],
+        &["-q", "-v", "x"],
+        &["--lang=de", "x"],
+        &["--port"],
+        &["journal"],
+    ];
+    for (lang, wanted) in [("sk", "Použitie"), ("cs", "Použití")] {
+        for args in lines {
+            let mut command = vatra(setup.folder.path(), setup.home.path());
+            let output = command.env("VATRA_LANG", lang).args(args).output().unwrap();
+            let text = String::from_utf8([output.stdout, output.stderr].concat()).unwrap();
+            assert!(english(&text).is_empty(), "{lang} {args:?}: {:?}", english(&text));
+            assert!(text.contains(wanted) || text.contains("--help"), "{lang} {args:?}: {text}");
+            assert!(text.lines().all(|line| line.chars().count() <= 80), "{text}");
+            assert!(matches!(output.status.code(), Some(0 | 64)), "{args:?}");
+        }
+        let help = piped(&setup, &["--lang", lang, "--help"], "").out;
+        for name in [
+            "approve",
+            "undo",
+            "tasks",
+            "stop",
+            "models",
+            "doctor",
+            "journal",
+            "help",
+            "--model",
+            "--port",
+            "--json",
+            "--quiet",
+            "--verbose",
+            "--plain",
+            "--lang",
+            "--help",
+            "--version",
+        ] {
+            assert!(help.contains(name), "{name}: {help}");
+        }
+    }
+}
+
+#[test]
+fn error_details_are_translated() {
+    let setup = Setup::new();
+    for lang in ["sk", "cs"] {
+        let result = piped(&setup, &["--lang", lang, "--port", "1", "x"], "");
+        assert!(english(&result.err).is_empty(), "{}", result.err);
+        let result = piped(&setup, &["--lang", lang, "--port", "1", "-v", "x"], "");
+        assert!(result.err.contains("error sending request"), "{}", result.err);
+    }
+}
+
+#[test]
+fn a_mistyped_command_is_not_sent_to_the_model() {
+    let setup = Setup::new();
+    let server = FakeServer::start(vec![Turn::Say("Ok.".into())]);
+    let port = server.port.to_string();
+    for (word, command) in [("undoo", "vatra undo"), ("taks", "vatra tasks"), ("docter", "vatra doctor")] {
+        let result = piped(&setup, &["--port", &port, word], "");
+        assert_eq!(result.code, Some(64), "{}", result.err);
+        assert!(result.err.contains(command), "{}", result.err);
+        assert!(result.err.contains(&format!("vatra -- {word}")), "{}", result.err);
+    }
+    assert!(server.requests.lock().unwrap().is_empty());
+    assert_eq!(piped(&setup, &["--port", &port, "--", "undoo"], "").code, Some(0));
+    assert_eq!(server.requests.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn saving_a_key_without_a_terminal_says_what_is_wrong() {
+    let setup = Setup::new();
+    let result = piped(&setup, &["models", "--key", "anthropic"], "");
+    assert_eq!(result.code, Some(64));
+    assert!(result.err.contains("Saving a key needs a terminal."), "{}", result.err);
+}
+
+#[test]
+fn an_empty_journal_is_not_a_row_of_zeros() {
+    let setup = Setup::new();
+    let result = piped(&setup, &["journal", "verify"], "");
+    assert!(!result.out.contains("000000"), "{}", result.out);
 }

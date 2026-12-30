@@ -5,10 +5,10 @@ Změna: přidané řádky: 3, odstraněné: 1
 Odstraní: port = 80
 Přidá, řádek 1 z 2: port = 443
 Přidá, řádek 2 z 2: host = "a"
-Odejde: nic neopustí počítač
-Proč se ptáme: jiné programy spouštějí tento soubor bez zeptání
+Údaje k odeslání: žádné
+Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ano
-Lze vrátit: ano, přes vatra undo
+Lze vrátit: ano, příkazem vatra undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 Nepotvrzeno.
 Napište ano, ne nebo více. Potom stiskněte Enter.

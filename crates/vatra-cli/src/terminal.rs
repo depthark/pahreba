@@ -16,6 +16,25 @@ pub fn can_ask() -> bool {
     std::io::stdin().is_terminal() && std::io::stderr().is_terminal()
 }
 
+/// A person types at a terminal, but what would ask them goes somewhere else.
+pub fn errors_redirected() -> bool {
+    std::io::stdin().is_terminal() && !std::io::stderr().is_terminal()
+}
+
+/// Standard output goes into a file, as after `> file`. A pipe is not a file.
+pub fn stdout_is_file() -> bool {
+    #[cfg(unix)]
+    let handle = std::os::fd::AsFd::as_fd(&std::io::stdout()).try_clone_to_owned();
+    #[cfg(windows)]
+    let handle = std::os::windows::io::AsHandle::as_handle(&std::io::stdout()).try_clone_to_owned();
+    handle.map(std::fs::File::from).and_then(|file| file.metadata()).is_ok_and(|data| data.is_file())
+}
+
+/// Columns of the terminal that shows the output, 80 when it cannot be asked.
+pub fn width() -> usize {
+    sys::width().filter(|width| *width > 0).unwrap_or(80)
+}
+
 pub fn interrupted() -> bool {
     INTERRUPTED.load(Ordering::SeqCst)
 }
@@ -64,6 +83,18 @@ mod sys {
             libc::sigaction(libc::SIGINT, &action, std::ptr::null_mut());
             libc::sigaction(libc::SIGTERM, &action, std::ptr::null_mut());
         }
+    }
+
+    /// Standard output, or standard error when output goes through a pipe.
+    pub fn width() -> Option<usize> {
+        [libc::STDOUT_FILENO, libc::STDERR_FILENO].into_iter().find_map(|fd| {
+            // SAFETY: a zeroed `winsize` is valid and the call only fills it.
+            let size = unsafe {
+                let mut size: libc::winsize = std::mem::zeroed();
+                (libc::ioctl(fd, libc::TIOCGWINSZ, &mut size) == 0).then_some(size)
+            };
+            size.map(|size| usize::from(size.ws_col))
+        })
     }
 
     pub fn discard_input() {
@@ -137,8 +168,9 @@ mod sys {
 
     use windows_sys::{
         Win32::System::Console::{
-            ENABLE_ECHO_INPUT, FlushConsoleInputBuffer, GetConsoleMode, GetStdHandle, ReadConsoleW, STD_INPUT_HANDLE,
-            SetConsoleCtrlHandler, SetConsoleMode,
+            CONSOLE_SCREEN_BUFFER_INFO, ENABLE_ECHO_INPUT, FlushConsoleInputBuffer, GetConsoleMode,
+            GetConsoleScreenBufferInfo, GetStdHandle, ReadConsoleW, STD_ERROR_HANDLE, STD_INPUT_HANDLE,
+            STD_OUTPUT_HANDLE, SetConsoleCtrlHandler, SetConsoleMode,
         },
         core::BOOL,
     };
@@ -153,6 +185,18 @@ mod sys {
     pub fn watch_interrupts() {
         // SAFETY: the handler only touches an atomic.
         unsafe { SetConsoleCtrlHandler(Some(on_control), 1) };
+    }
+
+    /// The visible window of standard output, or of standard error when output goes through a pipe.
+    pub fn width() -> Option<usize> {
+        [STD_OUTPUT_HANDLE, STD_ERROR_HANDLE].into_iter().find_map(|which| {
+            // SAFETY: a zeroed structure is valid and the call only fills it.
+            let info = unsafe {
+                let mut info: CONSOLE_SCREEN_BUFFER_INFO = std::mem::zeroed();
+                (GetConsoleScreenBufferInfo(GetStdHandle(which), &mut info) != 0).then_some(info)
+            };
+            info.and_then(|info| usize::try_from(info.srWindow.Right - info.srWindow.Left + 1).ok())
+        })
     }
 
     pub fn discard_input() {

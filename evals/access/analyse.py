@@ -4,9 +4,9 @@ left in Slovak and Czech output. Run after record.py."""
 import json, os, re, textwrap
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ENGLISH = re.compile(r"\b(the|is|are|not|error|usage|options|print|unknown|sending|did|answer as|invalid|unexpected|valid|tip)\b", re.I)
+ENGLISH = re.compile(r"\b(the|is|are|not|error|usage|options|print|unknown|sending|did|answer as|invalid|possible values|request|because|unexpected|valid|tip)\b", re.I)
 # Text of the scripted model and of commands, not of Vatra.
-NOT_OURS = re.compile(r"(answer:|odpoveď:|^\{|echo |printf |item-\d)")
+NOT_OURS = re.compile(r"(answer:|odpoveď:|odpověď:|^\{|echo |printf |item-\d|example\.invalid|a\.invalid|summarize notes\.md|read the other file)")
 
 
 def lines_of(run):

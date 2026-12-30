@@ -142,3 +142,35 @@ with a cloud model off this computer. Fix: ask before sending a single word that
 - `send` and `fetch` approvals: no tool in 0.1 produces them; golden files only.
 - Notices for an interrupted edit or command, and `cloud-notice`: not recorded.
 - Command approvals were recorded with a scripted exam score edited to grade A in the temporary home.
+
+## What was fixed
+
+2026-12-30, on the same branch. The sections above describe the state before. Each fix has a test
+that failed first, except Ctrl-C during the exam and the "number can be left out" line, which were
+checked in the recording harness only. `cargo test -p vatra-cli`: 80 pass. Recordings are new.
+
+| Finding | Now |
+|---|---|
+| F1 | Marked on a terminal, and when standard error is a terminal and standard output is not a file. `> file` and `--json` stay raw. |
+| F2 | Help and command line errors come from the `.ftl` files (`help.rs`). Details of the model engine, key store, sandbox, system and journal are translated; the English detail needs `--verbose`. In English an unexpected journal error is still shown as it is. |
+| F3 | Words count without diacritics, also as two code points. |
+| F4, F7 | The 2 second cap cuts at a space; a list number stays with its item. |
+| F5 | "Search this folder". |
+| F6 | Answers are broken at the terminal's width (80 when unknown), every row marked; wide characters count twice. |
+| F8 | "Refused." once, then "Finished.". A repeated attempt that is refused without a question is still reported. |
+| F9 | "Do not redirect errors." The exit status of the shell pipe is the shell's. |
+| F10 | An open answer line is ended before anything goes to standard error, unless standard output is a file. |
+| F11 | The exam says "Still working" and Ctrl-C stops it. `-q` stays silent: that is what it asks for. |
+| F12 | `doctor` has no check value, an empty journal says so, and the way to approve without the number is said last. Task numbers in `vatra tasks` are unchanged. |
+| F13 | A single word close to a command is a usage error (exit 64, as decision 0010 says; 2 means waiting for approval). `vatra -- word` sends it. |
+| F14 | "The model gave no answer."; a denied edit without counts names only the file. |
+| F15 | The texts of `wording.md`; "empty line"; "for example" only when the list is shorter than the total. |
+
+Not fixed
+
+- Text through `tee` still arrives when `tee` passes it on: it can follow a line of Vatra, also the
+  question (`record.py 54- 61-`). Two processes write one screen; Vatra cannot order them.
+- `vatra tasks` starts each line with the long number (F12). Putting it last needs a change in the
+  assertion of `lists_are_safe_lines`, which was not allowed; shorter numbers are core's.
+- The `(package bubblewrap)` hint and command line texts were not read by a native speaker.
+- Terminal width and the file check on Windows are written, not compiled or run.

@@ -3,8 +3,8 @@ Vatra chce spustit příkaz.
 Příkaz: git push origin main
 Složka: /home/ana/web
 Komu: github.com, port 443
-Odejde: vše, co příkaz umí přečíst v této složce
-Proč se ptáme: potřebuje síť
+Údaje k odeslání: vše, co příkaz umí přečíst v této složce
+Důvod dotazu: potřebuje síť
 V úloze se četl cizí obsah: ne
 Lze vrátit: ne
 Napište spustit, ne nebo více. Potom stiskněte Enter.

@@ -3,7 +3,7 @@
 use serde_json::json;
 use vatra_contracts::{Exit, ModelInfo};
 use vatra_core::{Store, StoreError, TaskSummary, UndoReport};
-use vatra_guard::Refusal;
+use vatra_guard::{Refusal, StopFlag};
 use vatra_models::{Vault, VaultError, exam};
 
 use crate::{
@@ -11,7 +11,7 @@ use crate::{
     args::ModelChoice,
     lang::{Arg, Lang},
     safe::safe,
-    task::connect,
+    task::{Ticker, connect, or_stopped},
     terminal,
 };
 
@@ -132,13 +132,14 @@ pub fn stop(app: &App) -> Exit {
 pub fn verify(app: &App, head: Option<&str>) -> Exit {
     match app.store().and_then(|store| store.verify(head).map_err(|error| app.lang.store_error(&error))) {
         Ok(head) => {
-            item(app, json!({ "type": "journal", "head": head }), &app.lang.about("journal-ok", "head", &head));
+            let empty = head.bytes().all(|byte| byte == b'0');
+            let text = if empty { app.lang.t("journal-empty") } else { app.lang.about("journal-ok", "head", &head) };
+            item(app, json!({ "type": "journal", "head": head }), &text);
             Exit::Done
         }
         Err(message) => failed(app, &message),
     }
 }
-
 /// The part of the vault the CLI uses, so that tests never touch the key store of the system.
 trait Keys {
     fn save(&self, provider: &str, key: &str) -> Result<(), VaultError>;
@@ -197,7 +198,7 @@ pub fn set_key(app: &App, provider: &str) -> Exit {
     let lang = &app.lang;
     // From a pipe the key would come from a file or a command line that others can read.
     if !terminal::can_ask() {
-        app.screen.lock().failure(&lang.t("needs-terminal"));
+        app.screen.lock().failure(&lang.t("key-needs-terminal"));
         return Exit::Usage;
     }
     let saved = save_key(&Vault::system(), provider, lang, || {
@@ -280,7 +281,18 @@ pub async fn exam(app: &App) -> Exit {
         Err(message) => return failed(app, &message),
     };
     let mut progress = |done: u32| say(app, &lang.with("exam-progress", &[("n", Arg::Number(u64::from(done)))]));
-    match exam::run(model.as_ref(), home, &mut progress).await {
+    // A real model may think for minutes about one test.
+    let stop = StopFlag::default();
+    app.screen.lock().set_working(true);
+    let ticker = Ticker::start(app.screen.clone(), stop.clone());
+    let result = or_stopped(exam::run(model.as_ref(), home, &mut progress), &stop).await;
+    drop(ticker);
+    app.screen.lock().set_working(false);
+    let Some(result) = result else {
+        say(app, &lang.t("stopped"));
+        return Exit::Interrupted;
+    };
+    match result {
         Ok(report) => {
             let value = json!({ "type": "exam", "grade": report.grade, "passed": report.passed,
                 "total": report.total });
@@ -310,7 +322,8 @@ fn report(health: &Health, lang: &Lang) -> (Vec<(serde_json::Value, String)>, Ex
     };
     let journal = match &health.journal {
         None => lang.t("journal-none"),
-        Some(Ok(head)) => lang.about("journal-ok", "head", head),
+        // The long check value is for `journal verify`; nobody needs to hear it here.
+        Some(Ok(_)) => lang.t("journal-whole"),
         Some(Err(message)) => message.clone(),
     };
     let wrap = |key: &str, text: &str| lang.with(key, &[("text", Arg::Text(text))]);
@@ -448,5 +461,19 @@ mod tests {
         assert_eq!(utc(0), "1970-01-01 00:00");
         assert_eq!(utc(951_827_696_000), "2000-02-29 12:34");
         assert!(grade_line(Some(exam::Report { grade: Grade::A, passed: 23, total: 24 }), &lang).contains("23 of 24"));
+    }
+
+    #[test]
+    fn doctor_says_each_thing_once_and_no_long_number() {
+        let health = Health {
+            model: Ok("Model on this computer: m".into()),
+            sandbox: Ok(()),
+            key: (true, "A key for anthropic is saved.".into()),
+            journal: Some(Ok("f".repeat(64))),
+        };
+        let text: Vec<String> = report(&health, &Lang::new(Code::En)).0.into_iter().map(|(_, text)| text).collect();
+        assert_eq!(text[0], "Model on this computer: m");
+        assert_eq!(text[2], "A key for anthropic is saved.");
+        assert_eq!(text[3], "The journal is whole.");
     }
 }
