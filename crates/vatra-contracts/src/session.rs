@@ -13,6 +13,7 @@ use crate::{
 pub const PROTOCOL: u32 = 1;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SessionKind {
     /// Vatra's own agent. The only kind for which the Guard's promise holds.
@@ -24,6 +25,7 @@ pub enum SessionKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum SessionState {
     /// Waits for the next message.
@@ -47,6 +49,7 @@ impl SessionState {
 
 /// What lists show. `title` was written by a program, so it is foreign text.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SessionInfo {
     pub id: String,
     pub name: String,
@@ -69,6 +72,7 @@ pub struct SessionInfo {
 
 /// A question for the person.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "from", rename_all = "snake_case")]
 pub enum Question {
     /// Built by the Guard from the effect.
@@ -78,6 +82,7 @@ pub enum Question {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum GuestStep {
     Started,
@@ -87,6 +92,7 @@ pub enum GuestStep {
 
 /// Something that happened. Saved with a number, except `Output` and `Screen`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SessionEvent {
     State {
@@ -141,6 +147,7 @@ pub enum SessionEvent {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum When {
     /// Before the next step of the agent.
@@ -152,6 +159,7 @@ pub enum When {
 
 /// From a client to a session.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ToSession {
     /// First message. `after` is the last number the client already has.
@@ -184,6 +192,7 @@ pub enum ToSession {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Refusal {
     #[error("the session speaks another version")]
@@ -198,6 +207,7 @@ pub enum Refusal {
 
 /// From a session to a client.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum FromSession {
     Welcome {

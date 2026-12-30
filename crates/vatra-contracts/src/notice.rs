@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::model::ModelError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum LimitKind {
     Steps,
@@ -15,6 +16,7 @@ pub enum LimitKind {
 
 /// Something the person should know. The task goes on.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "code", rename_all = "snake_case")]
 pub enum Notice {
     #[error("the model is in the cloud: what Vatra reads is sent to {provider}")]
@@ -37,6 +39,7 @@ pub enum Notice {
 
 /// Why a task ended without an answer.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "code", rename_all = "snake_case")]
 pub enum Failure {
     /// The person stopped the task. Not an error, but it ends the work the same way.
