@@ -18,8 +18,8 @@ mod store;
 #[cfg(unix)]
 mod sys;
 
-pub use client::{Connection, Sender, Watcher, connect, find, remove, start, watch};
-pub use server::{Options, serve};
+pub use client::{Connection, Sender, Watcher, connect, find, remove, start, start_again, watch};
+pub use server::{Options, serve, serve_again};
 pub use store::{default_folder, list, new_id};
 
 /// Longest line a client may send to a session.

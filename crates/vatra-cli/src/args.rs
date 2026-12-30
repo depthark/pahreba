@@ -53,6 +53,46 @@ pub enum Command {
         #[arg(long)]
         force: bool,
     },
+    /// Start a task in the background.
+    Start {
+        task: String,
+        #[arg(long)]
+        name: Option<String>,
+        /// On its own Git branch in its own folder.
+        #[arg(long)]
+        worktree: bool,
+    },
+    /// List sessions.
+    Sessions {
+        /// Also the older ones that are over.
+        #[arg(long)]
+        all: bool,
+    },
+    /// Show a session. Without a name the one that waits for you, or the newest.
+    Attach {
+        name: Option<String>,
+        /// The whole history.
+        #[arg(long)]
+        all: bool,
+    },
+    /// Send a message to a session.
+    Say {
+        name: String,
+        text: String,
+        /// Only when the current work is done.
+        #[arg(long)]
+        later: bool,
+    },
+    /// Stop a session.
+    End {
+        name: String,
+        /// Also delete its history.
+        #[arg(long)]
+        remove: bool,
+    },
+    /// The background process itself.
+    #[command(hide = true)]
+    SessionProcess { id: String },
     /// List tasks.
     Tasks,
     /// Stop all running tasks.
@@ -92,6 +132,16 @@ pub enum JournalCommand {
 pub enum ModelChoice {
     Local,
     Anthropic(Option<String>),
+}
+
+impl std::fmt::Display for ModelChoice {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Local => out.write_str("local"),
+            Self::Anthropic(None) => out.write_str("anthropic"),
+            Self::Anthropic(Some(id)) => write!(out, "anthropic:{id}"),
+        }
+    }
 }
 
 impl FromStr for ModelChoice {

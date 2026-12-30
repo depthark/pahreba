@@ -169,6 +169,11 @@ impl Renderer {
         }
     }
 
+    /// A finished line of JSON.
+    pub fn raw(&mut self, line: &str) {
+        self.out_line(line);
+    }
+
     /// One line of a command's result: the text for a person, the value for `--json`.
     pub fn item(&mut self, mut value: serde_json::Value, text: &str) {
         if self.json {

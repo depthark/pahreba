@@ -128,7 +128,7 @@ impl TaskBody {
 }
 
 fn failed(session: &dyn Session, message: &str) -> Exit {
-    session.emit(SessionEvent::Task { event: Failure::from(without_secrets(message)).into() });
+    session.emit(SessionEvent::Vatra { text: without_secrets(message), error: true });
     Exit::Error
 }
 

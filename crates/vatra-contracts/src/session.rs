@@ -103,6 +103,11 @@ pub enum SessionEvent {
     Task {
         event: UiEvent,
     },
+    /// A sentence of Vatra itself, already in the person's language.
+    Vatra {
+        text: String,
+        error: bool,
+    },
     /// From a guest agent. All of it is foreign text.
     GuestText {
         text: String,
