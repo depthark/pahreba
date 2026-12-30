@@ -69,13 +69,13 @@ fn undo_after_a_command_gives_the_same_tree() {
     let before = tree(dir.path());
     run_commands(&store, &ws, 1, everything_changes);
     assert_ne!(tree(dir.path()), before);
-    let report = store.undo_last(false).unwrap();
+    let report = store.undo_last(ws.root(), false).unwrap();
     assert_eq!(tree(dir.path()), before);
     assert!(report.not_restored.is_empty(), "{report:?}");
     assert!(
         report.restored.contains(&"dir/sub/c.txt".to_owned()) && report.removed.contains(&"new/deep/file".to_owned())
     );
-    assert!(matches!(store.undo_last(false), Err(StoreError::NothingToUndo)));
+    assert!(matches!(store.undo_last(ws.root(), false), Err(StoreError::NothingToUndo)));
 }
 
 #[test]
@@ -87,9 +87,9 @@ fn undo_takes_back_one_effect_at_a_time() {
         write(root, "a.txt", n);
         (0, String::new())
     });
-    store.undo_last(false).unwrap();
+    store.undo_last(ws.root(), false).unwrap();
     assert_eq!(fs::read_to_string(dir.path().join("a.txt")).unwrap(), "0");
-    store.undo_last(false).unwrap();
+    store.undo_last(ws.root(), false).unwrap();
     assert_eq!(tree(dir.path()), start);
 }
 
@@ -115,8 +115,8 @@ fn undo_after_an_edit_restores_bytes_and_new_folders() {
     let got = Setup::new(&model, &tools, &ws).run("go", &mut store.new_task().unwrap());
     assert_eq!(got.exit, Exit::Done);
     assert_eq!(fs::read_to_string(dir.path().join("a.txt")).unwrap(), "\u{feff}two\r\n");
-    assert_eq!(store.undo_last(false).unwrap().removed, ["x/y.txt", "x"]);
-    assert_eq!(store.undo_last(false).unwrap().restored, ["a.txt"]);
+    assert_eq!(store.undo_last(ws.root(), false).unwrap().removed, ["x/y.txt", "x"]);
+    assert_eq!(store.undo_last(ws.root(), false).unwrap().restored, ["a.txt"]);
     assert_eq!(tree(dir.path()), before);
 }
 
@@ -130,10 +130,10 @@ fn undo_refuses_when_a_file_changed_since_and_force_saves_it_first() {
         (0, String::new())
     });
     write(dir.path(), "a.txt", "by the user");
-    let refused = store.undo_last(false);
+    let refused = store.undo_last(ws.root(), false);
     assert!(matches!(refused, Err(StoreError::ChangedSince(files)) if files == ["a.txt"]));
     assert_eq!(fs::read_to_string(dir.path().join("a.txt")).unwrap(), "by the user");
-    store.undo_last(true).unwrap();
+    store.undo_last(ws.root(), true).unwrap();
     assert_eq!(tree(dir.path()), before);
     let saved = tree(&home.path().join("saved"));
     assert!(saved.iter().any(|line| line.contains(&format!("{:?}", b"by the user"))), "{saved:?}");
@@ -150,7 +150,7 @@ fn undo_treats_git_as_one_unit() {
     });
     // The user commits afterwards: a file the command never touched changes.
     write(dir.path(), ".git/HEAD", "ref: later");
-    assert!(matches!(store.undo_last(false), Err(StoreError::ChangedSince(files)) if files == [".git"]));
+    assert!(matches!(store.undo_last(ws.root(), false), Err(StoreError::ChangedSince(files)) if files == [".git"]));
 }
 
 #[test]
@@ -166,7 +166,7 @@ fn undo_does_not_write_through_a_link() {
         });
         fs::remove_dir_all(dir.path().join("dir")).unwrap();
         std::os::unix::fs::symlink(outside.path(), dir.path().join("dir")).unwrap();
-        let report = store.undo_last(true).unwrap();
+        let report = store.undo_last(ws.root(), true).unwrap();
         assert_eq!(report.not_restored, ["dir/b.txt"]);
         assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
     }
@@ -183,7 +183,7 @@ fn undo_reports_ignored_files_it_cannot_restore() {
         (0, String::new())
     });
     assert!(got.notices().contains("cannot be undone"), "{}", got.notices());
-    let report = store.undo_last(false).unwrap();
+    let report = store.undo_last(ws.root(), false).unwrap();
     assert_eq!(report.not_restored, ["target/out"]);
     assert_eq!(report.restored, ["a.txt"]);
 }
@@ -293,12 +293,16 @@ fn undo_of_an_interrupted_command_needs_force_and_keeps_what_it_overwrites() {
             let tools = no_commands(&ws);
             let got = Setup::new(&model, &tools, &ws).resume(&mut store.open_task(&id).unwrap());
             assert_eq!(got.exit, Exit::Done);
-            // Recovery checks the forbidden files too.
-            assert!(!dir.path().join(".envrc").exists(), "{}", got.notices());
+            // Recovery names the forbidden files and leaves them: nobody knows who made them.
+            assert!(dir.path().join(".envrc").exists());
+            assert!(got.notices().contains(".envrc"), "{}", got.notices());
         }
-        assert!(matches!(store.undo_last(false), Err(StoreError::ChangedSince(files)) if files == ["a.txt"]));
-        assert!(!dir.path().join(".envrc").exists());
-        store.undo_last(true).unwrap();
+        let now = tree(dir.path());
+        let refused = store.undo_last(ws.root(), false);
+        assert!(matches!(refused, Err(StoreError::ChangedSince(files)) if files == [".envrc", "a.txt"]));
+        assert_eq!(tree(dir.path()), now, "a refused undo changed something");
+        let report = store.undo_last(ws.root(), true).unwrap();
+        assert_eq!(report.moved_aside, [".envrc", "a.txt"]);
         assert_eq!(tree(dir.path()), before);
         let saved = tree(&home.path().join("saved"));
         let text = format!("{:?}", b"the user's own words");

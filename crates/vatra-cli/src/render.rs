@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use vatra_contracts::{DenyReason, Effect, Envelope, Exit, Failure, UiEvent};
+use vatra_contracts::{DenyReason, Effect, Envelope, Exit, Failure, Target, UiEvent};
 
 use crate::{
     lang::{Arg, Lang},
@@ -317,14 +317,16 @@ impl Renderer {
     fn effect(&self, effect: &Effect) -> String {
         let lang = &self.lang;
         match effect {
-            Effect::Read { target } => lang.about("do-read", "path", &target.shown),
+            Effect::Read { target } => lang.about("do-read", "path", &both_names(target)),
             Effect::Search { target } if target.shown.is_empty() => lang.t("do-search-here"),
-            Effect::Search { target } => lang.about("do-search", "path", &target.shown),
-            Effect::Edit { target, added: 0, removed: 0, .. } => lang.about("do-edit-file", "path", &target.shown),
+            Effect::Search { target } => lang.about("do-search", "path", &both_names(target)),
+            Effect::Edit { target, added: 0, removed: 0, .. } => {
+                lang.about("do-edit-file", "path", &both_names(target))
+            }
             Effect::Edit { target, added, removed, .. } => lang.with(
                 "do-edit",
                 &[
-                    ("path", Arg::Text(&safe(&target.shown, false))),
+                    ("path", Arg::Text(&safe(&both_names(target), false))),
                     ("added", Arg::Number(u64::from(*added))),
                     ("removed", Arg::Number(u64::from(*removed))),
                 ],
@@ -336,6 +338,14 @@ impl Renderer {
             }
             Effect::Unknown { tool } => lang.about("do-unknown", "tool", tool),
         }
+    }
+}
+
+/// `asked -> real` when a link makes the two names differ.
+fn both_names(target: &Target) -> String {
+    match &target.asked {
+        Some(asked) => format!("{asked} -> {}", target.shown),
+        None => target.shown.clone(),
     }
 }
 
@@ -375,7 +385,13 @@ pub mod tests {
 
     fn read(shown: &str) -> Effect {
         Effect::Read {
-            target: Target { root: Root::Workspace, path: PathBuf::from(shown), shown: shown.into(), links: 1 },
+            target: Target {
+                root: Root::Workspace,
+                path: PathBuf::from(shown),
+                shown: shown.into(),
+                asked: None,
+                links: 1,
+            },
         }
     }
 

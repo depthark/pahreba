@@ -287,3 +287,12 @@ usage-other = Příkazový řádek není úplný nebo platný.
 usage-more = Nápovědu zobrazí příkaz: vatra --help
 usage-mistyped = { $word } není příkaz. Mysleli jste: vatra { $command }
 usage-as-task = Chcete-li slovo poslat modelu jako úlohu, spusťte: vatra -- { $word }
+notice-not-reverted = { $n ->
+    [one] { $n } změna nebyla vrácena. Zkontrolujte ji, než projekt otevřete nebo sestavíte: { $files }
+    [few] { $n } změny nebyly vráceny. Zkontrolujte je, než projekt otevřete nebo sestavíte, například: { $files }
+   *[other] { $n } změn nebylo vráceno. Zkontrolujte je, než projekt otevřete nebo sestavíte, například: { $files }
+}
+notice-ignored-not-saved = Soubory, které git ignoruje, se neukládají, takže jejich změny nelze vrátit.
+undo-left-alone = Ponecháno beze změny, protože po přerušení se na soubory gitu nesahá: { $path }
+undo-kept = Odloženo stranou: { $path }. Najdete ho ve složce { $folder }
+field-real = Skutečný soubor

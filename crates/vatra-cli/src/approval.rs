@@ -2,7 +2,7 @@
 
 use std::{path::Path, sync::Arc};
 
-use vatra_contracts::{Answer, ApprovalRequest, Approver, Effect, NetRequest, Preview};
+use vatra_contracts::{Answer, ApprovalRequest, Approver, Effect, NetRequest, Preview, Target};
 use vatra_guard::StopFlag;
 
 use crate::{
@@ -49,14 +49,21 @@ impl Request {
         let own = |key: &str| Value::Own(lang.t(key));
         let path = |path: &Path| Value::Foreign(path.to_string_lossy().into_owned());
         let foreign = |text: &str| Value::Foreign(text.to_owned());
+        // The name that was asked for, and the real one when a link makes them differ.
+        let named = |key: &str, target: &Target| match target.asked.as_deref() {
+            Some(asked) => vec![field(key, foreign(asked)), field("field-real", path(&target.path))],
+            None => vec![field(key, path(&target.path))],
+        };
 
         let (intro, mut fields, verb) = match &request.effect {
             Effect::Read { target } => {
-                let fields = vec![field("field-file", path(&target.path)), field("field-data", own("data-nothing"))];
+                let mut fields = named("field-file", target);
+                fields.push(field("field-data", own("data-nothing")));
                 ("wants-read", fields, "word-allow")
             }
             Effect::Search { target } => {
-                let fields = vec![field("field-folder", path(&target.path)), field("field-data", own("data-nothing"))];
+                let mut fields = named("field-folder", target);
+                fields.push(field("field-data", own("data-nothing")));
                 ("wants-search", fields, "word-allow")
             }
             Effect::Edit { target, added, removed, .. } => {
@@ -64,8 +71,8 @@ impl Request {
                     "change-lines",
                     &[("added", Arg::Number(u64::from(*added))), ("removed", Arg::Number(u64::from(*removed)))],
                 );
-                let mut fields =
-                    vec![field("field-file", path(&target.path)), field("field-change", Value::Own(change))];
+                let mut fields = named("field-file", target);
+                fields.push(field("field-change", Value::Own(change)));
                 for (key, text) in [("field-removes", &preview.removed), ("field-adds", &preview.added)] {
                     if !text.is_empty() {
                         fields.push(field(key, foreign(text)));
@@ -369,7 +376,7 @@ mod tests {
     }
 
     fn target(root: Root, path: &str) -> Target {
-        Target { root, path: PathBuf::from(path), shown: path.into(), links: 1 }
+        Target { root, path: PathBuf::from(path), shown: path.into(), asked: None, links: 1 }
     }
 
     fn command(command: &str) -> ApprovalRequest {

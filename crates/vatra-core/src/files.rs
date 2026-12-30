@@ -89,6 +89,21 @@ pub(crate) fn set_mode(_path: &Path, _mode: u32) -> io::Result<()> {
     Ok(())
 }
 
+/// Removes file flags such as `uchg` and access lists, which stop even the owner. A command of the
+/// user's own may set them. Elsewhere only an administrator can.
+pub(crate) fn clear_locks(path: &Path) {
+    #[cfg(target_os = "macos")]
+    for (program, what) in [("/usr/bin/chflags", "nouchg,nouappnd"), ("/bin/chmod", "-N")] {
+        use std::process::{Command, Stdio};
+        let mut command = Command::new(program);
+        command.arg("-h").arg(what).arg(path).env_clear();
+        // What still fails is seen by the next step.
+        let _ = command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = path;
+}
+
 /// Writes a new file that must not exist yet, and makes it durable.
 pub(crate) fn write_new(path: &Path, bytes: &[u8], mode: u32) -> io::Result<()> {
     let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;

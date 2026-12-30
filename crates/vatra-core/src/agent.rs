@@ -12,6 +12,7 @@ use vatra_contracts::{
 use vatra_guard::{StopFlag, model_may_receive};
 
 use crate::{
+    act::WITHHELD,
     journal::{Journal, JournalError},
     tool::Tool,
     workspace::Workspace,
@@ -68,6 +69,8 @@ pub(crate) struct Task<'a> {
     pub last_call: (String, String, u32),
     /// Changed files that run code when the person builds or opens the project.
     pub runs_later: BTreeSet<String>,
+    /// The person was told that ignored files are not saved.
+    pub said_ignored: bool,
 }
 
 /// What happens with the task after a tool call.
@@ -130,6 +133,7 @@ impl<'a> Task<'a> {
             warned: [false; 3],
             last_call: Default::default(),
             runs_later: BTreeSet::new(),
+            said_ignored: false,
         }
     }
 
@@ -393,11 +397,10 @@ fn clean(journal: &Journal, blocks: Vec<Block>) -> Vec<Block> {
         .into_iter()
         .filter_map(|block| match block {
             Block::Text { text } => Some(Block::Text { text: journal.redact(&text) }),
-            Block::ToolCall { id, name, args_json } => Some(Block::ToolCall {
-                id: journal.redact(&id),
-                name: journal.redact(&name),
-                args_json: journal.redact(&args_json),
-            }),
+            Block::ToolCall { id, name, args_json } => {
+                let args_json = if journal.redact(&args_json) == args_json { args_json } else { WITHHELD.to_owned() };
+                Some(Block::ToolCall { id: journal.redact(&id), name: journal.redact(&name), args_json })
+            }
             Block::ToolResult { call_id, content, is_error } => {
                 Some(Block::ToolResult { call_id, content: journal.redact(&content), is_error })
             }

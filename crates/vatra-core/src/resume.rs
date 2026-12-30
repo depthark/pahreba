@@ -2,9 +2,10 @@
 
 use vatra_contracts::{Answer, Block, Effect, Exit, Failure, Message, Record, Role, Stop};
 
-use vatra_guard::runs_later;
-
-use crate::agent::{Agent, Call, Task, calls, summary_message, user_message};
+use crate::{
+    act::later,
+    agent::{Agent, Call, Task, calls, summary_message, user_message},
+};
 
 /// The last answer of the model and how far Vatra got with it.
 struct Open {
@@ -54,9 +55,11 @@ impl Agent<'_> {
                     open = None;
                     state.messages = vec![summary_message(&state.text, text)];
                 }
-                Record::Intent { effect: Effect::Edit { target, .. }, .. } if runs_later(&target.shown) => {
+                Record::Intent { effect: Effect::Edit { target, .. }, .. } if later(target) => {
                     state.runs_later.insert(target.shown.clone());
                 }
+                // Said before the first command of the task, not again.
+                Record::Intent { effect: Effect::Run { .. }, .. } => state.said_ignored = true,
                 Record::Answered { answer: Answer::Refused, .. } => state.refused = true,
                 Record::TaskFinished { exit } => over = matches!(exit, Exit::Done | Exit::Denied),
                 _ => {}

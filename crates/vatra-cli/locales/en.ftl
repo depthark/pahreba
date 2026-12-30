@@ -276,3 +276,11 @@ usage-other = The command line is not complete or not valid.
 usage-more = For help, run: vatra --help
 usage-mistyped = { $word } is not a command. Did you mean: vatra { $command }
 usage-as-task = To send the word to the model as a task, run: vatra -- { $word }
+notice-not-reverted = { $n ->
+    [one] { $n } change was not taken back. Check it before you open or build the project: { $files }
+   *[other] { $n } changes were not taken back. Check them before you open or build the project, for example: { $files }
+}
+notice-ignored-not-saved = Files that git ignores are not saved, so changes to them cannot be undone.
+undo-left-alone = Left as it is, because git files are not touched after an interruption: { $path }
+undo-kept = Moved aside: { $path }. It is kept in { $folder }
+field-real = Real file

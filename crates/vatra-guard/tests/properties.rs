@@ -97,7 +97,7 @@ fn target(rng: &mut Rng) -> Target {
         (_, Root::Workspace) => "/w".to_owned(),
         (_, Root::Outside) => shown.clone(),
     };
-    Target { root, path: PathBuf::from(path), shown, links: rng.below(3) as u64 }
+    Target { root, path: PathBuf::from(path), shown, asked: None, links: rng.below(3) as u64 }
 }
 
 fn effect(rng: &mut Rng) -> Effect {
@@ -257,6 +257,7 @@ fn decide_timing() {
                     root: Root::Workspace,
                     path: PathBuf::from(format!("/w/{deep}")),
                     shown: deep.clone(),
+                    asked: None,
                     links: 1,
                 },
             },

@@ -339,9 +339,9 @@ fn only_one_task_works_in_a_folder_at_a_time() {
     let other = FakeModel::turns(vec![]);
     let mut second = store.new_task().unwrap();
     assert_eq!(Setup::new(&other, &tools, &below).run("go", &mut second).exit, Exit::Done);
-    assert!(matches!(store.undo_last(false), Err(vatra_core::StoreError::FolderBusy)));
+    assert!(matches!(store.undo_last(ws.root(), false), Err(vatra_core::StoreError::FolderBusy)));
     drop(second);
-    assert_eq!(store.undo_last(false).unwrap().restored, ["a"]);
+    assert_eq!(store.undo_last(ws.root(), false).unwrap().restored, ["a"]);
 }
 
 #[test]

@@ -31,6 +31,12 @@ pub enum Notice {
     #[error("{total} changes cannot be undone, for example: {}", files.join(", "))]
     CannotUndo { files: Vec<String>, total: u64 },
     /// Said at the end. `files` holds the first few of `total`.
+    /// Forbidden changes, or files Vatra could not look at, that are still as a command left them.
+    /// `files` holds the first few of `total`.
+    #[error("{total} changes were not taken back, for example: {}", files.join(", "))]
+    NotReverted { files: Vec<String>, total: u64 },
+    #[error("files that git ignores are not saved, so changes to them cannot be undone")]
+    IgnoredNotSaved,
     #[error("this task changed {total} files that run code when you build, install or open the project: {}", files.join(", "))]
     RunsLater { files: Vec<String>, total: u64 },
 }

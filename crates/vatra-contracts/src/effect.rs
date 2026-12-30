@@ -35,6 +35,9 @@ pub struct Target {
     pub path: PathBuf,
     /// Path inside the workspace with `/` separators; the full path when outside.
     pub shown: String,
+    /// The name that was asked for, when a link makes it differ from the real one. The Guard judges both.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked: Option<String>,
     /// Number of hard links; 0 when the file does not exist yet.
     pub links: u64,
 }

@@ -263,6 +263,11 @@ impl Lang {
                 let files = safe(&files.join(", "), false);
                 self.with("notice-runs-later", &[("n", Arg::Number(*total)), ("files", Arg::Text(&files))])
             }
+            Notice::NotReverted { files, total } => {
+                let files = safe(&files.join(", "), false);
+                self.with("notice-not-reverted", &[("n", Arg::Number(*total)), ("files", Arg::Text(&files))])
+            }
+            Notice::IgnoredNotSaved => self.t("notice-ignored-not-saved"),
             Notice::CannotUndo { files, total } => {
                 // "For example" only when the list is not all of them.
                 let key = if *total > files.len() as u64 { "notice-cannot-undo" } else { "notice-cannot-undo-all" };

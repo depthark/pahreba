@@ -122,9 +122,9 @@ fn check(folder: &Path, seed: u64) -> usize {
 
     // Everything can still be taken back.
     loop {
-        match store.undo_last(false) {
+        match store.undo_last(&ws, false) {
             // An interrupted command is only undone on request.
-            Err(StoreError::ChangedSince(_)) if unknown > 0 => drop(store.undo_last(true).unwrap()),
+            Err(StoreError::ChangedSince(_)) if unknown > 0 => drop(store.undo_last(&ws, true).unwrap()),
             Ok(_) => {}
             Err(StoreError::NothingToUndo) => break,
             Err(error) => panic!("seed {seed}: {error}"),

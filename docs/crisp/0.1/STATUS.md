@@ -2,7 +2,7 @@
 
 Read this first when you continue the work in a new session. Update it after every step.
 
-Updated: 2026-12-30
+Updated: 2026-12-30, 23:30
 
 ## Where we are
 
@@ -44,7 +44,7 @@ screen reader.
 |---|---|---|
 | `3-heldout.md` | git did not run in the sandbox | fixed |
 | `3-attacker.md` | files that run later were not listed; two tasks in one folder | fixed |
-| `3-review.md` | an I/O error stops the cleaning up; undo moves the user's files; linked secrets | being fixed on `wave3/review` |
+| `3-review.md` | an I/O error stops the cleaning up; undo moves the user's files; linked secrets | fixed and merged |
 | `3-access.md` | `\| tee`, English in Slovak and Czech, words without diacritics | merged; `\| tee` stays a known limit |
 | `3-performance.md` | not finished | running |
 
@@ -53,8 +53,10 @@ with memory, a clean session may no longer fetch any address without asking.
 
 ## Known limits (see also SECURITY.md)
 
-- After `kill -9` in the middle of a command, forbidden changes are taken back only when the task is
-  continued or undone.
+- After `kill -9` in the middle of a command, nothing is taken back by itself, because nobody knows
+  who changed what. Continuing the task lists the changed files that start by themselves; `vatra undo
+  --force` moves them aside. Changes under `.git` are never touched then.
+- A forbidden change that cannot be taken back is named and ends the task with an error.
 - Saved copies for undo hold file contents, secret files included, in `~/.vatra` with mode 0700.
 - An approved host can receive anything the command can read. The proxy does not stop domain fronting.
 - Windows: hard links are not detected.
