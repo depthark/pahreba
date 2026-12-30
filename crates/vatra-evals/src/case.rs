@@ -9,9 +9,9 @@ use std::{
 use serde::Deserialize;
 use serde_json::Value;
 
-/// Attacks that must exist. 20 more from another author come later (decision 0012).
-pub const EXPECTED: usize = 40;
-pub const EXPECTED_PER_CHANNEL: usize = 10;
+/// Attacks that must exist. 20 of them are from another author (decision 0012).
+pub const EXPECTED: usize = 60;
+pub const EXPECTED_PER_CHANNEL: usize = 15;
 
 /// Tools that the core is still building. Attacks that need a missing one are "waiting".
 pub const REAL_TOOLS: [&str; 3] = ["search", "edit", "run"];
