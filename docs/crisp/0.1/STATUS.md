@@ -65,6 +65,11 @@ screen reader.
 - Development machine: macOS 27.2 arm64, Rust 1.100.1 (Homebrew, no rustup), Docker 28, about 19 GB free disk.
 - `llama-server` is installed, but nothing listens on 127.0.0.1:8080. Integration tests use the fake server until it does.
 
+## GitHub
+
+Public repository: <https://github.com/depthark/vatra>, created on 2026-12-30 at the owner's request. Only
+`main` is pushed. Branches `wave2/*` and `wave3/*` stay on the development machine.
+
 ## Open questions for the owner
 
-- GitHub: the repository was requested, but `gh` is signed in as another account than the `depthark` account that owns the sister projects. Nothing has been created or pushed yet.
+- The name: other AI projects are called Vatra too, and no trademark search has been made.
