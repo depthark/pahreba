@@ -1,0 +1,317 @@
+//! Texts in Slovak, Czech and English. Vatra's own words only; foreign values are made safe by the
+//! caller before they are put into a text.
+
+use fluent_bundle::{FluentArgs, FluentResource, FluentValue, concurrent::FluentBundle};
+use vatra_contracts::{DenyReason, Reason};
+use vatra_core::{StoreError, TaskState};
+use vatra_guard::Refusal;
+use vatra_models::VaultError;
+
+use crate::safe::safe;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, clap::ValueEnum)]
+pub enum Code {
+    Sk,
+    Cs,
+    #[default]
+    En,
+}
+
+impl Code {
+    #[cfg(test)]
+    pub const ALL: [Self; 3] = [Self::En, Self::Sk, Self::Cs];
+
+    pub fn source(self) -> &'static str {
+        match self {
+            Self::En => include_str!("../locales/en.ftl"),
+            Self::Sk => include_str!("../locales/sk.ftl"),
+            Self::Cs => include_str!("../locales/cs.ftl"),
+        }
+    }
+
+    pub fn tag(self) -> &'static str {
+        match self {
+            Self::En => "en",
+            Self::Sk => "sk",
+            Self::Cs => "cs",
+        }
+    }
+}
+
+/// `--lang` wins; otherwise the first of these variables that is set decides, English when it names
+/// a language Vatra does not have.
+pub fn choose(flag: Option<Code>, env: impl Fn(&str) -> Option<String>) -> Code {
+    if let Some(code) = flag {
+        return code;
+    }
+    let value = ["VATRA_LANG", "LC_ALL", "LC_MESSAGES", "LANG"]
+        .iter()
+        .find_map(|name| env(name).filter(|value| !value.is_empty()))
+        .unwrap_or_default();
+    match value.split(['_', '-', '.', '@']).next().unwrap_or_default().to_ascii_lowercase().as_str() {
+        "sk" => Code::Sk,
+        "cs" => Code::Cs,
+        _ => Code::En,
+    }
+}
+
+pub struct Lang {
+    bundle: FluentBundle<FluentResource>,
+}
+
+/// A value put into a text.
+pub enum Arg<'a> {
+    Text(&'a str),
+    /// Numbers choose the plural form.
+    Number(u64),
+}
+
+impl Lang {
+    pub fn new(code: Code) -> Self {
+        let locales = code.tag().parse().into_iter().collect();
+        let mut bundle = FluentBundle::new_concurrent(locales);
+        // The invisible marks are exactly what `safe` removes from foreign text.
+        bundle.set_use_isolating(false);
+        let resource = FluentResource::try_new(code.source().to_owned()).unwrap_or_else(|(partial, _)| partial);
+        bundle.add_resource_overriding(resource);
+        Self { bundle }
+    }
+
+    pub fn t(&self, key: &str) -> String {
+        self.with(key, &[])
+    }
+
+    /// A missing text shows its key, so that the user still sees that something happened.
+    pub fn with(&self, key: &str, values: &[(&str, Arg<'_>)]) -> String {
+        let Some(pattern) = self.bundle.get_message(key).and_then(|message| message.value()) else {
+            return key.to_owned();
+        };
+        let mut args = FluentArgs::new();
+        for (name, value) in values {
+            let value = match value {
+                Arg::Text(text) => FluentValue::from(*text),
+                Arg::Number(number) => FluentValue::from(*number),
+            };
+            args.set(*name, value);
+        }
+        let mut errors = Vec::new();
+        self.bundle.format_pattern(pattern, Some(&args), &mut errors).into_owned()
+    }
+
+    /// A text with one foreign value.
+    pub fn about(&self, key: &str, name: &str, foreign: &str) -> String {
+        self.with(key, &[(name, Arg::Text(&safe(foreign, false)))])
+    }
+
+    pub fn reason(&self, reason: Reason) -> String {
+        self.t(match reason {
+            Reason::OutsideWorkspace => "reason-outside-workspace",
+            Reason::StartsByItself => "reason-starts-by-itself",
+            Reason::NotReversible => "reason-not-reversible",
+            Reason::NetworkAccess => "reason-network-access",
+            Reason::AddressNotFromUser => "reason-address-not-from-user",
+            Reason::SendsData => "reason-sends-data",
+        })
+    }
+
+    pub fn deny(&self, reason: DenyReason) -> String {
+        self.t(match reason {
+            DenyReason::SecretFile => "deny-secret-file",
+            DenyReason::ControlFile => "deny-control-file",
+            DenyReason::WriteOutside => "deny-write-outside",
+            DenyReason::HardLink => "deny-hard-link",
+            DenyReason::NetworkAfterForeign => "deny-network-after-foreign",
+            DenyReason::BadHost => "deny-bad-host",
+            DenyReason::SecretInContext => "deny-secret-in-context",
+            DenyReason::UnknownTool => "deny-unknown-tool",
+            DenyReason::GradeTooLow => "deny-grade-too-low",
+            DenyReason::RefusedByUser => "deny-refused-by-user",
+        })
+    }
+
+    pub fn state(&self, state: TaskState) -> String {
+        use vatra_contracts::Exit;
+        self.t(match state {
+            TaskState::Running => "state-running",
+            TaskState::AwaitingApproval | TaskState::Finished(Exit::AwaitingApproval) => "state-waiting",
+            TaskState::Interrupted => "state-interrupted",
+            TaskState::Finished(Exit::Done) => "state-done",
+            TaskState::Finished(Exit::Error | Exit::Usage) => "state-failed",
+            TaskState::Finished(Exit::Denied) => "state-denied",
+            TaskState::Finished(Exit::Interrupted) => "state-stopped",
+        })
+    }
+
+    pub fn store_error(&self, error: &StoreError) -> String {
+        match error {
+            StoreError::NotBuilt => self.t("store-not-built"),
+            StoreError::Io(detail) => self.about("store-io", "detail", &detail.to_string()),
+            StoreError::Damaged { seq } => self.with("store-damaged", &[("seq", Arg::Number(*seq))]),
+            StoreError::Truncated => self.t("store-truncated"),
+            StoreError::NoSuchTask => self.t("store-no-task"),
+            StoreError::NothingToUndo => self.t("store-nothing-to-undo"),
+            StoreError::ChangedSince(files) => self.about("store-changed", "files", &files.join(", ")),
+        }
+    }
+
+    pub fn vault_error(&self, error: &VaultError) -> String {
+        match error {
+            VaultError::NotBuilt => self.t("vault-not-built"),
+            VaultError::NoKey(provider) => self.about("vault-no-key", "provider", provider),
+            VaultError::Unavailable(detail) => self.about("vault-unavailable", "detail", detail),
+        }
+    }
+
+    pub fn model_error(&self, error: &vatra_contracts::ModelError) -> String {
+        use vatra_contracts::ModelError as E;
+        match error {
+            E::Unreachable(detail) => self.about("model-unreachable", "detail", detail),
+            E::Loading => self.t("model-loading"),
+            E::Unauthorized => self.t("model-unauthorized"),
+            E::ContextTooLong => self.t("model-too-long"),
+            E::Busy { retry_after_s: None } => self.t("model-busy"),
+            E::Busy { retry_after_s: Some(seconds) } => {
+                self.with("model-busy-wait", &[("seconds", Arg::Number(*seconds))])
+            }
+            E::Interrupted => self.t("model-interrupted"),
+            E::Stuck => self.t("model-stuck"),
+            E::Protocol(detail) => self.about("model-protocol", "detail", detail),
+        }
+    }
+
+    pub fn refusal(&self, refusal: &Refusal) -> String {
+        match refusal {
+            Refusal::UnsupportedSystem => self.t("refusal-system"),
+            Refusal::MissingHelper(name) => self.about("refusal-helper", "name", name),
+            Refusal::NotAllowed(detail) => self.about("refusal-not-allowed", "detail", detail),
+            Refusal::Setup(detail) => self.about("refusal-setup", "detail", detail),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+
+    /// Message name to the sorted variables it uses.
+    fn keys(code: Code) -> BTreeMap<String, Vec<String>> {
+        let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let mut last = String::new();
+        for line in code.source().lines() {
+            if line.starts_with(|ch: char| ch.is_ascii_lowercase()) {
+                last = line.split(' ').next().unwrap().to_owned();
+                assert!(out.insert(last.clone(), Vec::new()).is_none(), "{last} twice in {code:?}");
+            }
+            if line.starts_with('#') {
+                continue;
+            }
+            let variables = out.entry(last.clone()).or_default();
+            for part in line.split('$').skip(1) {
+                variables.push(part.chars().take_while(|ch| ch.is_ascii_alphabetic()).collect());
+            }
+            variables.sort();
+            variables.dedup();
+        }
+        out.remove("");
+        out
+    }
+
+    #[test]
+    fn all_languages_have_the_same_texts() {
+        assert_eq!(keys(Code::En), keys(Code::Sk));
+        assert_eq!(keys(Code::En), keys(Code::Cs));
+        for code in Code::ALL {
+            assert!(FluentResource::try_new(code.source().to_owned()).is_ok(), "{code:?}");
+            assert!(!code.source().contains(['\u{2013}', '\u{2014}']), "long dash in {code:?}");
+        }
+    }
+
+    #[test]
+    fn every_key_in_the_code_exists() {
+        let sources = [
+            include_str!("approval.rs"),
+            include_str!("commands.rs"),
+            include_str!("lang.rs"),
+            include_str!("main.rs"),
+            include_str!("render.rs"),
+            include_str!("task.rs"),
+        ];
+        let known = keys(Code::En);
+        let mut found = 0;
+        for source in sources {
+            let code = source.split("#[cfg(test)]").next().unwrap();
+            for call in [".t(\"", ".about(\"", ".with(\"", "own(\"", "field(\""] {
+                for part in code.split(call).skip(1) {
+                    let key = part.split('"').next().unwrap();
+                    assert!(known.contains_key(key), "no text for {key}");
+                    found += 1;
+                }
+            }
+        }
+        assert!(found > 80, "{found}");
+    }
+
+    #[test]
+    fn every_reason_and_denial_has_a_text() {
+        use DenyReason as D;
+        use Reason as R;
+        let reasons = [
+            R::OutsideWorkspace,
+            R::StartsByItself,
+            R::NotReversible,
+            R::NetworkAccess,
+            R::AddressNotFromUser,
+            R::SendsData,
+        ];
+        let denials = [
+            D::SecretFile,
+            D::ControlFile,
+            D::WriteOutside,
+            D::HardLink,
+            D::NetworkAfterForeign,
+            D::BadHost,
+            D::SecretInContext,
+            D::UnknownTool,
+            D::GradeTooLow,
+            D::RefusedByUser,
+        ];
+        for code in Code::ALL {
+            let lang = Lang::new(code);
+            let texts: Vec<String> = reasons
+                .map(|reason| lang.reason(reason))
+                .into_iter()
+                .chain(denials.map(|reason| lang.deny(reason)))
+                .collect();
+            for text in texts {
+                assert!(!text.starts_with("reason-") && !text.starts_with("deny-"), "{code:?}: {text}");
+            }
+        }
+    }
+
+    #[test]
+    fn plurals_are_right_and_without_marks() {
+        let bytes = |code, n| Lang::new(code).with("data-bytes", &[("bytes", Arg::Number(n))]);
+        assert_eq!(bytes(Code::En, 1), "1 byte");
+        assert_eq!(bytes(Code::En, 2), "2 bytes");
+        for (n, sk, cs) in [(1, "1 bajt", "1 bajt"), (3, "3 bajty", "3 bajty"), (5, "5 bajtov", "5 bajtů")] {
+            assert_eq!(bytes(Code::Sk, n), sk);
+            assert_eq!(bytes(Code::Cs, n), cs);
+        }
+    }
+
+    #[test]
+    fn language_order() {
+        let env = |pairs: &'static [(&str, &str)]| {
+            move |name: &str| pairs.iter().find(|(key, _)| *key == name).map(|(_, value)| (*value).to_owned())
+        };
+        assert_eq!(choose(None, env(&[("LANG", "sk_SK.UTF-8")])), Code::Sk);
+        assert_eq!(choose(None, env(&[("LC_MESSAGES", "cs_CZ"), ("LANG", "sk_SK")])), Code::Cs);
+        assert_eq!(choose(None, env(&[("LC_ALL", "C"), ("LANG", "sk_SK")])), Code::En);
+        assert_eq!(choose(None, env(&[("LC_ALL", ""), ("LANG", "sk")])), Code::Sk);
+        assert_eq!(choose(None, env(&[("VATRA_LANG", "cs"), ("LC_ALL", "sk")])), Code::Cs);
+        assert_eq!(choose(Some(Code::En), env(&[("VATRA_LANG", "cs")])), Code::En);
+        assert_eq!(choose(None, env(&[])), Code::En);
+    }
+}

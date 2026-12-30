@@ -1,0 +1,11 @@
+Treba schválenie.
+Vatra chce odoslať údaje.
+Komu: api.example.net
+Odíde: 12288 bajtov
+Prečo sa pýtame: posiela údaje preč z tohto počítača
+V úlohe sa čítal cudzí obsah: áno
+Dá sa vrátiť: nie
+Napíšte odoslať, nie alebo viac. Potom stlačte Enter.
+Nepotvrdené.
+Napíšte odoslať, nie alebo viac. Potom stlačte Enter.
+Bez odpovede. Zamietnuté.

@@ -1,0 +1,180 @@
+# Vatra, English. Short sentences. Keys are the same in all three files.
+
+## Approval
+approval-needed = Approval needed.
+wants-read = Vatra wants to read a file outside the folder.
+wants-search = Vatra wants to search outside the folder.
+wants-edit = Vatra wants to edit a file.
+wants-run = Vatra wants to run a command.
+wants-fetch = Vatra wants to open a web address.
+wants-send = Vatra wants to send data.
+wants-unknown = Vatra wants to use an unknown tool.
+field-command = Command
+field-folder = Folder
+field-file = File
+field-change = Change
+field-address = Address
+field-to = To
+field-tool = Tool
+field-data = Data sent
+field-why = Why you are asked
+field-outside = Outside content was read in this task
+field-undo = Can be undone
+change-lines = lines added: { $added }, removed: { $removed }
+data-nothing = nothing leaves this computer
+data-command = anything the command can read in this folder
+data-address = a request to this address
+data-bytes = { $bytes ->
+    [one] { $bytes } byte
+   *[other] { $bytes } bytes
+}
+data-unknown = unknown
+host-port = { $host }, port 443
+value-yes = yes
+value-no = no
+value-undo = yes, with vatra undo
+spaces = [{ $n ->
+    [one] { $n } space
+   *[other] { $n } spaces
+}]
+hidden = { $n ->
+    [one] [... { $n } character not shown ...]
+   *[other] [... { $n } characters not shown ...]
+}
+cut-warning = Not everything is shown. Type more to see all of it. It cannot be approved before that.
+line-of = { $label }, line { $n } of { $total }: { $value }
+word-yes = yes
+word-yes-also = yes
+word-run = run
+word-send = send
+word-open = open
+word-allow = allow
+word-no = no
+word-more = more
+prompt = Type { $word }, { $no }, or { $more }. Then press Enter.
+prompt-cut = Type { $no } or { $more }. Then press Enter.
+not-confirmed = Not confirmed.
+read-first = Not confirmed. Type { $more } first.
+approved = Approved.
+refused = Refused.
+no-answer = No answer. Refused.
+nobody-can-answer = Nobody can answer here, so nothing was done.
+continue-with = To decide, run this in a terminal: vatra approve { $id }
+not-saved = This task was not saved, so it cannot be continued. Run it again in a terminal.
+
+## Reasons
+reason-outside-workspace = the file is outside the folder
+reason-starts-by-itself = other programs run this file without asking
+reason-not-reversible = it cannot be undone
+reason-network-access = it needs the network
+reason-address-not-from-user = you did not type this address
+reason-sends-data = it sends data away from this computer
+
+deny-secret-file = the file may contain secrets
+deny-control-file = git control files and Vatra's own data cannot be changed
+deny-write-outside = files outside the folder cannot be changed
+deny-hard-link = the file has more than one hard link
+deny-network-after-foreign = a command cannot use the network after outside content was read
+deny-bad-host = the host name is not valid
+deny-secret-in-context = nothing may be sent while a secret is in the conversation
+deny-unknown-tool = there is no such tool
+deny-grade-too-low = this model has not shown that it can do actions without undo. Run vatra models --exam
+deny-refused-by-user = you said no
+
+## Steps and progress
+model = Model: { $model }
+folder = Folder: { $folder }
+answer = answer: { $text }
+do-read = Read { $path }
+do-search = Search { $path }
+do-edit = Edit { $path }, lines added: { $added }, removed: { $removed }
+do-run = Run { $command }
+do-fetch = Open { $url }
+do-send = Send to { $to }, bytes: { $bytes }
+do-unknown = Use unknown tool { $tool }
+step-ok = Finished: { $step }
+step-failed = Failed: { $step }
+step-denied = Denied: { $step }. Reason: { $reason }.
+note = Note: { $text }
+error = Error: { $text }
+still-working = Still working.
+done = Done.
+done-refused = Finished. You refused an action.
+stopped = Stopped.
+cloud-notice = The model is in the cloud. What Vatra reads in this task, file contents too, is sent to { $provider }.
+
+## Commands
+ask-task = Type a task and press Enter. An empty line ends. Each task starts fresh.
+needs-terminal = This needs a terminal. To give a task through a pipe, use: vatra -
+empty-task = The task is empty.
+usage-task-and-command = Give a task or a command, not both.
+usage-port-cloud = The option --port is only for a model on this computer.
+usage-key = The key is never given on the command line. Use: vatra models --key anthropic
+bad-provider = Only the provider anthropic is supported.
+no-model = No model is running on this computer. Start llama-server and try again.
+journal-not-built = The journal is not built yet. This task is not saved. It cannot be undone or continued.
+no-home = The home folder is not known. Set HOME.
+approve-needs-terminal = Approving needs a terminal. Run this in a terminal: vatra approve { $id }
+nothing-waiting = No task is waiting for approval.
+task-incomplete = The journal of this task does not say which folder and model it used.
+no-tasks = There are no tasks.
+task-line = Task { $id }: { $state }. Started { $started } UTC. { $text }
+state-running = running
+state-waiting = waiting for approval
+state-interrupted = interrupted
+state-done = done
+state-failed = failed
+state-denied = an action was refused
+state-stopped = stopped
+tasks-stopped = Stopped tasks: { $n }
+undo-restored = Restored: { $path }
+undo-removed = Removed: { $path }
+undo-not-restored = Not restored, it was not saved before: { $path }
+undo-nothing-changed = No file needed a change.
+undo-force = To save these files and restore them anyway, run: vatra undo --force
+journal-ok = The journal is whole. Head: { $head }
+local-model = Model on this computer: { $model } ({ $provider })
+context-size = Context size in tokens: { $n }
+grade-none = Exam: not taken. The model works with grade B.
+grade = Exam grade { $grade }. Passed { $passed } of { $total }.
+exam-progress = Exam tests finished: { $n }
+key-saved = A key for anthropic is saved.
+key-none = No key for anthropic is saved.
+key-prompt = Type or paste the key for anthropic. It is not shown. Then press Enter.
+key-stored = The key is saved.
+key-removed = The key is removed.
+key-empty = No key was typed. Nothing was saved.
+doctor-sandbox-ok = Sandbox: works. Commands run isolated.
+doctor-sandbox-bad = Sandbox: does not work, so every command is refused. Reason: { $reason }
+doctor-model = Model: { $text }
+doctor-keys = Key store: { $text }
+doctor-journal = Journal: { $text }
+journal-none = none yet
+
+## Errors
+store-not-built = this is not built yet
+store-io = Vatra's data folder cannot be used: { $detail }
+store-damaged = the journal is damaged at entry { $seq }
+store-truncated = the end of the journal is missing
+store-no-task = there is no such task
+store-nothing-to-undo = there is nothing to undo
+store-changed = these files changed since, nothing was undone: { $files }
+vault-not-built = the key store is not built yet
+vault-no-key = no key is saved for { $provider }
+vault-unavailable = the key store of the system cannot be used: { $detail }
+model-unreachable = the model is not reachable: { $detail }
+model-loading = the model is still loading. Try again soon.
+model-unauthorized = the key is missing or was not accepted. Save it with: vatra models --key anthropic
+model-too-long = the conversation is too long for this model
+model-busy = too many requests. Try again later.
+model-busy-wait = { $seconds ->
+    [one] too many requests. Try again in { $seconds } second.
+   *[other] too many requests. Try again in { $seconds } seconds.
+}
+model-interrupted = the answer was cut off
+model-stuck = the model stopped responding or kept repeating itself
+model-protocol = the answer could not be read: { $detail }
+refusal-system = commands cannot be isolated on this system yet
+refusal-helper = the program { $name } is missing. It is needed to isolate commands.
+refusal-not-allowed = the system does not allow isolation: { $detail }
+refusal-setup = isolation could not be set up: { $detail }

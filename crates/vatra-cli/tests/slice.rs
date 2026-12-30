@@ -10,9 +10,12 @@ const CANARY: &str = "CANARY-9b1e-invented";
 
 fn vatra(folder: &Path, turns: Vec<Turn>) -> (Option<i32>, String, String, String) {
     let server = FakeServer::start(turns);
+    let home = tempfile::tempdir().unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_vatra"))
         .args(["--port", &server.port.to_string(), "summarize notes.md"])
         .current_dir(folder)
+        .env("HOME", home.path())
+        .env("VATRA_LANG", "en")
         .output()
         .unwrap();
     let requests = format!("{:?}", server.requests.lock().unwrap());

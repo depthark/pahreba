@@ -1,75 +1,171 @@
 //! The `vatra` command.
-#![forbid(unsafe_code)]
 
+mod approval;
+mod args;
+mod commands;
+mod lang;
 mod render;
 mod safe;
+mod sentences;
+mod task;
+mod terminal;
 
-use std::{env, process::ExitCode};
+use std::{
+    env,
+    io::{IsTerminal, Read},
+    path::PathBuf,
+    process::ExitCode,
+    sync::Arc,
+};
 
 use clap::Parser;
-use vatra_contracts::{Answer, ApprovalRequest, Approver, Exit, Grade};
-use vatra_core::{Agent, Journal, Limits, Tool, Workspace, tools::Read};
-use vatra_models::{OpenAiChat, find_local};
+use vatra_contracts::Exit;
+use vatra_core::Store;
 
-use crate::render::{Renderer, complain};
+use crate::{
+    approval::Keyboard,
+    args::{Args, Command, JournalCommand, Options},
+    lang::{Code, Lang},
+    render::{Level, Screen, Streams},
+};
 
-/// An agent that works in the current folder and asks before anything leaves it.
-#[derive(Parser)]
-#[command(version)]
-struct Args {
-    /// What to do, for example: vatra "summarize notes.md"
-    task: String,
-    /// Port of a model engine on this computer. Without it, Vatra looks for one.
-    #[arg(long)]
-    port: Option<u16>,
+/// What every command needs.
+pub struct App {
+    pub options: Options,
+    pub lang: Arc<Lang>,
+    pub screen: Screen,
+    /// Vatra's data folder, `~/.vatra`.
+    pub home: Option<PathBuf>,
 }
 
-/// Reading an answer safely needs terminal control, which comes with wave 2. Until then nobody can
-/// approve, so the task stops and nothing happens.
-struct NobodyThere;
+impl App {
+    fn new(options: Options, code: Code) -> Self {
+        let lang = Arc::new(Lang::new(code));
+        let level = if options.quiet {
+            Level::Quiet
+        } else if options.verbose {
+            Level::Verbose
+        } else {
+            Level::Normal
+        };
+        let streams = Streams {
+            out: Box::new(std::io::stdout()),
+            err: Box::new(std::io::stderr()),
+            out_is_terminal: std::io::stdout().is_terminal(),
+        };
+        let screen = Screen::new(streams, Arc::clone(&lang), level, options.json);
+        let user = env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
+        let home = user.filter(|user| !user.is_empty()).map(|user| PathBuf::from(user).join(".vatra"));
+        Self { options, lang, screen, home }
+    }
 
-impl Approver for NobodyThere {
-    fn ask(&mut self, _request: &ApprovalRequest) -> Answer {
-        Answer::Unavailable
+    /// The data folder, opened. The error is a translated sentence.
+    pub fn store(&self) -> Result<Store, String> {
+        let home = self.home.as_deref().ok_or_else(|| self.lang.t("no-home"))?;
+        Store::open(home).map_err(|error| self.lang.store_error(&error))
+    }
+
+    fn usage(&self, key: &str) -> Exit {
+        self.screen.lock().failure(&self.lang.t(key));
+        Exit::Usage
     }
 }
 
 fn main() -> ExitCode {
+    // Before anything else: this process may be a helper of the sandbox.
+    if let Some(code) = vatra_sandbox::run_as_helper() {
+        return code;
+    }
     let args = match Args::try_parse() {
         Ok(args) => args,
-        Err(error) => {
-            let _ = error.print();
-            // `clap` would use 2, which means "waiting for approval" here.
-            return code(if error.use_stderr() { Exit::Usage } else { Exit::Done });
-        }
+        Err(error) => return code(refuse(&error)),
     };
-    code(run(&args).unwrap_or_else(|message| {
-        complain(&message);
-        Exit::Error
-    }))
+    let lang = lang::choose(args.options.lang, |name| env::var(name).ok());
+    let app = App::new(args.options, lang);
+    terminal::watch_interrupts();
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build();
+    code(match runtime {
+        Ok(runtime) => runtime.block_on(dispatch(&app, args.task, args.command)),
+        Err(error) => {
+            app.screen.lock().error(&error.to_string());
+            Exit::Error
+        }
+    })
+}
+
+/// Prints what `clap` has to say. A wrong line with `--key` may hold a key, so it is not repeated.
+fn refuse(error: &clap::Error) -> Exit {
+    if !error.use_stderr() {
+        let _ = error.print();
+        return Exit::Done;
+    }
+    if env::args_os().any(|arg| arg.to_string_lossy().starts_with("--key")) {
+        let app_lang = Lang::new(lang::choose(None, |name| env::var(name).ok()));
+        let mut stderr = std::io::stderr();
+        let _ = std::io::Write::write_all(&mut stderr, format!("{}\n", app_lang.t("usage-key")).as_bytes());
+    } else {
+        let _ = error.print();
+    }
+    // `clap` would use 2, which means "waiting for approval" here.
+    Exit::Usage
 }
 
 fn code(exit: Exit) -> ExitCode {
     ExitCode::from(exit as u8)
 }
 
-fn run(args: &Args) -> Result<Exit, String> {
-    let folder = env::current_dir().map_err(|error| error.to_string())?;
-    let workspace = Workspace::open(&folder).map_err(|error| error.to_string())?;
-    let runtime =
-        tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|error| error.to_string())?;
-    runtime.block_on(async {
-        let model = match args.port {
-            Some(port) => OpenAiChat::local(port).map_err(|error| error.to_string())?,
-            None => {
-                find_local().await.ok_or("No model is running on this computer. Start llama-server and try again.")?
-            }
-        };
-        let tools: Vec<Box<dyn Tool>> = vec![Box::new(Read)];
-        let agent =
-            Agent { model: &model, tools: &tools, workspace: &workspace, limits: Limits::default(), grade: Grade::B };
-        let mut renderer = Renderer::default();
-        let mut journal = Journal::in_memory();
-        Ok(agent.run(&args.task, &mut journal, &mut NobodyThere, &mut |event| renderer.show(&event)).await)
-    })
+async fn dispatch(app: &App, task: Option<String>, command: Option<Command>) -> Exit {
+    match (task, command) {
+        (Some(_), Some(_)) => app.usage("usage-task-and-command"),
+        (Some(task), None) if task == "-" => from_stdin(app).await,
+        (Some(task), None) if task.trim().is_empty() => app.usage("empty-task"),
+        (Some(task), None) => task::run(app, &task).await,
+        (None, None) => prompt(app).await,
+        (None, Some(command)) => match command {
+            Command::Approve { id } => task::approve(app, id.as_deref()).await,
+            Command::Undo { force } => commands::undo(app, force),
+            Command::Tasks => commands::tasks(app),
+            Command::Stop => commands::stop(app),
+            Command::Models { exam: true, .. } => commands::exam(app).await,
+            Command::Models { key: Some(provider), .. } => commands::set_key(app, &provider),
+            Command::Models { forget: Some(provider), .. } => commands::forget(app, &provider),
+            Command::Models { .. } => commands::models(app).await,
+            Command::Doctor => commands::doctor(app).await,
+            Command::Journal { command: JournalCommand::Verify { head } } => commands::verify(app, head.as_deref()),
+        },
+    }
+}
+
+async fn from_stdin(app: &App) -> Exit {
+    let mut task = String::new();
+    if let Err(error) = std::io::stdin().read_to_string(&mut task) {
+        app.screen.lock().error(&error.to_string());
+        return Exit::Error;
+    }
+    if task.trim().is_empty() {
+        return app.usage("empty-task");
+    }
+    task::run(app, task.trim()).await
+}
+
+/// Bare `vatra`: one task per line until an empty line or end of input.
+async fn prompt(app: &App) -> Exit {
+    if !terminal::can_ask() {
+        return app.usage("needs-terminal");
+    }
+    let mut last = Exit::Done;
+    loop {
+        terminal::reset_interrupt();
+        let mut keyboard = terminal::Tty;
+        keyboard.discard();
+        app.screen.lock().say(&app.lang.t("ask-task"));
+        let line = keyboard.read_line();
+        if terminal::interrupted() {
+            return Exit::Interrupted;
+        }
+        match line.as_deref().map(str::trim) {
+            Some(task) if !task.is_empty() => last = task::run(app, task).await,
+            _ => return last,
+        }
+    }
 }
