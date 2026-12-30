@@ -37,7 +37,7 @@ browser. `VATRA_SHOTS=<folder> bun run e2e` also saves pictures of the main scre
 
 ## What a gateway has to do
 
-- Serve the built app and the socket at `/ws` from one origin. The page allows no other connection.
+- Serve the built app and the socket at `/v1` from one origin. The page allows no other connection.
 - Refuse a socket whose `Origin` is not its own, and send `frame-ancestors 'none'` as a header.
 - Answer `attach` with the session's `welcome`, then the saved events after `after`, then live ones.
   The app treats events later than `welcome.info.changed_ms` as new and announces them.

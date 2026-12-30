@@ -23,8 +23,6 @@ use crate::{
 };
 
 const TICK: Duration = Duration::from_millis(100);
-/// Silence after which the saved history counts as read.
-const QUIET: Duration = Duration::from_millis(150);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Until {
@@ -109,8 +107,11 @@ impl Follower<'_> {
     /// What was saved before we came. An old question that was answered is not asked again.
     fn history(&self, all: bool) -> Vec<FromSession> {
         let mut past = Vec::new();
-        while let Ok(message) = self.events.recv_timeout(QUIET) {
-            past.push(message);
+        while let Ok(message) = self.events.recv() {
+            match message {
+                FromSession::Current => break,
+                message => past.push(message),
+            }
         }
         let event = |message: &FromSession| match message {
             FromSession::Event { event, .. } => Some(event.clone()),
@@ -137,7 +138,7 @@ impl Follower<'_> {
                 let text = self.app.lang.about("session-failed", "text", &why.to_string());
                 return self.app.screen.lock().failure(&text);
             }
-            FromSession::Welcome { .. } => return,
+            FromSession::Welcome { .. } | FromSession::Current => return,
         };
         match event {
             SessionEvent::State { state: new } => {

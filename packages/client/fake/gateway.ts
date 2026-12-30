@@ -192,6 +192,7 @@ export function startFake(options: FakeOptions = {}) {
       const event: SessionEvent = { type: "screen", cols: 80, rows: 24, data: encode(fake.screen) };
       send(socket, { type: "from", session: id, message: { type: "event", seq: null, at_ms: now(), event } });
     }
+    send(socket, { type: "from", session: id, message: { type: "current" } });
   }
 
   function receive(socket: Socket, message: ToGateway) {
@@ -234,7 +235,7 @@ export function startFake(options: FakeOptions = {}) {
     port: options.port ?? 0,
     fetch(request, server) {
       const path = new URL(request.url).pathname;
-      if (path === "/ws") {
+      if (path === "/v1") {
         return server.upgrade(request, { data: { entered: false, attached: new Set<string>() } }) ? undefined : new Response(null, { status: 400 });
       }
       if (options.testControls && path === "/__test/reset" && request.method === "POST") {
@@ -254,7 +255,7 @@ export function startFake(options: FakeOptions = {}) {
   });
 
   return {
-    url: `ws://127.0.0.1:${server.port}/ws`,
+    url: `ws://127.0.0.1:${server.port}/v1`,
     port: server.port,
     received,
     emit,

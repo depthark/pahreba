@@ -6,4 +6,4 @@ import type { SessionInfo } from "./SessionInfo";
 /**
  * From a session to a client.
  */
-export type FromSession = { "type": "welcome", v: number, info: SessionInfo, } | { "type": "event", seq: number | null, at_ms: number, event: SessionEvent, } | { "type": "refused", why: Refusal, };
+export type FromSession = { "type": "welcome", v: number, info: SessionInfo, } | { "type": "event", seq: number | null, at_ms: number, event: SessionEvent, } | { "type": "current" } | { "type": "refused", why: Refusal, };
