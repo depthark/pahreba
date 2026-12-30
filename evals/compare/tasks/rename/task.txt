@@ -1,0 +1,1 @@
+Rename the function calc to area everywhere in this folder.

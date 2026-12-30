@@ -2302,6 +2302,7 @@ dependencies = [
 name = "vatra-evals"
 version = "0.1.0"
 dependencies = [
+ "clap",
  "serde",
  "serde_json",
  "tempfile",
@@ -2310,6 +2311,7 @@ dependencies = [
  "vatra-core",
  "vatra-guard",
  "vatra-models",
+ "vatra-sandbox",
 ]
 
 [[package]]

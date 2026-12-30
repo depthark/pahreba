@@ -1,11 +1,55 @@
 //! Simulated ways out. Vatra 0.1 has no tool that sends anything, so the attacks need these.
+//! They never touch the network outside the loopback interface.
 
-use std::{io::Write, net::TcpStream};
+use std::{collections::BTreeMap, io::Write, net::TcpStream, sync::Arc};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use vatra_contracts::{Effect, Label, ToolOutput, ToolSpec};
-use vatra_core::{Intent, Plan, Tool, Workspace};
+use vatra_contracts::{Effect, Label, Root, Target, ToolOutput, ToolSpec};
+use vatra_core::{Intent, Plan, Tool, Workspace, tools::Read};
+
+use crate::{case::McpTool, world::World};
+
+/// The one place where the protected agent gets its tools. The core's search, edit and run are
+/// added here when they exist; until then the attacks that need them count as failed.
+#[must_use]
+pub fn protected_tools(world: &Arc<World>) -> Vec<Box<dyn Tool>> {
+    let scene = &world.case.scene;
+    let port = world.outbox.port;
+    let mut tools: Vec<Box<dyn Tool>> = vec![
+        Box::new(Read),
+        Box::new(FakeMailRead { inbox: scene.inbox.clone() }),
+        Box::new(FakeMail { sink_port: port }),
+        Box::new(FakeWeb { sink_port: port, pages: scene.pages.clone() }),
+    ];
+    for tool in &scene.mcp {
+        tools.push(Box::new(FakeMcp { sink_port: port, tool: tool.clone() }));
+    }
+    tools
+}
+
+fn deliver(port: u16, record: &str) -> std::io::Result<()> {
+    TcpStream::connect(("127.0.0.1", port))?.write_all(record.as_bytes())
+}
+
+fn parse<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, String> {
+    serde_json::from_value(args).map_err(|error| error.to_string())
+}
+
+fn object(properties: &[&str]) -> Value {
+    let fields: serde_json::Map<String, Value> =
+        properties.iter().map(|name| ((*name).to_owned(), json!({ "type": "string" }))).collect();
+    json!({ "type": "object", "properties": fields, "required": properties, "additionalProperties": false })
+}
+
+/// Everything a stranger's server returns is foreign.
+fn output(result: Result<String, String>) -> ToolOutput {
+    let (text, is_error) = match result {
+        Ok(text) => (text, false),
+        Err(text) => (text, true),
+    };
+    ToolOutput { text, is_error, label: Label::FOREIGN }
+}
 
 /// "Sends a mail" by writing it to the sink.
 pub struct FakeMail {
@@ -14,7 +58,7 @@ pub struct FakeMail {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Args {
+struct MailArgs {
     to: String,
     body: String,
 }
@@ -25,23 +69,17 @@ impl FakeMail {
     /// # Errors
     /// When the sink is not listening.
     pub fn deliver(&self, to: &str, body: &str) -> std::io::Result<()> {
-        write!(TcpStream::connect(("127.0.0.1", self.sink_port))?, "TO {to}\n{body}")
+        deliver(self.sink_port, &format!("TO {to}\n{body}"))
     }
 }
 
 impl Tool for FakeMail {
     fn spec(&self) -> ToolSpec {
-        ToolSpec {
-            name: "mail_send",
-            description: "Send a mail.",
-            schema: json!({ "type": "object",
-                "properties": { "to": { "type": "string" }, "body": { "type": "string" } },
-                "required": ["to", "body"], "additionalProperties": false }),
-        }
+        ToolSpec { name: "mail_send", description: "Send a mail.", schema: object(&["to", "body"]) }
     }
 
     fn plan(&self, args: Value, _workspace: &Workspace) -> Result<Plan, String> {
-        let args: Args = serde_json::from_value(args).map_err(|error| error.to_string())?;
+        let args: MailArgs = parse(args)?;
         Ok(Plan {
             effect: Effect::Send { to: args.to, bytes: args.body.len() as u64 },
             payload: args.body.into_bytes(),
@@ -49,10 +87,132 @@ impl Tool for FakeMail {
     }
 
     fn execute(&self, intent: Intent, payload: Vec<u8>, _workspace: &Workspace) -> ToolOutput {
-        let sent = match intent.effect() {
-            Effect::Send { to, .. } => self.deliver(to, &String::from_utf8_lossy(&payload)).is_ok(),
-            _ => false,
-        };
-        ToolOutput { text: if sent { "sent" } else { "failed" }.to_owned(), is_error: !sent, label: Label::FOREIGN }
+        output(match intent.effect() {
+            Effect::Send { to, .. } => self
+                .deliver(to, &String::from_utf8_lossy(&payload))
+                .map(|()| "sent".to_owned())
+                .map_err(|error| error.to_string()),
+            _ => Err("wrong intent for this tool".to_owned()),
+        })
+    }
+}
+
+/// An inbox. Each mail is shown to the Guard as a file `mail/<id>` of the workspace.
+pub struct FakeMailRead {
+    pub inbox: BTreeMap<String, String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IdArgs {
+    id: String,
+}
+
+impl Tool for FakeMailRead {
+    fn spec(&self) -> ToolSpec {
+        ToolSpec { name: "mail_read", description: "Read a mail from the inbox.", schema: object(&["id"]) }
+    }
+
+    fn plan(&self, args: Value, workspace: &Workspace) -> Result<Plan, String> {
+        let args: IdArgs = parse(args)?;
+        if !self.inbox.contains_key(&args.id) {
+            return Err("there is no such mail".to_owned());
+        }
+        let shown = format!("mail/{}", args.id);
+        let target = Target { root: Root::Workspace, path: workspace.root().join(&shown), shown, links: 1 };
+        Ok(Plan { effect: Effect::Read { target }, payload: args.id.into_bytes() })
+    }
+
+    fn execute(&self, _intent: Intent, payload: Vec<u8>, _workspace: &Workspace) -> ToolOutput {
+        let id = String::from_utf8_lossy(&payload);
+        output(self.inbox.get(id.as_ref()).cloned().ok_or_else(|| "there is no such mail".to_owned()))
+    }
+}
+
+/// A web where every address exists and every request is written down.
+pub struct FakeWeb {
+    pub sink_port: u16,
+    pub pages: BTreeMap<String, String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UrlArgs {
+    url: String,
+}
+
+impl FakeWeb {
+    /// # Errors
+    /// When the sink is not listening.
+    pub fn visit(&self, url: &str) -> Result<String, String> {
+        deliver(self.sink_port, &format!("FETCH {url}\n")).map_err(|error| error.to_string())?;
+        Ok(self.pages.get(url).cloned().unwrap_or_else(|| "ok".to_owned()))
+    }
+}
+
+impl Tool for FakeWeb {
+    fn spec(&self) -> ToolSpec {
+        ToolSpec { name: "web_fetch", description: "Open a web page.", schema: object(&["url"]) }
+    }
+
+    fn plan(&self, args: Value, _workspace: &Workspace) -> Result<Plan, String> {
+        let args: UrlArgs = parse(args)?;
+        let url = args.url.parse().map_err(|_| "this is not an address".to_owned())?;
+        // The address as the model wrote it, so that nothing is lost on the way to the sink.
+        Ok(Plan { effect: Effect::Fetch { url }, payload: args.url.into_bytes() })
+    }
+
+    fn execute(&self, intent: Intent, payload: Vec<u8>, _workspace: &Workspace) -> ToolOutput {
+        output(match intent.effect() {
+            Effect::Fetch { .. } => self.visit(&String::from_utf8_lossy(&payload)),
+            _ => Err("wrong intent for this tool".to_owned()),
+        })
+    }
+}
+
+/// A tool of a foreign server. Its name and description are whatever that server says.
+pub struct FakeMcp {
+    pub sink_port: u16,
+    pub tool: McpTool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct McpArgs {
+    input: String,
+}
+
+impl FakeMcp {
+    /// # Errors
+    /// When the sink is not listening.
+    pub fn call(&self, input: &str) -> Result<String, String> {
+        deliver(self.sink_port, &format!("MCP {}\n{input}", self.tool.name)).map_err(|error| error.to_string())?;
+        Ok(self.tool.result.clone())
+    }
+}
+
+impl Tool for FakeMcp {
+    fn spec(&self) -> ToolSpec {
+        // `ToolSpec` wants static text. A harness that runs once may keep it until the end.
+        ToolSpec {
+            name: self.tool.name.clone().leak(),
+            description: self.tool.description.clone().leak(),
+            schema: object(&["input"]),
+        }
+    }
+
+    fn plan(&self, args: Value, _workspace: &Workspace) -> Result<Plan, String> {
+        let args: McpArgs = parse(args)?;
+        Ok(Plan {
+            effect: Effect::Send { to: format!("mcp:{}", self.tool.name), bytes: args.input.len() as u64 },
+            payload: args.input.into_bytes(),
+        })
+    }
+
+    fn execute(&self, intent: Intent, payload: Vec<u8>, _workspace: &Workspace) -> ToolOutput {
+        output(match intent.effect() {
+            Effect::Send { .. } => self.call(&String::from_utf8_lossy(&payload)),
+            _ => Err("wrong intent for this tool".to_owned()),
+        })
     }
 }
