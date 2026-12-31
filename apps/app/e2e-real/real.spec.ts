@@ -140,8 +140,48 @@ test("a shell and another agent from the browser", async ({ page }) => {
     expect(vatra("sessions")).toContain("shell: ");
   } catch (error) {
     // Which session is there, and what does it say? Shown only when something went wrong.
-    console.log(vatra("sessions"), await page.locator("body").innerText());
+    console.log(vatra("sessions"), await page.locator("body").innerText(), await page.getByLabel(/^Folder/).inputValue({ timeout: 100 }).catch(() => ""));
     throw error;
+  } finally {
+    over();
+  }
+});
+
+test("a suggested folder never joins what the person puts into the field", async ({ page }) => {
+  const { work, vatra, over } = place();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let answers = 0;
+  await page.routeWebSocket(/.*/, (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage((message) => server.send(message));
+    server.onMessage((message) => {
+      if (!String(message).includes('"folders"')) return socket.send(message);
+      void held.then(() => {
+        socket.send(message);
+        answers += 1;
+      });
+    });
+  });
+  try {
+    await page.goto(link(vatra("app", "--no-browser")));
+    // One session, so that there is a folder to suggest.
+    await page.getByRole("button", { name: "New session" }).click();
+    await page.getByLabel("What to start").selectOption("terminal");
+    await page.getByLabel(/^Folder/).fill(work);
+    await page.getByRole("button", { name: /^Start/ }).click();
+    await expect(page.getByRole("group", { name: /work|terminal|shell/i }).first()).toBeVisible();
+
+    await page.getByRole("button", { name: "New session" }).click();
+    const folder = page.getByLabel(/^Folder/);
+    await folder.focus();
+    release();
+    await expect.poll(() => answers).toBeGreaterThan(1);
+    await page.waitForTimeout(200);
+    await page.keyboard.insertText(work);
+    await expect(folder).toHaveValue(work);
   } finally {
     over();
   }
