@@ -1,0 +1,41 @@
+diff --git a/crates/vatra-core/tests/review2.rs b/crates/vatra-core/tests/review2.rs
+new file mode 100644
+index 0000000..5a264ee
+--- /dev/null
++++ b/crates/vatra-core/tests/review2.rs
+@@ -0,0 +1,35 @@
++//! Findings of the second evaluation round (docs/crisp/0.1/4-review.md). Each test fails today.
++#![cfg(unix)]
++#![allow(clippy::unwrap_used, reason = "a failed step must fail the test")]
++
++mod common;
++
++use std::{fs, time::SystemTime};
++
++use common::*;
++use serde_json::json;
++use vatra_contracts::Answer;
++use vatra_core::Journal;
++
++/// In a project too large for undo, git objects are not saved. A new time stamp on a pack (git
++/// does that itself when it writes an object that exists) makes the check move the pack away,
++/// and it cannot be put back.
++#[test]
++#[ignore = "4-review finding: fails today"]
++fn a_pack_with_a_new_time_stamp_stays_in_the_repository() {
++    let pack = ".git/objects/pack/pack-1.pack";
++    let (_dir, ws) = folder(&[(pack, "the history of the project"), (".git/HEAD", "ref: refs/heads/main\n")]);
++    // Over the size limit for undo, without using the disk.
++    fs::File::create(ws.root().join("big.bin")).unwrap().set_len(600 << 20).unwrap();
++    let tools = tools(&ws, move |_, root| {
++        let file = fs::File::options().write(true).open(root.join(pack)).unwrap();
++        file.set_modified(SystemTime::now()).unwrap();
++        (0, String::new())
++    });
++    let model = FakeModel::turns(vec![vec![call("run", json!({ "command": "x" }))]]);
++    let mut setup = Setup::new(&model, &tools, &ws);
++    setup.answer = Answer::Approved;
++    let got = setup.run("go", &mut Journal::in_memory());
++    assert_eq!(got.asked.len(), 1, "the command ran without undo");
++    assert!(ws.root().join(pack).exists(), "the pack was taken out of the repository\n{}", got.notices());
++}
