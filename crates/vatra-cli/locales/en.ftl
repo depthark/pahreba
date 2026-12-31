@@ -214,6 +214,8 @@ notice-runs-later = { $n ->
    *[other] { $n } changed files run code when you build, install or open the project. Read them first, for example: { $files }
 }
 failure-folder-busy = another task is working in this folder; wait until it ends or stop it with: vatra stop
+busy-waiting = session { $name } is working in this folder and waits for you. To answer: vatra attach { $handle }. To stop only it: vatra end { $handle }
+busy-working = session { $name } is working in this folder. To watch: vatra attach { $handle }. To stop only it: vatra end { $handle }
 failure-limit = the task reached its limit: { $limit }
 failure-repeating = the model keeps asking for the same thing
 failure-answer-too-long = the answer is longer than the limit

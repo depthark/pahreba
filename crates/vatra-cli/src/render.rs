@@ -27,6 +27,9 @@ pub enum Level {
     Verbose,
 }
 
+/// The sentence about a busy folder, or `None` when no session holds it.
+pub type Holder = Box<dyn Fn() -> Option<String> + Send>;
+
 pub struct Streams {
     pub out: Box<dyn Write + Send>,
     pub err: Box<dyn Write + Send>,
@@ -49,6 +52,8 @@ pub struct Renderer {
     line_open: bool,
     out_is_file: bool,
     width: fn() -> usize,
+    /// Says which session holds the folder, when one does.
+    holder: Option<Holder>,
     /// The model has said something in this task.
     answered: bool,
     /// A refusal was announced at the question, and its event is still to come.
@@ -87,6 +92,7 @@ impl Renderer {
             line_open: false,
             out_is_file: false,
             width: || 80,
+            holder: None,
             answered: true,
             unsaid_denial: false,
             refused: false,
@@ -96,6 +102,16 @@ impl Renderer {
     /// The terminal's width, asked again for every answer line.
     pub fn set_width(&mut self, width: fn() -> usize) {
         self.width = width;
+    }
+
+    pub fn set_holder(&mut self, holder: Holder) {
+        self.holder = Some(holder);
+    }
+
+    /// Who holds the folder, said in place of the general advice.
+    pub fn busy(&self) -> String {
+        let said = self.holder.as_ref().and_then(|holder| holder());
+        said.unwrap_or_else(|| self.lang.t("failure-folder-busy"))
     }
 
     /// Standard output is a file of its own, which nothing else may write into.
@@ -311,7 +327,10 @@ impl Renderer {
                 lang.with("step-denied", &[("step", Arg::Text(&step)), ("reason", Arg::Text(&reason))])
             }),
             UiEvent::Notice { notice, .. } => Some(lang.with("note", &[("text", Arg::Text(&lang.notice(notice)))])),
-            UiEvent::Error { failure, .. } => Some(lang.with("error", &[("text", Arg::Text(&lang.failure(failure)))])),
+            UiEvent::Error { failure, .. } => {
+                let text = if matches!(failure, Failure::FolderBusy) { self.busy() } else { lang.failure(failure) };
+                Some(lang.with("error", &[("text", Arg::Text(&text))]))
+            }
             UiEvent::Finished { exit } => match exit {
                 Exit::Done => normal.then(|| lang.t("done")),
                 Exit::Denied => Some(lang.t("done-refused")),

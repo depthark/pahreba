@@ -224,6 +224,8 @@ notice-runs-later = { $n ->
    *[other] { $n } změněných souborů spouští kód, když projekt sestavíte, nainstalujete nebo otevřete. Nejdřív si je přečtěte, například: { $files }
 }
 failure-folder-busy = v této složce pracuje jiná úloha; počkejte, až skončí, nebo ji zastavte příkazem: vatra stop
+busy-waiting = v této složce pracuje relace { $name } a čeká na vás. Odpovědět: vatra attach { $handle }. Zastavit jen ji: vatra end { $handle }
+busy-working = v této složce pracuje relace { $name }. Sledovat: vatra attach { $handle }. Zastavit jen ji: vatra end { $handle }
 failure-limit = úloha dosáhla limitu: { $limit }
 failure-repeating = model stále žádá totéž
 failure-answer-too-long = odpověď je delší než limit

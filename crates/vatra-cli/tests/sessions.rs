@@ -221,3 +221,38 @@ fn a_session_that_cannot_work_says_why() {
     assert_eq!(call(&setup, &["sessions"]).out, "");
     assert_eq!(call(&setup, &["say", "none", "hello"]).code, Some(1));
 }
+
+#[test]
+fn a_waiting_question_names_the_session_that_holds_the_folder() {
+    let setup = Setup::new();
+    let path = setup.outside.path().join("other.txt");
+    std::fs::write(setup.folder.path().join("notes.txt"), "one\n").unwrap();
+    let server = FakeServer::start(vec![
+        Turn::Call { tool: "edit", args: json!({ "path": "notes.txt", "old": "one", "new": "two" }) },
+        Turn::Say("Changed.".into()),
+        Turn::Call { tool: "read", args: json!({ "path": path }) },
+        Turn::Say("Never.".into()),
+        Turn::Say("Never.".into()),
+    ]);
+    let port = server.port.to_string();
+    // Something to take back, from before.
+    assert_eq!(call(&setup, &["--port", &port, "change it"]).code, Some(0));
+    let started = call(&setup, &["--port", &port, "start", "read it", "--name", "holder"]);
+    assert_eq!(started.code, Some(0), "{}", started.err);
+    wait_until(&setup, "needs your decision");
+    let advice = "session holder is working in this folder and waits for you. To answer: vatra attach holder. \
+                  To stop only it: vatra end holder";
+
+    let second = call(&setup, &["--port", &port, "start", "another", "--name", "late"]);
+    assert_eq!(second.code, Some(1), "{}{}", second.out, second.err);
+    assert!(second.err.contains(advice) && !second.out.contains("Working in the background"), "{}", second.err);
+    assert_eq!(call(&setup, &["sessions"]).out.lines().count(), 1, "nothing is left of the second");
+
+    let piped = call(&setup, &["--port", &port, "a task here"]);
+    assert_eq!(piped.code, Some(1), "{}", piped.err);
+    assert!(piped.err.contains(advice), "{}", piped.err);
+
+    let undo = call(&setup, &["undo"]);
+    assert_eq!(undo.code, Some(1), "{}{}", undo.out, undo.err);
+    assert!(undo.err.contains(advice), "{}", undo.err);
+}

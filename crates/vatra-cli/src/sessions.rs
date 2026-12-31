@@ -1,19 +1,24 @@
 //! The commands for sessions: start, sessions, attach, say, end.
 
-use std::{path::PathBuf, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, mpsc},
+    thread,
+    time::{Duration, Instant},
+};
 
 use serde_json::json;
 use vatra_contracts::{
-    Exit, SessionInfo, SessionKind, SessionState,
+    Exit, Failure, SessionEvent, SessionInfo, SessionKind, SessionState, UiEvent,
     gateway::Start,
-    session::{ToSession, When},
+    session::{FromSession, ToSession, When},
 };
 
 use crate::{
     App,
     args::ModelChoice,
     follow::{Until, follow},
-    lang::Arg,
+    lang::{Arg, Lang},
     launch::{Order, launch, sessions},
     safe::safe,
     session_guest,
@@ -36,6 +41,90 @@ pub fn task_order(app: &App, text: &str) -> Order {
     Order::new(app, Start::Task { text: text.to_owned(), model }, here())
 }
 
+/// How a command names a session: by its name when that is safe to paste into a shell, else by its id.
+fn handle(info: &SessionInfo) -> String {
+    let plain = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | ' ');
+    let name = &info.name;
+    if name.is_empty() || name.starts_with(['-', ' ']) || !name.chars().all(plain) {
+        info.id.clone()
+    } else if name.contains(' ') {
+        format!("\"{name}\"")
+    } else {
+        name.clone()
+    }
+}
+
+/// The session whose task works in `folder`, above it or below it. `own` is the one that asks.
+fn holder(sessions: &Path, folder: &Path, own: Option<&str>) -> Option<SessionInfo> {
+    let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let folder = real(folder);
+    let mut held: Vec<_> = vatra_host::list(sessions).ok()?;
+    held.retain(|info| {
+        let other = real(Path::new(&info.folder));
+        info.kind == SessionKind::Task
+            && matches!(info.state, SessionState::Working | SessionState::Blocked)
+            && own != Some(info.id.as_str())
+            && (other.starts_with(&folder) || folder.starts_with(&other))
+    });
+    // The one that waits for the person is the one they can do something about.
+    held.sort_by_key(|info| info.state != SessionState::Blocked);
+    held.into_iter().next()
+}
+
+fn busy_text(lang: &Lang, info: &SessionInfo) -> String {
+    let key = if info.state == SessionState::Blocked { "busy-waiting" } else { "busy-working" };
+    let (name, handle) = (safe(&info.name, false), safe(&handle(info), false));
+    lang.with(key, &[("name", Arg::Text(&name)), ("handle", Arg::Text(&handle))])
+}
+
+/// Lets the screen name the session that holds `folder`.
+pub fn name_holder(app: &App, folder: PathBuf, own: Option<String>) {
+    let (Ok(all), lang) = (sessions(app), Arc::clone(&app.lang)) else { return };
+    let found = move || holder(&all, &folder, own.as_deref()).map(|info| busy_text(&lang, &info));
+    app.screen.lock().set_holder(Box::new(found));
+}
+
+/// How long `start` waits to learn whether the folder is free.
+const BEGINS: Duration = Duration::from_secs(10);
+
+/// Whether the new session could not begin because another task works in the folder.
+fn held_off(app: &App, info: &SessionInfo) -> bool {
+    let Ok(folder) = sessions(app) else { return false };
+    let Ok(mut connection) = vatra_host::connect(&folder, &info.id, None) else { return false };
+    let (send, events) = mpsc::channel();
+    // Reading blocks. The thread ends with this process or with the session.
+    thread::spawn(move || {
+        while let Ok(Some(message)) = connection.recv() {
+            if send.send(message).is_err() {
+                return;
+            }
+        }
+    });
+    let deadline = Instant::now() + BEGINS;
+    while let Ok(message) = events.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        let FromSession::Event { event, .. } = message else { continue };
+        match *event {
+            SessionEvent::Task { event: UiEvent::Error { failure: Failure::FolderBusy, .. } } => return true,
+            SessionEvent::Task { event: UiEvent::Started { .. } }
+            | SessionEvent::Vatra { .. }
+            | SessionEvent::Ended { .. } => break,
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Takes back a session that never began, and says why.
+fn never_began(app: &App, info: &SessionInfo) -> Exit {
+    if let Ok(folder) = sessions(app) {
+        // Nothing was done in it, so nothing is lost.
+        let _ = stop_one(&folder, info).and_then(|()| vatra_host::remove(&folder, &info.id));
+    }
+    name_holder(app, PathBuf::from(&info.folder), Some(info.id.clone()));
+    let message = app.screen.lock().busy();
+    failed(app, &message)
+}
+
 /// Starts work and leaves it alone.
 pub fn start(app: &App, text: &str, name: Option<String>, worktree: bool) -> Exit {
     if text.trim().is_empty() {
@@ -44,6 +133,7 @@ pub fn start(app: &App, text: &str, name: Option<String>, worktree: bool) -> Exi
     let mut order = task_order(app, text.trim());
     (order.name, order.worktree) = (name, worktree);
     match launch(app, order) {
+        Ok(info) if held_off(app, &info) => never_began(app, &info),
         Ok(info) => started(app, &info),
         Err(message) => failed(app, &message),
     }
@@ -266,7 +356,7 @@ pub fn end(app: &App, name: &str, remove: bool) -> Exit {
 }
 
 /// Asks a session to end and waits until it has.
-fn stop_one(folder: &std::path::Path, info: &SessionInfo) -> Result<(), vatra_host::Error> {
+fn stop_one(folder: &Path, info: &SessionInfo) -> Result<(), vatra_host::Error> {
     let connection = vatra_host::connect(folder, &info.id, Some(u64::MAX))?;
     connection.sender().send(&ToSession::Stop)?;
     for _ in 0..100 {
@@ -283,4 +373,26 @@ pub fn stop_all(app: &App) -> usize {
     let Some(folder) = sessions(app).ok().filter(|folder| folder.exists()) else { return 0 };
     let live = vatra_host::list(&folder).unwrap_or_default().into_iter().filter(|info| info.state.is_live());
     live.filter(|info| stop_one(&folder, info).is_ok()).count()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn named(name: &str) -> SessionInfo {
+        serde_json::from_value(json!({
+            "id": "0123456789", "name": name, "kind": "task", "folder": "/f",
+            "state": "idle", "started_ms": 0, "changed_ms": 0,
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_command_never_carries_a_name_that_a_shell_would_read() {
+        assert_eq!(handle(&named("fix")), "fix");
+        assert_eq!(handle(&named("fix the tests 2")), "\"fix the tests 2\"");
+        for name in ["$(rm x)", "a`b`", "a\"b", "a;b", "-rf", "a\nb", "a!b", ""] {
+            assert_eq!(handle(&named(name)), "0123456789", "{name}");
+        }
+    }
 }

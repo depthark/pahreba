@@ -36,6 +36,10 @@ pub fn undo(app: &App, force: bool) -> Exit {
     let report = app.store().and_then(|store| {
         let folder = std::env::current_dir().map_err(|error| safe(&error.to_string(), false))?;
         store.undo_last(&folder, force).map_err(|error| {
+            if matches!(error, StoreError::FolderBusy) {
+                crate::sessions::name_holder(app, folder.clone(), None);
+                return app.screen.lock().busy();
+            }
             let mut text = app.lang.store_error(&error);
             if matches!(error, StoreError::ChangedSince(_)) {
                 text = format!("{text}\n{}", app.lang.t("undo-force"));
