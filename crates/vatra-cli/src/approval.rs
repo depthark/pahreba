@@ -2,7 +2,7 @@
 
 use std::{path::Path, sync::Arc};
 
-use vatra_contracts::{Answer, ApprovalRequest, Approver, Effect, NetRequest, Preview};
+use vatra_contracts::{Answer, ApprovalRequest, Approver, Effect, NetRequest, Preview, Target};
 use vatra_guard::StopFlag;
 
 use crate::{
@@ -26,6 +26,10 @@ pub trait Keyboard {
     fn discard(&mut self);
     /// One line without its end. `None` for end of input or Ctrl-C.
     fn read_line(&mut self) -> Option<String>;
+    /// The question was answered somewhere else while this person was asked.
+    fn withdrawn(&self) -> bool {
+        false
+    }
 }
 
 enum Value {
@@ -49,14 +53,21 @@ impl Request {
         let own = |key: &str| Value::Own(lang.t(key));
         let path = |path: &Path| Value::Foreign(path.to_string_lossy().into_owned());
         let foreign = |text: &str| Value::Foreign(text.to_owned());
+        // The name that was asked for, and the real one when a link makes them differ.
+        let named = |key: &str, target: &Target| match target.asked.as_deref() {
+            Some(asked) => vec![field(key, foreign(asked)), field("field-real", path(&target.path))],
+            None => vec![field(key, path(&target.path))],
+        };
 
         let (intro, mut fields, verb) = match &request.effect {
             Effect::Read { target } => {
-                let fields = vec![field("field-file", path(&target.path)), field("field-data", own("data-nothing"))];
+                let mut fields = named("field-file", target);
+                fields.push(field("field-data", own("data-nothing")));
                 ("wants-read", fields, "word-allow")
             }
             Effect::Search { target } => {
-                let fields = vec![field("field-folder", path(&target.path)), field("field-data", own("data-nothing"))];
+                let mut fields = named("field-folder", target);
+                fields.push(field("field-data", own("data-nothing")));
                 ("wants-search", fields, "word-allow")
             }
             Effect::Edit { target, added, removed, .. } => {
@@ -64,8 +75,8 @@ impl Request {
                     "change-lines",
                     &[("added", Arg::Number(u64::from(*added))), ("removed", Arg::Number(u64::from(*removed)))],
                 );
-                let mut fields =
-                    vec![field("field-file", path(&target.path)), field("field-change", Value::Own(change))];
+                let mut fields = named("field-file", target);
+                fields.push(field("field-change", Value::Own(change)));
                 for (key, text) in [("field-removes", &preview.removed), ("field-adds", &preview.added)] {
                     if !text.is_empty() {
                         fields.push(field(key, foreign(text)));
@@ -118,6 +129,16 @@ impl Request {
         // Something that can be undone needs `yes`; the rest needs the verb.
         let (word, also) = if request.reversible { ("word-yes", Some("word-yes-also")) } else { (verb, None) };
         Self { intro: lang.t(intro), fields, word, also }
+    }
+
+    /// A question of another agent. All of it is the agent's text; Vatra only passes it on.
+    fn of_guest(title: &str, detail: &str, lang: &Lang) -> Self {
+        let mut fields = vec![(lang.t("field-guest-step"), Value::Foreign(title.to_owned()))];
+        if !detail.trim().is_empty() {
+            fields.push((lang.t("field-guest-detail"), Value::Foreign(detail.to_owned())));
+        }
+        fields.push((lang.t("field-why"), Value::Own(lang.t("reason-guest"))));
+        Self { intro: lang.t("guest-asks"), fields, word: "word-allow", also: None }
     }
 
     fn cut(&self) -> bool {
@@ -253,7 +274,7 @@ fn dialog(request: &Request, lang: &Lang, keyboard: &mut dyn Keyboard, say: &mut
         say(&lang.with(if read_all { "prompt" } else { "prompt-cut" }, &args));
 
         let Some(line) = keyboard.read_line() else {
-            say(&lang.t("no-answer"));
+            say(&lang.t(if keyboard.withdrawn() { "answered-elsewhere" } else { "no-answer" }));
             return false;
         };
         let typed = plain(&line.trim().to_lowercase());
@@ -288,11 +309,20 @@ pub struct TerminalApprover<K> {
 
 impl<K: Keyboard> Approver for TerminalApprover<K> {
     fn ask(&mut self, request: &ApprovalRequest, preview: &Preview) -> Answer {
+        self.put(&Request::new(request, preview, &self.lang))
+    }
+}
+
+impl<K: Keyboard> TerminalApprover<K> {
+    pub fn ask_for_guest(&mut self, title: &str, detail: &str) -> Answer {
+        self.put(&Request::of_guest(title, detail, &self.lang))
+    }
+
+    fn put(&mut self, request: &Request) -> Answer {
         if self.stop.is_stopped() {
             return Answer::Refused;
         }
         let lang = &self.lang;
-        let request = Request::new(request, preview, lang);
         let screen = &self.screen;
         let mut say = |line: &str| screen.lock().say(line);
         screen.lock().set_waiting(true);
@@ -317,7 +347,7 @@ impl<K: Keyboard> Approver for TerminalApprover<K> {
                     screen.lock().bell();
                 }
                 request.lines(lang).iter().for_each(|line| say(line));
-                if dialog(&request, lang, keyboard, &mut say) {
+                if dialog(request, lang, keyboard, &mut say) {
                     Answer::Approved
                 } else {
                     // The dialog has said it; the events that follow do not say it again.
@@ -369,7 +399,7 @@ mod tests {
     }
 
     fn target(root: Root, path: &str) -> Target {
-        Target { root, path: PathBuf::from(path), shown: path.into(), links: 1 }
+        Target { root, path: PathBuf::from(path), shown: path.into(), asked: None, links: 1 }
     }
 
     fn command(command: &str) -> ApprovalRequest {

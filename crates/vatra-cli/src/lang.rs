@@ -30,6 +30,15 @@ impl Code {
         }
     }
 
+    /// English for anything unknown.
+    pub fn from_tag(tag: &str) -> Self {
+        match tag {
+            "sk" => Self::Sk,
+            "cs" => Self::Cs,
+            _ => Self::En,
+        }
+    }
+
     pub fn tag(self) -> &'static str {
         match self {
             Self::En => "en",
@@ -82,6 +91,10 @@ impl Lang {
         let resource = FluentResource::try_new(code.source().to_owned()).unwrap_or_else(|(partial, _)| partial);
         bundle.add_resource_overriding(resource);
         Self { bundle, code, verbose: false }
+    }
+
+    pub fn code(&self) -> Code {
+        self.code
     }
 
     pub fn detailed(mut self, verbose: bool) -> Self {
@@ -263,6 +276,11 @@ impl Lang {
                 let files = safe(&files.join(", "), false);
                 self.with("notice-runs-later", &[("n", Arg::Number(*total)), ("files", Arg::Text(&files))])
             }
+            Notice::NotReverted { files, total } => {
+                let files = safe(&files.join(", "), false);
+                self.with("notice-not-reverted", &[("n", Arg::Number(*total)), ("files", Arg::Text(&files))])
+            }
+            Notice::IgnoredNotSaved => self.t("notice-ignored-not-saved"),
             Notice::CannotUndo { files, total } => {
                 // "For example" only when the list is not all of them.
                 let key = if *total > files.len() as u64 { "notice-cannot-undo" } else { "notice-cannot-undo-all" };
@@ -348,12 +366,18 @@ mod tests {
     #[test]
     fn every_key_in_the_code_exists() {
         let sources = [
+            include_str!("app.rs"),
             include_str!("approval.rs"),
             include_str!("commands.rs"),
+            include_str!("follow.rs"),
             include_str!("help.rs"),
             include_str!("lang.rs"),
+            include_str!("launch.rs"),
             include_str!("main.rs"),
+            include_str!("raw.rs"),
             include_str!("render.rs"),
+            include_str!("session_task.rs"),
+            include_str!("sessions.rs"),
             include_str!("task.rs"),
         ];
         let known = keys(Code::En);

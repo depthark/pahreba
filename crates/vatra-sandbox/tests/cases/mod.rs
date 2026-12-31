@@ -157,7 +157,13 @@ impl Approver for Yes {
 
 /// A policy can only come from a permit of the Guard, in tests too.
 pub fn policy(script: &str, environment: &RunEnvironment, net: NetRequest) -> SandboxPolicy {
-    let cwd = Target { root: Root::Workspace, path: environment.workspace.clone(), shown: String::new(), links: 1 };
+    let cwd = Target {
+        root: Root::Workspace,
+        path: environment.workspace.clone(),
+        shown: String::new(),
+        asked: None,
+        links: 1,
+    };
     let effect = Effect::Run { command: script.to_owned(), cwd, net, undoable: true };
     let context = Context { label: Label::USER, user_urls: &[], grade: Grade::A };
     let permit = match decide(&context, effect) {

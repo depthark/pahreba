@@ -287,3 +287,93 @@ usage-other = Príkazový riadok nie je úplný alebo platný.
 usage-more = Pomoc zobrazí príkaz: vatra --help
 usage-mistyped = { $word } nie je príkaz. Mysleli ste: vatra { $command }
 usage-as-task = Ak chcete slovo poslať modelu ako úlohu, spustite: vatra -- { $word }
+notice-not-reverted = { $n ->
+    [one] { $n } zmena nebola vrátená. Skontrolujte ju, kým projekt otvoríte alebo zostavíte: { $files }
+    [few] { $n } zmeny neboli vrátené. Skontrolujte ich, kým projekt otvoríte alebo zostavíte, napríklad: { $files }
+   *[other] { $n } zmien nebolo vrátených. Skontrolujte ich, kým projekt otvoríte alebo zostavíte, napríklad: { $files }
+}
+notice-ignored-not-saved = Súbory, ktoré git ignoruje, sa neukladajú, takže ich zmeny sa nedajú vrátiť.
+undo-left-alone = Ponechané tak, lebo po prerušení sa na súbory gitu nesiaha: { $path }
+undo-kept = Odložené nabok: { $path }. Nájdete ho v priečinku { $folder }
+field-real = Skutočný súbor
+
+## Sessions
+session-started = Pracuje na pozadí: { $name }
+session-how-to = Sledovať: vatra attach. Všetky relácie: vatra sessions.
+session-not-started = prácu na pozadí sa nepodarilo spustiť
+session-failed = relácia neodpovedala podľa očakávania: { $text }
+session-goes-on = { $name } pokračuje na pozadí. Návrat: vatra attach
+session-over = Relácia sa skončila.
+session-earlier = Zobrazené od vašej poslednej správy. Celá história: vatra attach --all
+session-waits = Práca čaká na vaše rozhodnutie. Spustite v termináli: vatra approve
+answered-elsewhere = Na túto otázku už niekto odpovedal inde.
+session-line = { $name }: { $state }. { $kind }, priečinok { $folder }
+session-idle = čaká na správu
+session-working = pracuje
+session-blocked = potrebuje vaše rozhodnutie
+session-done = hotová
+session-error = skončila chybou
+session-lost = prerušená
+session-unknown = relácia s názvom { $name } neexistuje. Všetky relácie: vatra sessions
+session-ended = { $name } sa už skončila
+session-stopped = Zastavené: { $name }
+session-removed = Odstránené aj s históriou: { $name }
+no-sessions = Žiadne relácie. Novú spustíte takto: vatra start "čo treba urobiť"
+no-live-session = Nebeží žiadna relácia. Všetky relácie: vatra sessions
+message-sent = Odoslané do: { $name }
+kind-guest = agent { $agent }
+kind-terminal = terminál
+worktree-failed = kópiu projektu na vlastnej vetve sa nepodarilo vytvoriť: { $text }
+you-said = Vy: { $text }
+ask-next = Ďalšia správa? Prázdny riadok odíde, relácia pokračuje.
+guest-asks = Iný agent žiada o povolenie. Vatra nevie overiť, čo tvrdí.
+field-guest-step = Krok
+field-guest-detail = Podrobnosti
+reason-guest = agent sa pýta sám
+help-start = vatra start "úloha": urobí úlohu na pozadí
+help-name = --name slovo: názov relácie
+help-worktree = --worktree: na vlastnej vetve Gitu, v priečinku vedľa projektu
+help-sessions = vatra sessions: zoznam relácií
+help-attach = vatra attach [názov]: zobrazí reláciu; bez názvu tú, ktorá na vás čaká
+help-all = --all: celá história
+help-say = vatra say názov "správa": pošle správu relácii
+help-later = --later: až keď sa skončí súčasná práca
+help-end = vatra end názov: zastaví reláciu
+help-remove = --remove: odstráni aj jej históriu
+older-sessions = { $n ->
+    [one] { $n } staršia skončená relácia nie je zobrazená.
+    [few] { $n } staršie skončené relácie nie sú zobrazené.
+   *[other] { $n } starších skončených relácií nie je zobrazených.
+} Všetky: vatra sessions --all
+help-older = --all: aj staršie, ktoré sa už skončili
+terminal-needs-terminal = terminálová relácia sa dá zobraziť len v termináli na macOS alebo Linuxe
+terminal-how-to-leave = Odchod: Ctrl-B a potom D. Terminál pokračuje na pozadí.
+help-terminal = vatra terminal: shell, ktorý pokračuje aj po zavretí okna
+
+## App and devices
+app-opened = Aplikácia je otvorená v prehliadači. Adresa, platí raz: { $link }
+app-open-yourself = Otvorte túto adresu v prehliadači. Platí raz a desať minút: { $link }
+app-closed = Aplikácia je zatvorená. Relácie pokračujú.
+app-failed = aplikáciu sa nepodarilo spustiť alebo neodpovedala
+app-missing = tento program bol zostavený bez aplikácie. V priečinku Vatry spustite: bun install, bun run build a potom Vatru nainštalujte znova
+pair-link = Otvorte túto adresu na zariadení. Platí raz a desať minút: { $link }
+pair-code = Kód pre zariadenie. Platí raz a desať minút: { $code }
+pair-proxy = Vatra je dostupná len z tohto počítača, na porte { $port }. Pre telefón nechajte na tento port viesť vlastnú súkromnú sieť so šifrovaním, napríklad Tailscale Serve. Potom spustite: vatra pair telefon --host nazov.tohto.pocitaca
+pair-may-approve = Toto zariadenie smie odpovedať na otázky Strážcu a používať terminály.
+pair-may-not-approve = Toto zariadenie nesmie odpovedať na otázky Strážcu.
+pair-bad-host = toto nie je názov počítača: { $host }
+no-devices = Nie je pripojené žiadne zariadenie.
+device-line = { $name }: { $right }
+device-unknown = zariadenie s názvom { $name } neexistuje. Všetky: vatra devices
+device-removed = Odstránené a hneď odpojené: { $name }
+right-read = smie sa len pozerať
+right-work = smie spúšťať relácie a písať im
+right-approve = smie všetko, aj odpovedať Strážcovi
+help-app = vatra app: otvorí aplikáciu v prehliadači
+help-no-browser = --no-browser: len vypíše adresu
+help-close = --close: ukončí aplikáciu; relácie pokračujú
+help-pair = vatra pair názov: pripojí telefón alebo iný počítač
+help-may = --may read, work alebo approve: čo smie; bez voľby work
+help-host = --host názov: pod ním vedie váš HTTPS proxy na tento počítač
+help-devices = vatra devices: zoznam pripojených zariadení
+help-device-remove = --remove názov: odpojí zariadenie

@@ -12,6 +12,7 @@ use vatra_contracts::{
 use vatra_guard::{StopFlag, model_may_receive};
 
 use crate::{
+    act::WITHHELD,
     journal::{Journal, JournalError},
     tool::Tool,
     workspace::Workspace,
@@ -41,6 +42,21 @@ impl Default for Limits {
     }
 }
 
+/// Messages that the person sends while the agent works.
+pub trait Inbox {
+    /// Takes everything that has come since the last time.
+    fn take(&self) -> Vec<String>;
+}
+
+/// Nobody writes.
+pub struct NoInbox;
+
+impl Inbox for NoInbox {
+    fn take(&self) -> Vec<String> {
+        Vec::new()
+    }
+}
+
 pub struct Agent<'a> {
     pub model: &'a dyn Model,
     pub tools: &'a [Box<dyn Tool>],
@@ -49,6 +65,8 @@ pub struct Agent<'a> {
     pub grade: Grade,
     /// Checked before every step and every tool call.
     pub stop: StopFlag,
+    /// Read before every step.
+    pub inbox: &'a dyn Inbox,
 }
 
 /// State of a task. Everything in it can be rebuilt from the journal.
@@ -68,6 +86,10 @@ pub(crate) struct Task<'a> {
     pub last_call: (String, String, u32),
     /// Changed files that run code when the person builds or opens the project.
     pub runs_later: BTreeSet<String>,
+    /// The person was told that ignored files are not saved.
+    pub said_ignored: bool,
+    /// Messages of the person that the model has not seen yet.
+    pub unread: Vec<String>,
 }
 
 /// What happens with the task after a tool call.
@@ -130,6 +152,21 @@ impl<'a> Task<'a> {
             warned: [false; 3],
             last_call: Default::default(),
             runs_later: BTreeSet::new(),
+            said_ignored: false,
+            unread: Vec::new(),
+        }
+    }
+
+    /// Adds a message of the person. Models expect the two sides to take turns, so it joins results that
+    /// have not been answered yet.
+    pub(crate) fn said(&mut self, text: String) {
+        if !self.text.is_empty() {
+            self.text.push_str("\n\n");
+        }
+        self.text.push_str(&text);
+        match self.messages.last_mut() {
+            Some(last) if last.role == Role::User => last.blocks.push(Block::Text { text }),
+            _ => self.messages.push(user_message(text)),
         }
     }
 
@@ -211,6 +248,21 @@ impl Agent<'_> {
         }
     }
 
+    /// A new message in a task that ended or was interrupted. What the task read before still counts:
+    /// labels never get better. Limits start again.
+    pub async fn go_on(
+        &self,
+        text: &str,
+        journal: &mut Journal,
+        approver: &mut dyn Approver,
+        ui: &mut dyn FnMut(UiEvent),
+    ) -> Exit {
+        let mut state = Task::new(journal, approver, ui);
+        state.unread.push(text.to_owned());
+        let exit = self.pick_up(&mut state).await;
+        self.finish(&mut state, exit.and_then(|exit| exit.ok_or(Failure::NothingToContinue)))
+    }
+
     pub(crate) fn finish(&self, state: &mut Task<'_>, exit: Result<Exit, Failure>) -> Exit {
         let exit = match exit {
             Ok(exit) => exit,
@@ -275,6 +327,7 @@ impl Agent<'_> {
     pub(crate) async fn steps(&self, state: &mut Task<'_>, info: &ModelInfo) -> Result<Exit, Failure> {
         loop {
             self.check_stop()?;
+            self.read_inbox(state)?;
             let left = state.within(&self.limits)?;
             self.compact(state, info).await?;
             let answer = self.ask_model(state, info, left).await?;
@@ -284,12 +337,29 @@ impl Agent<'_> {
             state.messages.push(Message { role: Role::Assistant, blocks: answer.blocks });
             // Calls of an answer that did not end with "tool use" may be incomplete. They never run.
             if answer.stop != Stop::ToolUse || calls.is_empty() {
-                return self.end(state, &answer.stop);
+                let end = self.end(state, &answer.stop)?;
+                // A message that came during the last answer is still part of this work.
+                if self.read_inbox(state)? {
+                    continue;
+                }
+                return Ok(end);
             }
             if !self.act(state, &calls, Vec::new(), &[])? {
                 return Ok(Exit::AwaitingApproval);
             }
         }
+    }
+
+    /// Puts new messages of the person into the conversation. `false` when there are none.
+    fn read_inbox(&self, state: &mut Task<'_>) -> Result<bool, Failure> {
+        let mut new = std::mem::take(&mut state.unread);
+        new.extend(self.inbox.take());
+        for text in &new {
+            let text = state.journal.redact(text);
+            state.log(Record::UserInput { text: text.clone() })?;
+            state.said(text);
+        }
+        Ok(!new.is_empty())
     }
 
     pub(crate) fn end(&self, state: &Task<'_>, stop: &Stop) -> Result<Exit, Failure> {
@@ -393,11 +463,10 @@ fn clean(journal: &Journal, blocks: Vec<Block>) -> Vec<Block> {
         .into_iter()
         .filter_map(|block| match block {
             Block::Text { text } => Some(Block::Text { text: journal.redact(&text) }),
-            Block::ToolCall { id, name, args_json } => Some(Block::ToolCall {
-                id: journal.redact(&id),
-                name: journal.redact(&name),
-                args_json: journal.redact(&args_json),
-            }),
+            Block::ToolCall { id, name, args_json } => {
+                let args_json = if journal.redact(&args_json) == args_json { args_json } else { WITHHELD.to_owned() };
+                Some(Block::ToolCall { id: journal.redact(&id), name: journal.redact(&name), args_json })
+            }
             Block::ToolResult { call_id, content, is_error } => {
                 Some(Block::ToolResult { call_id, content: journal.redact(&content), is_error })
             }

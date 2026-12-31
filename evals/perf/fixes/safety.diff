@@ -1,0 +1,43 @@
+diff --git a/crates/vatra-core/src/snapshot.rs b/crates/vatra-core/src/snapshot.rs
+index e38cc52..df65f15 100644
+--- a/crates/vatra-core/src/snapshot.rs
++++ b/crates/vatra-core/src/snapshot.rs
+@@ -178,8 +178,12 @@ impl Walk<'_> {
+             let node = node_of(&full, &meta, ignored)?;
+             let is_folder = matches!(node.kind, Kind::Folder { .. });
+             self.tree.nodes.insert(path.clone(), node);
+-            if is_folder {
+-                self.folder(&path, ignored)?;
++            // FIX E: after a command, what cannot be listed must not stop the check of the rest.
++            if is_folder
++                && let Err(error) = self.folder(&path, ignored)
++                && self.collect
++            {
++                return Err(error);
+             }
+         }
+         Ok(())
+@@ -370,7 +374,8 @@ pub(crate) fn diff(root: &Path, skip: Option<&Path>, before: &Tree) -> io::Resul
+                 if let Kind::File { hash, .. } = &mut kind
+                     && !ignored
+                 {
+-                    *hash = Some(hash_anyway(&root.join(path))?);
++                    // FIX E: a file that cannot be read counts as changed, it does not stop the check.
++                    *hash = hash_anyway(&root.join(path)).ok();
+                 }
+                 Some(kind)
+             }
+diff --git a/crates/vatra-core/src/store.rs b/crates/vatra-core/src/store.rs
+index 945b09f..8f621dd 100644
+--- a/crates/vatra-core/src/store.rs
++++ b/crates/vatra-core/src/store.rs
+@@ -275,6 +275,9 @@ impl Store {
+             }
+             self.keep(set, &drifted, blobs)?;
+         }
++        // FIX F: undo never overwrites or removes a file without keeping a copy.
++        let all: Vec<String> = pending.iter().map(|change| change.path.clone()).collect();
++        self.keep(set, &all, blobs)?;
+         let (restored, removed, left) = snapshot::restore(root, &pending, blobs);
+         not_restored.extend(left);
+         Ok(Some(UndoReport { restored, removed, not_restored }))

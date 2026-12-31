@@ -9,9 +9,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use vatra_contracts::{Exit, Grade, Locality, Model, ModelInfo, Notice, Record, UiEvent};
+use vatra_contracts::{Approver, Exit, Grade, Locality, Model, ModelInfo, Notice, Record, UiEvent};
 use vatra_core::{
-    Agent, Journal, Limits, TaskState, Tool, Workspace, run_environment,
+    Agent, Inbox, Journal, Limits, NoInbox, TaskState, Tool, Workspace, run_environment,
     tools::{Edit, Read, Run, Search},
 };
 use vatra_guard::StopFlag;
@@ -87,11 +87,6 @@ impl Drop for Ticker {
 
 /// Runs the future to its end, or drops it when the task is stopped; then it gives `None`. Dropping
 /// cancels the request to the model.
-async fn unless_stopped(work: impl Future<Output = Exit>, stop: &StopFlag) -> Option<Exit> {
-    or_stopped(work, stop).await
-}
-
-/// The same for work of any kind.
 pub async fn or_stopped<T>(work: impl Future<Output = T>, stop: &StopFlag) -> Option<T> {
     let stopped = async {
         while !stop.is_stopped() {
@@ -109,13 +104,13 @@ fn new_journal(app: &App) -> Result<Journal, String> {
     app.store()?.new_task().map_err(|error| app.lang.store_error(&error))
 }
 
-struct Prepared {
-    model: Box<dyn Model>,
-    info: ModelInfo,
-    workspace: Workspace,
+pub struct Prepared {
+    pub model: Box<dyn Model>,
+    pub info: ModelInfo,
+    pub workspace: Workspace,
 }
 
-async fn prepare(app: &App, choice: &ModelChoice, folder: &Path) -> Result<Prepared, String> {
+pub async fn prepare(app: &App, choice: &ModelChoice, folder: &Path) -> Result<Prepared, String> {
     let lang = &app.lang;
     let workspace =
         Workspace::open(folder).map_err(|error| lang.detail(lang.t("folder-unusable"), &error.to_string()))?;
@@ -124,23 +119,64 @@ async fn prepare(app: &App, choice: &ModelChoice, folder: &Path) -> Result<Prepa
 }
 
 /// What to do with the journal once everything is ready.
-enum Work<'a> {
+#[derive(Clone, Copy)]
+pub enum Work<'a> {
     Run(&'a str),
     Resume,
+    /// A new message in a task that has ended.
+    GoOn(&'a str),
+}
+
+/// The person's side of a task: who is asked, who sees the events, who writes in between.
+pub struct Person<'a> {
+    pub approver: &'a mut dyn Approver,
+    pub ui: &'a mut dyn FnMut(UiEvent),
+    pub inbox: &'a dyn Inbox,
+    pub stop: StopFlag,
+}
+
+/// Runs one task to its end. `None` when it was stopped. The error is a translated sentence.
+pub async fn turn(
+    app: &App,
+    ready: &Prepared,
+    journal: &mut Journal,
+    work: Work<'_>,
+    person: Person<'_>,
+) -> Result<Option<Exit>, String> {
+    let grade = match app.home.as_deref() {
+        Some(home) => exam::saved(ready.model.as_ref(), home).await.map_or(Grade::B, |report| report.grade),
+        None => Grade::B,
+    };
+    let Person { approver, ui, inbox, stop } = person;
+    if let Some(notice) = cloud_notice(&ready.info) {
+        ui(notice.into());
+    }
+    // Home and temporary folder of the commands. Removed when the task ends.
+    let scratch = tempfile::Builder::new()
+        .prefix("vatra-")
+        .tempdir()
+        .map_err(|error| app.lang.detail(app.lang.t("failure-internal"), &error.to_string()))?;
+    let tools = tools(&ready.workspace, scratch.path(), &stop);
+    let agent = Agent {
+        model: ready.model.as_ref(),
+        tools: &tools,
+        workspace: &ready.workspace,
+        limits: Limits::default(),
+        grade,
+        stop: stop.clone(),
+        inbox,
+    };
+    Ok(match work {
+        Work::Run(task) => or_stopped(agent.run(task, journal, approver, ui), &stop).await,
+        Work::Resume => or_stopped(agent.resume(journal, approver, ui), &stop).await,
+        Work::GoOn(text) => or_stopped(agent.go_on(text, journal, approver, ui), &stop).await,
+    })
 }
 
 async fn drive(app: &App, ready: Prepared, mut journal: Journal, work: Work<'_>) -> Exit {
     let id = journal.task_id().map(str::to_owned);
     let screen = app.screen.clone();
-    let grade = match app.home.as_deref() {
-        Some(home) => exam::saved(ready.model.as_ref(), home).await.map_or(Grade::B, |report| report.grade),
-        None => Grade::B,
-    };
     screen.lock().start_task(id.as_deref().unwrap_or("unsaved"));
-    if let Some(notice) = cloud_notice(&ready.info) {
-        screen.lock().show(&notice.into());
-    }
-
     let stop = StopFlag::default();
     let _ticker = Ticker::start(screen.clone(), stop.clone());
     let mut approver = TerminalApprover {
@@ -151,29 +187,16 @@ async fn drive(app: &App, ready: Prepared, mut journal: Journal, work: Work<'_>)
         saved: id,
         bell: !app.options.plain,
     };
-    // Home and temporary folder of the commands. Removed when the task ends.
-    let scratch = match tempfile::Builder::new().prefix("vatra-").tempdir() {
-        Ok(scratch) => scratch,
-        Err(error) => return fail(app, &app.lang.detail(app.lang.t("failure-internal"), &error.to_string())),
-    };
-    let tools = tools(&ready.workspace, scratch.path(), &stop);
-    let agent = Agent {
-        model: ready.model.as_ref(),
-        tools: &tools,
-        workspace: &ready.workspace,
-        limits: Limits::default(),
-        grade,
-        stop: stop.clone(),
-    };
     let mut ui = |event| screen.lock().show(&event);
-    let exit = match work {
-        Work::Run(task) => unless_stopped(agent.run(task, &mut journal, &mut approver, &mut ui), &stop).await,
-        Work::Resume => unless_stopped(agent.resume(&mut journal, &mut approver, &mut ui), &stop).await,
-    };
-    exit.unwrap_or_else(|| {
-        screen.lock().stopped();
-        Exit::Interrupted
-    })
+    let person = Person { approver: &mut approver, ui: &mut ui, inbox: &NoInbox, stop };
+    match turn(app, &ready, &mut journal, work, person).await {
+        Ok(Some(exit)) => exit,
+        Ok(None) => {
+            screen.lock().stopped();
+            Exit::Interrupted
+        }
+        Err(message) => fail(app, &message),
+    }
 }
 
 fn fail(app: &App, message: &str) -> Exit {
@@ -200,7 +223,7 @@ pub async fn run(app: &App, task: &str) -> Exit {
 }
 
 /// The folder and model a task was started with.
-fn started(journal: &Journal) -> Option<(&str, ModelChoice)> {
+pub fn started(journal: &Journal) -> Option<(&str, ModelChoice)> {
     journal.entries().iter().find_map(|entry| match &entry.record {
         Record::TaskStarted { workspace, provider, model } => {
             Some((workspace.as_str(), recorded_model(provider, model)))
@@ -278,8 +301,8 @@ mod tests {
     async fn a_stopped_task_is_dropped() {
         let stop = StopFlag::default();
         stop.stop();
-        assert_eq!(unless_stopped(std::future::pending(), &stop).await, None);
+        assert_eq!(or_stopped(std::future::pending::<Exit>(), &stop).await, None);
         // A task that ended by itself keeps its result.
-        assert_eq!(unless_stopped(async { Exit::Done }, &stop).await, Some(Exit::Done));
+        assert_eq!(or_stopped(async { Exit::Done }, &stop).await, Some(Exit::Done));
     }
 }

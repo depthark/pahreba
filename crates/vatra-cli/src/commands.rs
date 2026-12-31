@@ -34,7 +34,8 @@ fn failed(app: &App, message: &str) -> Exit {
 
 pub fn undo(app: &App, force: bool) -> Exit {
     let report = app.store().and_then(|store| {
-        store.undo_last(force).map_err(|error| {
+        let folder = std::env::current_dir().map_err(|error| safe(&error.to_string(), false))?;
+        store.undo_last(&folder, force).map_err(|error| {
             let mut text = app.lang.store_error(&error);
             if matches!(error, StoreError::ChangedSince(_)) {
                 text = format!("{text}\n{}", app.lang.t("undo-force"));
@@ -56,11 +57,20 @@ fn undo_lines(report: &UndoReport, lang: &Lang) -> Vec<(serde_json::Value, Strin
         ("restored", "undo-restored", &report.restored),
         ("removed", "undo-removed", &report.removed),
         ("not_restored", "undo-not-restored", &report.not_restored),
+        ("left_alone", "undo-left-alone", &report.left_alone),
     ];
     let mut lines = Vec::new();
     for (kind, key, paths) in groups {
         for path in paths {
             lines.push((json!({ "type": kind, "path": path }), lang.about(key, "path", path)));
+        }
+    }
+    if let Some(folder) = &report.kept_in {
+        let folder = folder.display().to_string();
+        for path in &report.moved_aside {
+            let text =
+                lang.with("undo-kept", &[("path", Arg::Text(&safe(path, false))), ("folder", Arg::Text(&folder))]);
+            lines.push((json!({ "type": "moved_aside", "path": path, "kept_in": folder }), text));
         }
     }
     if lines.is_empty() {
@@ -119,8 +129,10 @@ fn utc(unix_ms: u64) -> String {
 }
 
 pub fn stop(app: &App) -> Exit {
+    let sessions = crate::sessions::stop_all(app);
     match app.store().and_then(|store| store.stop_all().map_err(|error| app.lang.store_error(&error))) {
-        Ok(count) => {
+        Ok(others) => {
+            let count = sessions + others;
             let text = app.lang.with("tasks-stopped", &[("n", Arg::Number(count as u64))]);
             item(app, json!({ "type": "stopped", "tasks": count }), &text);
             Exit::Done
@@ -455,7 +467,7 @@ mod tests {
             "{line}"
         );
         assert!(line.ends_with("...") && !line.contains('\n'));
-        let report = UndoReport { restored: vec!["a\r".into()], removed: vec!["b".into()], not_restored: vec![] };
+        let report = UndoReport { restored: vec!["a\r".into()], removed: vec!["b".into()], ..UndoReport::default() };
         let lines: Vec<String> = undo_lines(&report, &lang).into_iter().map(|(_, text)| text).collect();
         assert_eq!(lines, ["Restored: a\\u{d}", "Removed: b"]);
         assert_eq!(utc(0), "1970-01-01 00:00");

@@ -72,6 +72,7 @@ fn a_secret_reaches_neither_the_journal_nor_the_model() {
         limits: Limits::default(),
         grade: Grade::A,
         stop: vatra_guard::StopFlag::default(),
+        inbox: &crate::NoInbox,
     };
     let mut journal = store.new_task().unwrap();
     journal.scan = Some(fake_scan);

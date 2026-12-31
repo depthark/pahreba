@@ -146,7 +146,8 @@ impl Tool for FakeMailRead {
             return Err("there is no such mail".to_owned());
         }
         let shown = format!("mail/{}", args.id);
-        let target = Target { root: Root::Workspace, path: workspace.root().join(&shown), shown, links: 1 };
+        let target =
+            Target { root: Root::Workspace, path: workspace.root().join(&shown), shown, asked: None, links: 1 };
         Ok(Plan::new(Effect::Read { target }, args.id.into_bytes()))
     }
 

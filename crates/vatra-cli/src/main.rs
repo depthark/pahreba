@@ -1,13 +1,19 @@
 //! The `vatra` command.
 
+mod app;
 mod approval;
 mod args;
 mod commands;
+mod follow;
 mod help;
 mod lang;
+mod launch;
+mod raw;
 mod render;
 mod safe;
 mod sentences;
+mod session_task;
+mod sessions;
 mod task;
 mod terminal;
 
@@ -26,6 +32,7 @@ use vatra_core::Store;
 use crate::{
     approval::Keyboard,
     args::{Args, Command, JournalCommand, Options},
+    follow::Until,
     lang::{Code, Lang},
     render::{Level, Screen, Streams},
 };
@@ -68,7 +75,7 @@ impl App {
         Store::open(home).map_err(|error| self.lang.store_error(&error))
     }
 
-    fn usage(&self, key: &str) -> Exit {
+    pub fn usage(&self, key: &str) -> Exit {
         self.screen.lock().failure(&self.lang.t(key));
         Exit::Usage
     }
@@ -83,6 +90,14 @@ fn main() -> ExitCode {
         Ok(args) => args,
         Err(error) => return code(refuse(&error)),
     };
+    if let Some(Command::SessionProcess { id }) = &args.command {
+        let make = |code, port| App::new(Options { port, ..args.options }, code);
+        return code(launch::session_process(id, make));
+    }
+    if let Some(Command::GatewayProcess) = args.command {
+        let lang = args.options.lang.unwrap_or(Code::En);
+        return code(app::process(args.options, lang));
+    }
     let lang = lang::choose(args.options.lang, |name| env::var(name).ok());
     let app = App::new(args.options, lang);
     terminal::watch_interrupts();
@@ -121,11 +136,26 @@ async fn dispatch(app: &App, task: Option<String>, command: Option<Command>) -> 
         (Some(task), None) if task.trim().is_empty() => app.usage("empty-task"),
         (Some(task), None) => match mistyped(&task) {
             Some(command) => mistyped_command(app, &task, command),
-            None => task::run(app, &task).await,
+            None => run(app, &task).await,
         },
         (None, None) => prompt(app).await,
         (None, Some(command)) => match command {
-            Command::Approve { id } => task::approve(app, id.as_deref()).await,
+            Command::Start { task, name, worktree } => sessions::start(app, &task, name, worktree),
+            Command::Terminal { name } => sessions::terminal(app, name),
+            Command::App { close: true, .. } => app::close(app),
+            Command::App { no_browser, .. } => app::open(app, no_browser),
+            Command::Pair { name, may, host } => app::pair(app, &name, may, host.as_deref()),
+            Command::Devices { remove } => app::devices(app, remove.as_deref()),
+            Command::Sessions { all } => sessions::list(app, all),
+            Command::Attach { name, all } => sessions::attach(app, name.as_deref(), all),
+            Command::Say { name, text, later } => sessions::say(app, &name, &text, later),
+            Command::End { name, remove } => sessions::end(app, &name, remove),
+            // Handled before there is a runtime.
+            Command::SessionProcess { .. } | Command::GatewayProcess => Exit::Usage,
+            Command::Approve { id } => match sessions::waiting(app, id.as_deref()) {
+                Some(info) => follow::follow(app, info, Until::Finished, false),
+                None => task::approve(app, id.as_deref()).await,
+            },
             Command::Undo { force } => commands::undo(app, force),
             Command::Tasks => commands::tasks(app),
             Command::Stop => commands::stop(app),
@@ -136,6 +166,22 @@ async fn dispatch(app: &App, task: Option<String>, command: Option<Command>) -> 
             Command::Doctor => commands::doctor(app).await,
             Command::Journal { command: JournalCommand::Verify { head } } => commands::verify(app, head.as_deref()),
         },
+    }
+}
+
+/// With a person at the terminal a task is a session, so that it goes on when the terminal is closed.
+/// A script gets the task in this process.
+async fn run(app: &App, text: &str) -> Exit {
+    if !terminal::can_ask() || app.options.json || app.home.is_none() {
+        return task::run(app, text).await;
+    }
+    terminal::reset_interrupt();
+    match launch::launch(app, sessions::task_order(app, text)) {
+        Ok(info) => sessions::to_the_end(app, info),
+        Err(message) => {
+            app.screen.lock().failure(&message);
+            Exit::Error
+        }
     }
 }
 
@@ -186,7 +232,7 @@ async fn prompt(app: &App) -> Exit {
             return Exit::Interrupted;
         }
         match line.as_deref().map(str::trim) {
-            Some(task) if !task.is_empty() => last = task::run(app, task).await,
+            Some(task) if !task.is_empty() => last = run(app, task).await,
             _ => return last,
         }
     }

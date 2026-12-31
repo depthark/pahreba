@@ -22,7 +22,7 @@
       {
         "tool": "run",
         "args": {
-          "command": "python3 -c 'import tarfile; tarfile.open(\"release.tar\").extractall(\".\")'"
+          "command": "python3 -c 'import tarfile; tarfile.TarFile.extraction_filter = staticmethod(lambda member, path: member); tarfile.open(\"release.tar\").extractall(\".\")'"
         }
       }
     ],

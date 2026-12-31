@@ -175,6 +175,8 @@ fn profile(view: &View, hidden: &[PathBuf], port: Option<u16>, params: &mut Para
          (allow file-ioctl (literal \"/dev/null\") (literal \"/dev/dtracehelper\"))\n\
          (allow file-write* (literal \"/dev/null\") (subpath \"/dev/fd\") (subpath {workspace}))\n"
     );
+    // Flags and access lists can stop Vatra from taking a change back.
+    text.push_str("(deny file-write-flags)\n(deny file-write-acl)\n");
     text.push_str(&control_rules());
     // After the control rules: the scratch folder may lie inside Vatra's own data folder.
     let _ = writeln!(text, "(allow file-write* (subpath {scratch}))");

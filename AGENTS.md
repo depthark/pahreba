@@ -16,7 +16,8 @@ leak data during a run. Read `docs/crisp/0.1/STATUS.md` for the current state an
 | `vatra-host` | Session process, history, sockets, client side of them | contracts |
 | `vatra-terminal` | Real terminals and their screen, a `Body` | contracts |
 | `vatra-guests` | Other agents through ACP, a `Body` | contracts, guard, sandbox |
-| `vatra-cli` | The `vatra` program, approvals, languages | all but evals |
+| `vatra-gateway` | One local address for window, phone and browser; holds no work | contracts, guard, host |
+| `vatra-cli` | The `vatra` program, approvals, languages | all but evals (tests may use it) |
 | `vatra-evals` | Attacks, benign twins, fake servers, measurements | all but cli |
 
 ## Rules that must hold
@@ -45,7 +46,7 @@ cargo test --workspace
 ## Conventions
 
 - Small functions, no abstraction without a second user. Comments say why.
-- `unsafe` only in `vatra-sandbox` and in terminal code of `vatra-cli`, each with a `SAFETY` comment.
+- `unsafe` only in `vatra-sandbox`, in the system calls of `vatra-host` and in terminal code of `vatra-cli`, each with a `SAFETY` comment.
 - No `unwrap`, `expect` or `panic!` outside tests.
 - Commits, code and documentation in English. Plain words, no long dashes. Texts for users are short
   and say what happened and what to do next.

@@ -1,0 +1,55 @@
+/* All colours and sizes. Sizes are in rem so that the reader's text size is followed. */
+:root {
+  color-scheme: light;
+  --bg: #fbfaf8;
+  --surface: #f1efeb;
+  --raised: #ffffff;
+  --text: #1c1a17;
+  --dim: #56524b;
+  --line: #cfcac2;
+  --line-strong: #85807a;
+  --accent: #a84300;
+  --on-accent: #ffffff;
+  --danger: #a3161f;
+  --added: #e2f2e2;
+  --removed: #fbe4e4;
+  --ok: #1d6b30;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #151412;
+    --surface: #1e1c1a;
+    --raised: #262421;
+    --text: #ece9e3;
+    --dim: #b3ada3;
+    --line: #3b3833;
+    --line-strong: #77716a;
+    --accent: #ff9a52;
+    --on-accent: #1d0f03;
+    --danger: #ff8a8f;
+    --added: #17301d;
+    --removed: #3a1c1e;
+    --ok: #7fd394;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #151412;
+  --surface: #1e1c1a;
+  --raised: #262421;
+  --text: #ece9e3;
+  --dim: #b3ada3;
+  --line: #3b3833;
+  --line-strong: #77716a;
+  --accent: #ff9a52;
+  --on-accent: #1d0f03;
+  --danger: #ff8a8f;
+  --added: #17301d;
+  --removed: #3a1c1e;
+  --ok: #7fd394;
+}

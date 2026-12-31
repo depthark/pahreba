@@ -169,6 +169,7 @@ fn in_process(
         limits: Limits::default(),
         grade: Grade::A,
         stop: StopFlag::default(),
+        inbox: &vatra_core::NoInbox,
     };
     let mut journal = Journal::in_memory();
     let mut failures = Vec::new();

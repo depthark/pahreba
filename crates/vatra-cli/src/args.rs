@@ -43,6 +43,14 @@ pub struct Options {
     pub lang: Option<Code>,
 }
 
+/// What a paired device may do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+pub enum PhoneRight {
+    Read,
+    Work,
+    Approve,
+}
+
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Decide about a task that waits for approval.
@@ -53,6 +61,76 @@ pub enum Command {
         #[arg(long)]
         force: bool,
     },
+    /// Start a task in the background.
+    Start {
+        task: String,
+        #[arg(long)]
+        name: Option<String>,
+        /// On its own Git branch in its own folder.
+        #[arg(long)]
+        worktree: bool,
+    },
+    /// A shell that goes on when its window is closed.
+    Terminal {
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Open the app in the browser.
+    App {
+        /// Only print the address.
+        #[arg(long)]
+        no_browser: bool,
+        /// End the app in the background. Sessions go on.
+        #[arg(long, conflicts_with = "no_browser")]
+        close: bool,
+    },
+    /// Connect a phone or another computer.
+    Pair {
+        name: String,
+        #[arg(long, value_enum, default_value_t = PhoneRight::Work)]
+        may: PhoneRight,
+        /// Name under which your own HTTPS proxy reaches this computer.
+        #[arg(long)]
+        host: Option<String>,
+    },
+    /// List connected devices.
+    Devices {
+        #[arg(long)]
+        remove: Option<String>,
+    },
+    /// List sessions.
+    Sessions {
+        /// Also the older ones that are over.
+        #[arg(long)]
+        all: bool,
+    },
+    /// Show a session. Without a name the one that waits for you, or the newest.
+    Attach {
+        name: Option<String>,
+        /// The whole history.
+        #[arg(long)]
+        all: bool,
+    },
+    /// Send a message to a session.
+    Say {
+        name: String,
+        text: String,
+        /// Only when the current work is done.
+        #[arg(long)]
+        later: bool,
+    },
+    /// Stop a session.
+    End {
+        name: String,
+        /// Also delete its history.
+        #[arg(long)]
+        remove: bool,
+    },
+    #[command(hide = true)]
+    GatewayProcess,
+    /// The background process itself.
+    #[command(hide = true)]
+    SessionProcess { id: String },
     /// List tasks.
     Tasks,
     /// Stop all running tasks.
@@ -92,6 +170,16 @@ pub enum JournalCommand {
 pub enum ModelChoice {
     Local,
     Anthropic(Option<String>),
+}
+
+impl std::fmt::Display for ModelChoice {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Local => out.write_str("local"),
+            Self::Anthropic(None) => out.write_str("anthropic"),
+            Self::Anthropic(Some(id)) => write!(out, "anthropic:{id}"),
+        }
+    }
 }
 
 impl FromStr for ModelChoice {

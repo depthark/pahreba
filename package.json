@@ -1,0 +1,30 @@
+{
+  "name": "vatra-web",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.3",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "protocol:generate": "bun packages/protocol/generate.ts",
+    "protocol:check": "bun packages/protocol/generate.ts --check",
+    "boundaries": "bun packages/tools/boundaries.ts",
+    "types": "tsc -p tsconfig.json",
+    "lint": "biome lint --error-on-warnings packages apps",
+    "test": "bun test ./packages ./apps/app/test",
+    "build": "bun --filter @vatra/app build",
+    "e2e": "playwright test -c apps/app/playwright.config.ts",
+    "e2e:real": "playwright test -c apps/app/playwright.real.config.ts",
+    "fake": "bun packages/client/fake/main.ts",
+    "dev": "bun --filter @vatra/app dev",
+    "site:build": "bun apps/site/src/build.ts",
+    "site:check": "bun run boundaries && bun run types && biome lint --error-on-warnings apps/site && bun test ./apps/site/test && bun run site:build && playwright test -c apps/site/playwright.config.ts",
+    "check": "bun run boundaries && bun run protocol:check && bun run types && bun run lint && bun run test && bun run build && bun run e2e"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "1.66.1",
+    "@types/bun": "1.5.0",
+    "typescript": "7.1.2"
+  }
+}

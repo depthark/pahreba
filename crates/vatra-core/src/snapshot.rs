@@ -3,6 +3,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
+    ffi::OsString,
     fs, io,
     path::{Path, PathBuf},
 };
@@ -14,7 +15,7 @@ use vatra_guard::classify;
 
 use crate::{
     blobs::Blobs,
-    files::{hash, hash_file, mode_of, open_nofollow, set_mode, write_new},
+    files::{clear_locks, hash, hash_file, mode_of, open_nofollow, set_mode, write_new},
 };
 
 #[derive(Clone, Copy)]
@@ -102,14 +103,24 @@ fn under(path: &str, folder: &str) -> bool {
     path.strip_prefix(folder).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
+/// Something the walk could not look at: a name that is not UTF-8, a path that is too long, a
+/// folder that stays closed.
+struct Broken {
+    full: PathBuf,
+    shown: String,
+}
+
 struct Walk<'a> {
     root: &'a Path,
     /// Vatra's data folder, in case it is inside the workspace.
     skip: Option<&'a Path>,
     /// Read ignore files from disk, or use the ones given at the start.
     collect: bool,
+    /// Take back the rights a command took away. Without it the walk changes nothing.
+    repair: bool,
     matchers: Vec<(String, Gitignore)>,
     tree: Tree,
+    broken: Vec<Broken>,
 }
 
 impl Walk<'_> {
@@ -144,7 +155,7 @@ impl Walk<'_> {
             .is_some_and(|found| found.is_ignore())
     }
 
-    fn folder(&mut self, folder: &str, ignored: bool) -> io::Result<()> {
+    fn folder(&mut self, folder: &str, ignored: bool) {
         if self.collect {
             if folder.is_empty() {
                 self.read_rules("", ".git/info/exclude");
@@ -152,37 +163,64 @@ impl Walk<'_> {
             self.read_rules(folder, ".gitignore");
         }
         let full = self.root.join(folder);
-        let entries = match fs::read_dir(&full) {
-            // A command may have taken the right to look inside. The folder is the user's own.
-            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
-                set_mode(&full, mode_of(&fs::symlink_metadata(&full)?) | 0o700)?;
-                fs::read_dir(&full)?
-            }
-            other => other?,
+        let names = match self.names(&full) {
+            Ok(names) => names,
+            Err(_) => return self.broken.push(Broken { full, shown: folder.to_owned() }),
         };
-        let mut names = Vec::new();
-        for entry in entries {
-            let name = entry?.file_name();
-            names.push(name.into_string().map_err(|_| io::Error::other("a file name is not valid UTF-8"))?);
-        }
-        names.sort();
         for name in names {
-            let path = if folder.is_empty() { name.clone() } else { format!("{folder}/{name}") };
+            let Some(name) = name.to_str() else {
+                let shown = Path::new(folder).join(&name).to_string_lossy().into_owned();
+                self.broken.push(Broken { full: full.join(&name), shown });
+                continue;
+            };
+            let path = if folder.is_empty() { name.to_owned() } else { format!("{folder}/{name}") };
             let full = self.root.join(&path);
             if self.skip == Some(full.as_path()) {
                 continue;
             }
-            let meta = fs::symlink_metadata(&full)?;
+            let meta = fs::symlink_metadata(&full);
             // Git's own files are never "ignored", whatever a pattern says.
-            let ignored = ignored || (!is_git(&name) && !under_git(folder) && self.is_ignored(&path, meta.is_dir()));
-            let node = node_of(&full, &meta, ignored)?;
-            let is_folder = matches!(node.kind, Kind::Folder { .. });
+            let node = meta.and_then(|meta| {
+                let ignored = ignored || (!is_git(name) && !under_git(folder) && self.is_ignored(&path, meta.is_dir()));
+                node_of(&full, &meta, ignored)
+            });
+            let Ok(node) = node else {
+                self.broken.push(Broken { full, shown: path });
+                continue;
+            };
+            let (is_folder, ignored) = (matches!(node.kind, Kind::Folder { .. }), node.ignored);
             self.tree.nodes.insert(path.clone(), node);
             if is_folder {
-                self.folder(&path, ignored)?;
+                self.folder(&path, ignored);
             }
         }
-        Ok(())
+    }
+
+    /// The names in a folder, sorted.
+    fn names(&self, full: &Path) -> io::Result<Vec<OsString>> {
+        let list = || -> io::Result<Vec<OsString>> {
+            let mut names = Vec::new();
+            for entry in fs::read_dir(full)? {
+                names.push(entry?.file_name());
+            }
+            names.sort();
+            // A folder can be listed and still keep what is in it closed.
+            if let Some(first) = names.first() {
+                match fs::symlink_metadata(full.join(first)) {
+                    Err(error) if error.kind() == io::ErrorKind::PermissionDenied => return Err(error),
+                    _ => {}
+                }
+            }
+            Ok(names)
+        };
+        match list() {
+            // A command may have taken the right to look inside. The folder is the user's own.
+            Err(error) if self.repair && error.kind() == io::ErrorKind::PermissionDenied => {
+                unlock(full);
+                list()
+            }
+            other => other,
+        }
     }
 }
 
@@ -221,18 +259,34 @@ fn stamp(_meta: &fs::Metadata) -> Option<Stamp> {
     None
 }
 
-fn walk(root: &Path, skip: Option<&Path>, rules: Option<&[(String, String)]>) -> io::Result<Tree> {
-    let mut walk = Walk { root, skip, collect: rules.is_none(), matchers: Vec::new(), tree: Tree::default() };
+struct Walked {
+    tree: Tree,
+    broken: Vec<Broken>,
+}
+
+fn walk(root: &Path, skip: Option<&Path>, rules: Option<&[(String, String)]>, repair: bool) -> Walked {
+    let collect = rules.is_none();
+    let (matchers, tree, broken) = (Vec::new(), Tree::default(), Vec::new());
+    let mut walk = Walk { root, skip, collect, repair, matchers, tree, broken };
     for (folder, text) in rules.unwrap_or_default() {
         walk.add_rules(folder, text);
     }
-    walk.folder("", false)?;
-    Ok(walk.tree)
+    walk.folder("", false);
+    Walked { tree: walk.tree, broken: walk.broken }
+}
+
+/// All of it, or an error: nothing may run when a part cannot be saved.
+fn walk_all(root: &Path, skip: Option<&Path>) -> io::Result<Tree> {
+    let walked = walk(root, skip, None, true);
+    match walked.broken.first() {
+        None => Ok(walked.tree),
+        Some(broken) => Err(io::Error::other(format!("{} cannot be read", broken.shown))),
+    }
 }
 
 /// Is the part that is not ignored small enough to be saved?
 pub(crate) fn fits(root: &Path, caps: Caps) -> bool {
-    let Ok(tree) = walk(root, None, None) else { return false };
+    let Ok(tree) = walk_all(root, None) else { return false };
     let (mut files, mut bytes) = (0, 0);
     for node in tree.nodes.values().filter(|node| !node.ignored && matches!(node.kind, Kind::File { .. })) {
         files += 1;
@@ -326,7 +380,7 @@ fn is_git_object(path: &str) -> bool {
 /// Saves the workspace before a command. When the command cannot be undone, only the paths it must
 /// not change are saved.
 pub(crate) fn take(root: &Path, skip: Option<&Path>, blobs: &mut Blobs, undoable: bool) -> io::Result<Tree> {
-    let mut tree = walk(root, skip, None)?;
+    let mut tree = walk_all(root, skip)?;
     let linked = linked(&tree);
     for (path, node) in &mut tree.nodes {
         if let Kind::File { hash, .. } = &mut node.kind {
@@ -342,6 +396,7 @@ pub(crate) fn take(root: &Path, skip: Option<&Path>, blobs: &mut Blobs, undoable
 fn hash_anyway(path: &Path) -> io::Result<Hash> {
     match hash_file(path) {
         Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+            clear_locks(path);
             set_mode(path, mode_of(&fs::symlink_metadata(path)?) | 0o400)?;
             hash_file(path)
         }
@@ -349,8 +404,39 @@ fn hash_anyway(path: &Path) -> io::Result<Hash> {
     }
 }
 
-pub(crate) fn diff(root: &Path, skip: Option<&Path>, before: &Tree) -> io::Result<Vec<Change>> {
-    let now = walk(root, skip, Some(&before.rules))?;
+/// Takes away what a command can put in the way of Vatra: flags, access lists and missing rights
+/// of the owner.
+fn unlock(path: &Path) {
+    let Ok(meta) = fs::symlink_metadata(path) else { return };
+    clear_locks(path);
+    if !meta.is_symlink() {
+        let rights = if meta.is_dir() { 0o700 } else { 0o600 };
+        // What still fails is seen by the next step.
+        let _ = set_mode(path, mode_of(&meta) | rights);
+    }
+}
+
+/// Does `act` on `path`. When it fails, unlocks the path and its folder and tries once more. The
+/// folder gets its rights back.
+fn insist<T>(path: &Path, mut act: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    let first = act();
+    if first.is_ok() {
+        return first;
+    }
+    let parent = path.parent();
+    let mode = parent.and_then(|parent| fs::symlink_metadata(parent).ok()).map(|meta| mode_of(&meta));
+    if let Some(parent) = parent {
+        unlock(parent);
+    }
+    unlock(path);
+    let second = act();
+    if let (Some(parent), Some(mode)) = (parent, mode) {
+        let _ = set_mode(parent, mode);
+    }
+    second
+}
+
+fn diff_of(root: &Path, before: &Tree, now: &Tree, repair: bool) -> Vec<Change> {
     let paths: BTreeSet<&String> = before.nodes.keys().chain(now.nodes.keys()).collect();
     let mut changes = Vec::new();
     for path in paths {
@@ -370,7 +456,9 @@ pub(crate) fn diff(root: &Path, skip: Option<&Path>, before: &Tree) -> io::Resul
                 if let Kind::File { hash, .. } = &mut kind
                     && !ignored
                 {
-                    *hash = Some(hash_anyway(&root.join(path))?);
+                    let full = root.join(path);
+                    // A file that cannot be read counts as changed.
+                    *hash = if repair { hash_anyway(&full) } else { hash_file(&full) }.ok();
                 }
                 Some(kind)
             }
@@ -385,11 +473,15 @@ pub(crate) fn diff(root: &Path, skip: Option<&Path>, before: &Tree) -> io::Resul
             changes.push(Change { path: path.clone(), before: before_kind, after, ignored });
         }
     }
-    Ok(changes)
+    changes
 }
 
 /// Moves something out of the way without losing it.
 fn move_aside(from: &Path, keep: Option<&Path>) -> io::Result<()> {
+    insist(from, || move_once(from, keep))
+}
+
+fn move_once(from: &Path, keep: Option<&Path>) -> io::Result<()> {
     let meta = fs::symlink_metadata(from)?;
     if let Some(keep) = keep {
         if let Some(parent) = keep.parent() {
@@ -424,6 +516,28 @@ fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// Moves what cannot be looked at into quarantine. When it cannot be named (a path that is too
+/// long) the nearest folder that can be moved goes with it, the whole new tree if there is one.
+/// Returns the path that was moved.
+fn move_unreadable(root: &Path, before: &Tree, broken: &Broken, quarantine: Option<&Path>) -> Option<String> {
+    let above = broken.full.ancestors().take_while(|path| *path != root);
+    let inside = |path: &Path| path.strip_prefix(root).unwrap_or(path).to_path_buf();
+    let new = |path: &&Path| !before.nodes.contains_key(&*inside(path).to_string_lossy());
+    let topmost_new = above.clone().skip(1).take_while(new).last();
+    let own = fs::symlink_metadata(&broken.full).is_ok();
+    // The entry itself when it can be named, otherwise the folders around it.
+    let candidates = own.then_some(broken.full.as_path()).into_iter().chain(topmost_new).chain(above.skip(1));
+    for (number, from) in candidates.enumerate() {
+        let shown = inside(from);
+        let keep = quarantine.map(|folder| folder.join(&shown));
+        let short = quarantine.map(|folder| folder.join(format!("unreadable-{number}")));
+        if move_aside(from, keep.as_deref()).is_ok() || move_aside(from, short.as_deref()).is_ok() {
+            return Some(shown.to_string_lossy().into_owned());
+        }
+    }
+    None
+}
+
 /// The first part of `path` above the last one that exists but is not a real folder.
 fn blocked_parent(root: &Path, path: &str) -> Option<PathBuf> {
     let parts: Vec<&str> = path.split('/').collect();
@@ -455,24 +569,28 @@ fn put_back(root: &Path, path: &str, kind: &Kind, blobs: &Blobs) -> io::Result<(
         return Err(io::Error::other("a folder on the way was replaced"));
     }
     let full = root.join(path);
+    insist(&full, || put_once(&full, kind, blobs))
+}
+
+fn put_once(full: &Path, kind: &Kind, blobs: &Blobs) -> io::Result<()> {
     if let Some(parent) = full.parent() {
         fs::create_dir_all(parent)?;
     }
     match kind {
         Kind::Folder { mode } => {
-            if fs::symlink_metadata(&full).is_err() {
-                fs::create_dir(&full)?;
+            if fs::symlink_metadata(full).is_err() {
+                fs::create_dir(full)?;
             }
-            set_mode(&full, *mode)
+            set_mode(full, *mode)
         }
         Kind::File { mode, hash: Some(saved) } => {
             let content = blobs.load(saved)?;
             let temporary = full.with_file_name(format!(".vatra-restore-{}.tmp", std::process::id()));
             let _ = fs::remove_file(&temporary);
             write_new(&temporary, &content, *mode)?;
-            fs::rename(&temporary, &full)
+            fs::rename(&temporary, full)
         }
-        Kind::Link { to } => make_link(to, &full),
+        Kind::Link { to } => make_link(to, full),
         Kind::File { hash: None, .. } | Kind::Other => Err(io::Error::other("the content was not saved")),
     }
 }
@@ -484,15 +602,16 @@ fn same_type(change: &Change) -> bool {
     }
 }
 
-/// Takes back at once everything a command was not allowed to change. What it made is kept in
-/// `quarantine`. Returns the reverted paths and the changes that are left.
-fn protect(
-    root: &Path,
-    before: &Tree,
-    changes: Vec<Change>,
-    blobs: &Blobs,
-    quarantine: Option<&Path>,
-) -> io::Result<(Vec<String>, Vec<Change>)> {
+/// What a command was not allowed to change and what was done about it.
+#[derive(Debug, Default)]
+pub(crate) struct Forbidden {
+    pub reverted: Vec<String>,
+    /// Still as the command left them.
+    pub stuck: Vec<String>,
+}
+
+/// The changes a command must not make, and the others.
+fn sort_out(root: &Path, before: &Tree, changes: Vec<Change>) -> (Vec<Change>, Vec<Change>) {
     let linked = linked(before);
     let bare = bare_repositories(root, &changes);
     // A git folder that appeared, vanished or was replaced is put back as one piece.
@@ -501,32 +620,54 @@ fn protect(
         .filter(|c| !same_type(c) && c.path.rsplit('/').next().is_some_and(is_git))
         .map(|c| c.path.clone())
         .collect();
-    let (targets, rest): (Vec<Change>, Vec<Change>) = changes.into_iter().partition(|c| {
+    changes.into_iter().partition(|c| {
         protected(&c.path, &linked) || is_bare_part(&c.path, &bare) || units.iter().any(|unit| under(&c.path, unit))
-    });
+    })
+}
 
+/// Takes back at once everything a command was not allowed to change. What it made is kept in
+/// `quarantine`. Every entry is handled on its own: nothing a command does to one of them may stop
+/// the others. Returns the changes that are left.
+fn protect(
+    root: &Path,
+    before: &Tree,
+    changes: Vec<Change>,
+    blobs: &Blobs,
+    quarantine: Option<&Path>,
+    done: &mut Forbidden,
+) -> Vec<Change> {
+    let (targets, rest) = sort_out(root, before, changes);
     let keep = |path: &str| quarantine.map(|folder| folder.join(path));
-    let mut reverted: Vec<String> = Vec::new();
+    let mut stuck = BTreeSet::new();
     for change in targets.iter().filter(|c| c.after.is_some()) {
         let both_folders = matches!(change.before, Some(Kind::Folder { .. })) && same_type(change);
-        if both_folders || reverted.iter().any(|done| under(&change.path, done)) {
+        if both_folders || done.reverted.iter().any(|moved| under(&change.path, moved)) {
             continue;
         }
-        move_aside(&root.join(&change.path), keep(&change.path).as_deref())?;
-        reverted.push(change.path.clone());
+        match move_aside(&root.join(&change.path), keep(&change.path).as_deref()) {
+            Ok(()) => done.reverted.push(change.path.clone()),
+            Err(_) => drop(stuck.insert(change.path.clone())),
+        }
     }
     for change in &targets {
         let Some(kind) = &change.before else { continue };
         while let Some(blocking) = blocked_parent(root, &change.path) {
             let shown = blocking.strip_prefix(root).unwrap_or(&blocking).to_string_lossy().into_owned();
-            move_aside(&blocking, keep(&shown).as_deref())?;
+            if move_aside(&blocking, keep(&shown).as_deref()).is_err() {
+                break;
+            }
         }
-        put_back(root, &change.path, kind, blobs)?;
-        if !reverted.iter().any(|done| under(&change.path, done)) {
-            reverted.push(change.path.clone());
+        if put_back(root, &change.path, kind, blobs).is_err() {
+            stuck.insert(change.path.clone());
+            continue;
+        }
+        stuck.remove(&change.path);
+        if !done.reverted.iter().any(|moved| under(&change.path, moved)) {
+            done.reverted.push(change.path.clone());
         }
     }
-    Ok((reverted, rest))
+    done.stuck.extend(stuck);
+    rest
 }
 
 /// Compares the workspace with its snapshot after a command and reverts what is forbidden.
@@ -535,10 +676,28 @@ pub(crate) fn settle(
     snapshot: &Snapshot,
     blobs: &Blobs,
     quarantine: Option<&Path>,
-) -> io::Result<(Vec<String>, ChangeSet)> {
+) -> (Forbidden, ChangeSet) {
     let root = &snapshot.workspace;
-    let changes = diff(root, skip, &snapshot.tree)?;
-    let (reverted, changes) = protect(root, &snapshot.tree, changes, blobs, quarantine)?;
+    let mut done = Forbidden::default();
+    let mut walked = walk(root, skip, Some(&snapshot.tree.rules), true);
+    // Moving one thing away can show the next one, so it is looked at again. A few rounds are
+    // enough unless moving does not help, and then the rest is named.
+    for _ in 0..8 {
+        let mut moved = false;
+        for broken in &walked.broken {
+            if let Some(path) = move_unreadable(root, &snapshot.tree, broken, quarantine) {
+                done.reverted.push(path);
+                moved = true;
+            }
+        }
+        if !moved {
+            break;
+        }
+        walked = walk(root, skip, Some(&snapshot.tree.rules), true);
+    }
+    done.stuck.extend(walked.broken.iter().map(|broken| broken.shown.clone()));
+    let changes = diff_of(root, &snapshot.tree, &walked.tree, true);
+    let changes = protect(root, &snapshot.tree, changes, blobs, quarantine, &mut done);
     let mut units = BTreeSet::new();
     for change in &changes {
         let parts: Vec<&str> = change.path.split('/').collect();
@@ -548,7 +707,37 @@ pub(crate) fn settle(
     }
     let units = units.into_iter().map(|unit| (unit.clone(), digest(root, &unit))).collect();
     let set = ChangeSet { intent_seq: snapshot.intent_seq, workspace: root.clone(), changes, units, unsure: false };
-    Ok((reverted, set))
+    (done, set)
+}
+
+/// Compares after an interruption and changes nothing: nobody knows which changes are the user's.
+/// Returns the changed files a command must not change, and all changes for undo.
+pub(crate) fn look(skip: Option<&Path>, snapshot: &Snapshot) -> (Vec<String>, ChangeSet) {
+    let root = &snapshot.workspace;
+    let walked = walk(root, skip, Some(&snapshot.tree.rules), false);
+    let hidden = |path: &str| walked.broken.iter().any(|broken| under(path, &broken.shown));
+    let mut changes = diff_of(root, &snapshot.tree, &walked.tree, false);
+    changes.retain(|change| !hidden(&change.path));
+    let (forbidden, _) = sort_out(root, &snapshot.tree, changes.clone());
+    let mut listed: Vec<String> = forbidden
+        .into_iter()
+        .filter(|change| !matches!(change.after, Some(Kind::Folder { .. })))
+        .map(|change| change.path)
+        .collect();
+    listed.extend(walked.broken.iter().map(|broken| broken.shown.clone()));
+    let (intent_seq, workspace) = (snapshot.intent_seq, root.clone());
+    let set = ChangeSet { intent_seq, workspace, changes, units: Vec::new(), unsure: true };
+    (listed, set)
+}
+
+/// Is this git's or Vatra's own?
+pub(crate) fn is_control(path: &str) -> bool {
+    classify(path) == PathClass::Control
+}
+
+/// Does the folder hold files that are not saved for undo?
+pub(crate) fn has_ignored(tree: &Tree) -> bool {
+    tree.nodes.values().any(|node| node.ignored && !matches!(node.kind, Kind::Folder { .. }))
 }
 
 /// What is at a path now. `None` when nothing is there.
@@ -569,7 +758,8 @@ pub(crate) fn current(root: &Path, path: &str) -> Option<Kind> {
 /// Digest of everything in a folder.
 pub(crate) fn digest(root: &Path, folder: &str) -> Hash {
     let mut all = String::new();
-    if let Ok(tree) = walk(root, None, Some(&[])) {
+    {
+        let tree = walk(root, None, Some(&[]), true).tree;
         for path in tree.nodes.keys().filter(|path| under(path, folder)) {
             all.push_str(&format!("{path}\0{:?}\0", current(root, path)));
         }
@@ -599,8 +789,8 @@ pub(crate) fn restore(root: &Path, changes: &[&Change], blobs: &Blobs) -> (Vec<S
         }
         let done = match fs::symlink_metadata(&full) {
             Err(_) => continue,
-            Ok(meta) if meta.is_dir() => fs::remove_dir(&full),
-            Ok(_) => fs::remove_file(&full),
+            Ok(meta) if meta.is_dir() => insist(&full, || fs::remove_dir(&full)),
+            Ok(_) => insist(&full, || fs::remove_file(&full)),
         };
         match done {
             Ok(()) if change.before.is_none() => removed.push(change.path.clone()),

@@ -11,16 +11,19 @@ pub const GATEWAY: u32 = 1;
 
 /// What a paired client may do. Each right includes the ones before it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Right {
     Read,
     /// Start, write to and stop sessions.
     Work,
-    /// Answer questions of the Guard. Never given to a program that acts for an agent.
+    /// Answer questions of the Guard and use terminals, because a shell can do all the person can.
+    /// Never given to a program that acts for an agent.
     Approve,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Start {
     Task { text: String, model: Option<String> },
@@ -30,6 +33,7 @@ pub enum Start {
 
 /// Questions about a folder of a session. Paths are relative to it and never leave it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "query", rename_all = "snake_case")]
 pub enum Query {
     /// Changes since the last commit, as a unified diff.
@@ -49,6 +53,7 @@ pub enum Query {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "result", rename_all = "snake_case")]
 pub enum Reply {
     Changes { diff: String, cut: bool },
@@ -60,12 +65,14 @@ pub enum Reply {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TreeEntry {
     pub name: String,
     pub folder: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum GatewayError {
     #[error("this device is not paired, or it was removed")]
@@ -87,6 +94,7 @@ pub enum GatewayError {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ToGateway {
     /// First message. The token never travels in an address.
@@ -121,6 +129,7 @@ pub enum ToGateway {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum FromGateway {
     Welcome {

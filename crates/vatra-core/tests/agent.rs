@@ -339,9 +339,9 @@ fn only_one_task_works_in_a_folder_at_a_time() {
     let other = FakeModel::turns(vec![]);
     let mut second = store.new_task().unwrap();
     assert_eq!(Setup::new(&other, &tools, &below).run("go", &mut second).exit, Exit::Done);
-    assert!(matches!(store.undo_last(false), Err(vatra_core::StoreError::FolderBusy)));
+    assert!(matches!(store.undo_last(ws.root(), false), Err(vatra_core::StoreError::FolderBusy)));
     drop(second);
-    assert_eq!(store.undo_last(false).unwrap().restored, ["a"]);
+    assert_eq!(store.undo_last(ws.root(), false).unwrap().restored, ["a"]);
 }
 
 #[test]
@@ -364,4 +364,93 @@ fn changed_files_that_run_code_later_are_listed_at_the_end() {
         })
         .collect();
     assert_eq!(listed, [(vec!["package.json".to_owned()], 1)]);
+}
+
+/// The text of every message the model saw in its last request.
+fn conversation(model: &FakeModel) -> Vec<String> {
+    let texts = |message: &vatra_contracts::Message| {
+        let text = |block: &Block| match block {
+            Block::Text { text } => text.clone(),
+            Block::ToolResult { .. } => "<result>".to_owned(),
+            _ => "<call>".to_owned(),
+        };
+        message.blocks.iter().map(text).collect::<Vec<_>>().join("+")
+    };
+    model.seen.borrow().last().unwrap().iter().map(texts).collect()
+}
+
+#[test]
+fn a_finished_task_goes_on_with_a_new_message_and_the_old_label() {
+    let (_o, path) = outside_file();
+    let (home, ws) = folder(&[("a", "foreign text")]);
+    let store = Store::open(&home.path().join("home")).unwrap();
+    let model = FakeModel::turns(vec![
+        vec![call("read", json!({ "path": "a" }))],
+        vec![],
+        vec![call("read", json!({ "path": path }))],
+    ]);
+    let tools = no_commands(&ws);
+    let mut journal = store.new_task().unwrap();
+    assert_eq!(Setup::new(&model, &tools, &ws).run("first", &mut journal).exit, Exit::Done);
+    let id = store.tasks().unwrap()[0].id.clone();
+    drop(journal);
+
+    let mut journal = store.open_task(&id).unwrap();
+    let mut setup = Setup::new(&model, &tools, &ws);
+    setup.answer = Answer::Approved;
+    let got = setup.go_on("second", &mut journal);
+    assert_eq!(got.exit, Exit::Done);
+    assert!(got.asked[0].tainted, "what was read before still counts");
+    let seen = conversation(&model);
+    assert_eq!(seen[0], "first");
+    assert!(seen.contains(&"second".to_owned()), "{seen:?}");
+    drop(journal);
+
+    // The same conversation comes back from the journal.
+    let mut journal = store.open_task(&id).unwrap();
+    assert_eq!(setup.go_on("third", &mut journal).exit, Exit::Done);
+    let again = conversation(&model);
+    assert_eq!(again[..seen.len()], seen[..]);
+    assert_eq!(again.last().unwrap(), "third");
+}
+
+#[test]
+fn a_message_during_the_work_is_read_before_the_next_step() {
+    struct Once(std::cell::Cell<u32>);
+    impl vatra_core::Inbox for Once {
+        fn take(&self) -> Vec<String> {
+            self.0.set(self.0.get() + 1);
+            if self.0.get() == 2 { vec!["also this".to_owned()] } else { Vec::new() }
+        }
+    }
+    let (_home, ws) = folder(&[("a", "x")]);
+    let model = FakeModel::turns(vec![vec![call("read", json!({ "path": "a" }))]]);
+    let tools = no_commands(&ws);
+    let inbox = Once(std::cell::Cell::new(0));
+    let mut setup = Setup::new(&model, &tools, &ws);
+    setup.inbox = &inbox;
+    let mut journal = Journal::in_memory();
+    assert_eq!(setup.run("go", &mut journal).exit, Exit::Done);
+    // Joined with the result, because the two sides take turns.
+    assert_eq!(conversation(&model), ["go", "<call>", "<result>+also this"]);
+}
+
+#[test]
+fn a_message_during_the_last_answer_is_not_lost() {
+    struct Late(std::cell::Cell<u32>);
+    impl vatra_core::Inbox for Late {
+        fn take(&self) -> Vec<String> {
+            self.0.set(self.0.get() + 1);
+            if self.0.get() == 2 { vec!["wait".to_owned()] } else { Vec::new() }
+        }
+    }
+    let (_home, ws) = folder(&[]);
+    let model = FakeModel::turns(vec![vec![]]);
+    let tools = no_commands(&ws);
+    let inbox = Late(std::cell::Cell::new(0));
+    let mut setup = Setup::new(&model, &tools, &ws);
+    setup.inbox = &inbox;
+    let mut journal = Journal::in_memory();
+    assert_eq!(setup.run("go", &mut journal).exit, Exit::Done);
+    assert_eq!(conversation(&model).last().unwrap(), "wait");
 }
