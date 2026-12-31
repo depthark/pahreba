@@ -30,7 +30,7 @@ def stream():
     for total, piece in [(1, 20), (10, 200), (30, 1000), (50, 1000)]:
         port, stop = start(total * 1000000, piece)
         home = folder("home")
-        wall, mem, p = vatra(["--port", str(port), "go"], root, home)
+        wall, mem, p = pahreba(["--port", str(port), "go"], root, home)
         stop()
         err = [l for l in p.stderr.decode(errors="replace").splitlines() if l.startswith("Error")]
         print("model streams %2d MB in pieces of %4d B: %.0f ms, peak %.0f MB, exit %d, stdout %.1f MB %s; %s" %
@@ -45,7 +45,7 @@ def on_terminal(total, piece, limit=120):
     port, stop = start(total, piece)
     master, slave = pty.openpty()
     began = time.time()
-    p = subprocess.Popen([VATRA, "--port", str(port), "go"], cwd=root, env=env(home), stdin=subprocess.DEVNULL,
+    p = subprocess.Popen([PAHREBA, "--port", str(port), "go"], cwd=root, env=env(home), stdin=subprocess.DEVNULL,
                          stdout=slave, stderr=subprocess.DEVNULL)
     os.close(slave)
     got = 0
@@ -91,15 +91,15 @@ def file():
     home = folder("home")
     rs = [task([{"tool": "run", "args": {"command": "true"}}, {"tool": "run", "args": {"command": ":"}},
                 {"say": "Done."}], root, home) for _ in range(4)]
-    print("300 MB file, two commands: first task %.0f ms, later %s ms, peak %.0f MB, ~/.vatra %.0f MB; %s" %
+    print("300 MB file, two commands: first task %.0f ms, later %s ms, peak %.0f MB, ~/.pahreba %.0f MB; %s" %
           (rs[0]["wall"], stats([r["wall"] for r in rs[1:]]), max(r["mem"] for r in rs),
-           size(home + "/.vatra")[1] / 1e6, load()))
+           size(home + "/.pahreba")[1] / 1e6, load()))
     # The command changes the file: every change keeps a new full copy.
     for i in range(3):
         task([{"tool": "run", "args": {"command": "echo %d >> data.bin" % i}}, {"say": "Done."}], root, home)
-    print("after 3 commands that append a line: ~/.vatra %.0f MB of content" % (size(home + "/.vatra")[0] / 1e6))
+    print("after 3 commands that append a line: ~/.pahreba %.0f MB of content" % (size(home + "/.pahreba")[0] / 1e6))
     began = time.time()
-    wall, mem, p = vatra(["undo"], root, home)
+    wall, mem, p = pahreba(["undo"], root, home)
     print("undo: %.0f ms, peak %.0f MB, exit %d" % (wall, mem, p.returncode))
     remove(root, home)
 

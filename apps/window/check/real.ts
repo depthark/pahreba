@@ -1,12 +1,12 @@
-// The window program with the real `vatra`, a temporary home and a scripted model, on this computer.
+// The window program with the real `pahreba`, a temporary home and a scripted model, on this computer.
 //
-//   cargo build -p vatra-cli                      (after `bun run build`, so that it holds the app)
+//   cargo build -p pahreba-cli                      (after `bun run build`, so that it holds the app)
 //   cargo build --manifest-path apps/window/Cargo.toml
-//   bun apps/window/check/real.ts [full|keep-ipc|no-app|missing|bundle] [folder of vatra]
+//   bun apps/window/check/real.ts [full|keep-ipc|no-app|missing|bundle] [folder of pahreba]
 //
 // It shows a window for a short while and, on a session that waits, may post a notification.
-// `no-app` needs a `vatra` built without the app. `bundle` needs the bundle of README.md and shows
-// that the `vatra` inside it is found.
+// `no-app` needs a `pahreba` built without the app. `bundle` needs the bundle of README.md and shows
+// that the `pahreba` inside it is found.
 import { execFile, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -17,11 +17,11 @@ import { promisify } from "node:util";
 
 const mode = process.argv[2] ?? "full";
 const root = join(import.meta.dirname, "../../..");
-const vatraFolder = resolve(process.argv[3] ?? join(root, "target/debug"));
+const pahrebaFolder = resolve(process.argv[3] ?? join(root, "target/debug"));
 const built = join(root, "apps/window/target/debug");
-const program = join(built, mode === "bundle" ? "bundle/macos/Vatra.app/Contents/MacOS/vatra-window" : "vatra-window");
+const program = join(built, mode === "bundle" ? "bundle/macos/Pahreba.app/Contents/MacOS/pahreba-window" : "pahreba-window");
 
-const temp = realpathSync(mkdtempSync(join(tmpdir(), "vatra-window-")));
+const temp = realpathSync(mkdtempSync(join(tmpdir(), "pahreba-window-")));
 const [home, work, report] = [join(temp, "home"), join(temp, "work"), join(temp, "report.jsonl")];
 mkdirSync(home);
 mkdirSync(work);
@@ -48,11 +48,11 @@ function model(): Promise<Server> {
   return new Promise((done) => server.listen(0, "127.0.0.1", () => done(server)));
 }
 
-const path = mode === "missing" || mode === "bundle" ? "/usr/bin:/bin" : `${vatraFolder}:/usr/bin:/bin`;
+const path = mode === "missing" || mode === "bundle" ? "/usr/bin:/bin" : `${pahrebaFolder}:/usr/bin:/bin`;
 // CFFIXED_USER_HOME moves the folders of macOS itself (window state, WebKit) into the temporary home.
-const env: Record<string, string> = { HOME: home, CFFIXED_USER_HOME: home, PATH: path, VATRA_LANG: "en", TMPDIR: tmpdir() };
+const env: Record<string, string> = { HOME: home, CFFIXED_USER_HOME: home, PATH: path, PAHREBA_LANG: "en", TMPDIR: tmpdir() };
 const run = promisify(execFile);
-const vatra = async (...args: string[]) => (await run(join(vatraFolder, "vatra"), args, { cwd: work, env, timeout: 30_000 })).stdout;
+const pahreba = async (...args: string[]) => (await run(join(pahrebaFolder, "pahreba"), args, { cwd: work, env, timeout: 30_000 })).stdout;
 
 type Line = { step: string; value: any };
 // The last line may still be written.
@@ -86,8 +86,8 @@ for w in all where (w["kCGWindowOwnerPID"] as? Int) == ${pid} && (w["kCGWindowLa
 
 let log = "";
 const server = await model();
-const extra: Record<string, string> = { VATRA_WINDOW_CHECK: report };
-if (mode === "keep-ipc") extra.VATRA_WINDOW_CHECK_KEEP_IPC = "1";
+const extra: Record<string, string> = { PAHREBA_WINDOW_CHECK: report };
+if (mode === "keep-ipc") extra.PAHREBA_WINDOW_CHECK_KEEP_IPC = "1";
 const first = spawn(program, [], { env: { ...env, ...extra }, stdio: ["ignore", "ignore", "pipe"] });
 first.stderr.on("data", (piece) => (log += piece));
 let exited: number | null | undefined;
@@ -101,7 +101,7 @@ try {
   if (mode === "no-app" || mode === "missing") {
     const shown = await step("problem");
     console.log(JSON.stringify(shown));
-    check(shown.url === "vatra-page://localhost/problem", "our own page is shown");
+    check(shown.url === "pahreba-page://localhost/problem", "our own page is shown");
     check(shown.text.includes(mode === "missing" ? "was not found" : "built without the app"), "it says what to do");
     check((await ended(20_000)) === 0, "the window program ended");
   } else if (mode === "bundle") {
@@ -111,13 +111,13 @@ try {
     const loaded = await step("loaded");
     check(loaded.connected === true, `the page is connected: ${loaded.url}`);
     check(!loaded.url.includes("pair="), "the code left the address");
-    const devices = await vatra("devices", "--json");
+    const devices = await pahreba("devices", "--json");
     check(devices.includes("browser on this computer"), "the gateway knows the device");
     const commands = await step("commands");
     console.log(JSON.stringify(commands));
     check(commands.handler === (mode === "keep-ipc"), "the message handler is there only when kept on purpose");
     check(!Object.values<string>(commands.answers).includes("ALLOWED"), "no command was allowed");
-    check(commands.title === "Vatra" && commands.visible === true, "no command had an effect");
+    check(commands.title === "Pahreba" && commands.visible === true, "no command had an effect");
     const navigation = await step("navigation");
     console.log(JSON.stringify(navigation.reached));
     // WebKit opens an idle connection ahead of a click on a link, before anything can refuse it. It
@@ -133,7 +133,7 @@ try {
     check(/approv|waiting/i.test(menus.textAfterWaiting), "a waiting entry opens the approvals");
 
     await step("ready");
-    await vatra("start", "read the file", "--name", "notes", "--port", String((server.address() as AddressInfo).port));
+    await pahreba("start", "read the file", "--name", "notes", "--port", String((server.address() as AddressInfo).port));
     const waiting = await step("waiting");
     check(waiting.seen && waiting.names.includes("notes"), "the program itself saw the session wait");
     check(log.includes("notifying"), "a notification was sent to the system");
@@ -141,12 +141,12 @@ try {
     const approvals = await step("approvals");
     check(approvals.includes("notes"), "the approvals show the session");
     await Bun.sleep(1500);
-    picture(first.pid ?? 0, process.env.PICTURE ?? join(temp, "../vatra-window.png"));
+    picture(first.pid ?? 0, process.env.PICTURE ?? join(temp, "../pahreba-window.png"));
     writeFileSync(join(temp, "report.go"), "");
     const closed = await step("closed");
     check(closed.visible === false, "closing hid the window");
     check(exited === undefined, "the program still runs");
-    const listed = await vatra("sessions");
+    const listed = await pahreba("sessions");
     console.log(listed.trim());
     const waits = /notes: needs your decision/;
     check(waits.test(listed), "the session still waits");
@@ -159,9 +159,9 @@ try {
     check(code === 0, "a second start ends by itself");
     check((await step("second")).visible === true, "and the window that exists is shown");
     check((await ended(20_000)) === 0, "Quit ended the window program");
-    check(waits.test(await vatra("sessions")), "the session outlived the window program");
-    check((await vatra("devices")).includes("browser"), "the gateway files are still there");
-    const window = JSON.parse(readFileSync(join(home, ".vatra/gateway/window.json"), "utf8"));
+    check(waits.test(await pahreba("sessions")), "the session outlived the window program");
+    check((await pahreba("devices")).includes("browser"), "the gateway files are still there");
+    const window = JSON.parse(readFileSync(join(home, ".pahreba/gateway/window.json"), "utf8"));
     check((await fetch(`http://${window.address}/health`)).ok, "the gateway still answers");
     check(!log.includes("pair="), "the log holds no link");
     console.log(`size at start: ${JSON.stringify(await step("size"))}`);
@@ -178,9 +178,9 @@ try {
 } finally {
   first.kill("SIGKILL");
   if (mode !== "missing") {
-    await vatra("end", "notes").catch(() => {});
-    await vatra("stop").catch(() => {});
-    await vatra("app", "--close").catch(() => {});
+    await pahreba("end", "notes").catch(() => {});
+    await pahreba("stop").catch(() => {});
+    await pahreba("app", "--close").catch(() => {});
   }
   server.close();
   rmSync(temp, { recursive: true, force: true });

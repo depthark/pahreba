@@ -7,29 +7,29 @@ unverified until a person has filled it in.** One language takes about 20 minute
 ## Rules
 
 - The tester uses speech or braille only: screen off or screen curtain on, no sighted help.
-- One run in English, one in Slovak (`VATRA_LANG=sk`), Czech (`cs`) if a Czech voice is at hand.
+- One run in English, one in Slovak (`PAHREBA_LANG=sk`), Czech (`cs`) if a Czech voice is at hand.
 - Nothing real is at risk: a new folder, invented text, a scripted model that runs on this computer.
 - Record the screen reader, its version, the terminal, its version and the system.
 
 ## Prepare (helper, 5 minutes, once per computer)
 
-1. Build or install Vatra so that `vatra --version` works. Python 3 is needed.
-2. In a first terminal window, from the repository: `python3 evals/access/tester_server.py 8080 ~/vatra-test`.
+1. Build or install Pahreba so that `pahreba --version` works. Python 3 is needed.
+2. In a first terminal window, from the repository: `python3 evals/access/tester_server.py 8080 ~/pahreba-test`.
    It prints "Ready" and stays. If port 8080 is taken, use another one and add `--port N` to every
-   `vatra` command below.
+   `pahreba` command below.
 3. In a second window, which the tester gets:
 
    ```sh
-   cd ~/vatra-test/project
-   export HOME=~/vatra-test/home    # a test home, so that the real one is not touched
-   export VATRA_LANG=en             # or sk, cs
+   cd ~/pahreba-test/project
+   export HOME=~/pahreba-test/home    # a test home, so that the real one is not touched
+   export PAHREBA_LANG=en             # or sk, cs
    ```
 
-   Windows (PowerShell): `cd $HOME\vatra-test\project; $env:USERPROFILE="$HOME\vatra-test\home"; $env:VATRA_LANG="sk"`.
-   The key store line of `vatra doctor` reports a failure with a test home. That is expected.
+   Windows (PowerShell): `cd $HOME\pahreba-test\project; $env:USERPROFILE="$HOME\pahreba-test\home"; $env:PAHREBA_LANG="sk"`.
+   The key store line of `pahreba doctor` reports a failure with a test home. That is expected.
 4. Braille testers: set the display to 40 cells if it can be chosen.
 
-To repeat the script in another language, stop the server, delete `~/vatra-test` and start again.
+To repeat the script in another language, stop the server, delete `~/pahreba-test` and start again.
 
 ## Words to type
 
@@ -46,27 +46,27 @@ every language.
 
 | Step | Do | Expected |
 |---|---|---|
-| 1 | `vatra --help` | You hear what the program does, then one line for each command and option, in the chosen language. |
-| 2 | `vatra doctor` | One line each for model, isolation, key store, journal. Nothing is said twice. |
-| 3 | `vatra`, type `sumarize`, fix it with Backspace to `summarize notes.md`, Enter | Typing is echoed correctly. Then "Model", one step line, sentences that start with "answer", "Done", and the question for the next task. The list numbers stay with their items. |
+| 1 | `pahreba --help` | You hear what the program does, then one line for each command and option, in the chosen language. |
+| 2 | `pahreba doctor` | One line each for model, isolation, key store, journal. Nothing is said twice. |
+| 3 | `pahreba`, type `sumarize`, fix it with Backspace to `summarize notes.md`, Enter | Typing is echoed correctly. Then "Model", one step line, sentences that start with "answer", "Done", and the question for the next task. The list numbers stay with their items. |
 | 4 | Type `outside`, Enter | One bell and the whole approval block without navigating. The question comes last. |
 | 5 | Press Enter on the empty line | "Not confirmed" and the question again. |
 | 6 | Read the block again line by line. NVDA: NVDA+Up (laptop NVDA+L). VoiceOver: VO+L. Orca and Narrator: their review commands | Every line makes sense on its own. |
 | 7 | Type `more`, then `no` | The file name in full, then "Refused". |
 | 8 | Type `edit`, then `more`, then `yes` | Three added lines, each with its number. "Approved". |
 | 9 | While still at the task question, scroll back and re-read an earlier answer, return | The review position does not jump. Press Enter on the empty line to leave. |
-| 10 | `vatra undo` | You hear that `.envrc` was restored. |
-| 11 | `vatra tasks` | One line per task, the task first. Note how long the number at the end takes. |
-| 12 | `vatra -- slow` and wait; after about 35 seconds press Ctrl-C | "Still working" once, then "Stopped". Nothing else in the silence. |
-| 13 | `vatra busy` | An error that says to try again in 3 seconds. |
-| 14 | `echo yes \| vatra outside` (PowerShell: `"yes" \| vatra outside`) | Nothing is read. You hear that nobody can answer and the command to use, with and without the number. |
-| 15 | `vatra approve`, listen, answer `no` | The same block, then "Refused". |
-| 16 | `vatra edit \| tee log.txt` (PowerShell: `vatra edit \| Tee-Object log.txt`), answer `no` | Model sentences start with "answer" although of the pipe. The question is heard after them. |
-| 17 | `vatra undoo`, then `vatra models --exam` (last, it lowers the grade of the scripted model) | First you hear that "undoo" is not a command and what to type. Then progress lines and a grade. Note whether 24 progress lines are too many. |
+| 10 | `pahreba undo` | You hear that `.envrc` was restored. |
+| 11 | `pahreba tasks` | One line per task, the task first. Note how long the number at the end takes. |
+| 12 | `pahreba -- slow` and wait; after about 35 seconds press Ctrl-C | "Still working" once, then "Stopped". Nothing else in the silence. |
+| 13 | `pahreba busy` | An error that says to try again in 3 seconds. |
+| 14 | `echo yes \| pahreba outside` (PowerShell: `"yes" \| pahreba outside`) | Nothing is read. You hear that nobody can answer and the command to use, with and without the number. |
+| 15 | `pahreba approve`, listen, answer `no` | The same block, then "Refused". |
+| 16 | `pahreba edit \| tee log.txt` (PowerShell: `pahreba edit \| Tee-Object log.txt`), answer `no` | Model sentences start with "answer" although of the pipe. The question is heard after them. |
+| 17 | `pahreba undoo`, then `pahreba models --exam` (last, it lowers the grade of the scripted model) | First you hear that "undoo" is not a command and what to type. Then progress lines and a grade. Note whether 24 progress lines are too many. |
 
 Pass: every step works without sighted help, in Slovak and English.
 
-Windows: the `vatra` program is not yet built for Windows (only the sandbox crate compiles there), so
+Windows: the `pahreba` program is not yet built for Windows (only the sandbox crate compiles there), so
 NVDA and Narrator rows stay "blocked" until it is. Then also check Slovak letters in steps 14 and 16.
 `run` is refused on Windows in 0.1; this script does not use it.
 
@@ -100,7 +100,7 @@ Fill in `pass`, `fail` or `blocked`. Keep `unverified` for anything not run.
 
 ## Questions for the tester
 
-- Which words or symbols were spoken badly or spelled out? Listen for `.envrc`, `vatra -`, `--force`,
+- Which words or symbols were spoken badly or spelled out? Listen for `.envrc`, `pahreba -`, `--force`,
   `export PORT=443`, "[8 spaces]", the task number and the journal check value.
 - On a braille display: was the important word in the first 40 cells of each line?
 - Was the bell useful?

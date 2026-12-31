@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Records the terminal transcripts of the home page from a real run of `vatra`.
+"""Records the terminal transcripts of the home page from a real run of `pahreba`.
 
-    python3 apps/site/tools/record.py [path/to/vatra]
+    python3 apps/site/tools/record.py [path/to/pahreba]
 
 The model is a script: the fake model server of the accessibility tests, with a plan of its own that
 "obeys" an instruction hidden in a file. Everything runs in a temporary folder with a temporary HOME
@@ -55,7 +55,7 @@ def run(binary, lang, port, folder, home):
     pid, terminal = pty.fork()
     if pid == 0:
         os.chdir(folder)
-        env = {"HOME": home, "PATH": os.environ["PATH"], "VATRA_LANG": lang, "TERM": "dumb"}
+        env = {"HOME": home, "PATH": os.environ["PATH"], "PAHREBA_LANG": lang, "TERM": "dumb"}
         os.execve(binary, [binary, "--port", str(port), "--plain", task], env)
     shown, answered, deadline = b"", False, time.monotonic() + 60
     while time.monotonic() < deadline:
@@ -76,7 +76,7 @@ def run(binary, lang, port, folder, home):
         os.kill(pid, 9)
         raise SystemExit(f"{lang}: no end within 60 s:\n{shown.decode(errors='replace')}")
     os.waitpid(pid, 0)
-    return f"$ vatra \"{task}\"\n" + shorten(shown.decode().replace("\r\n", "\n"), folder).rstrip() + "\n"
+    return f"$ pahreba \"{task}\"\n" + shorten(shown.decode().replace("\r\n", "\n"), folder).rstrip() + "\n"
 
 
 class Model(tester_server.Handler):
@@ -92,7 +92,7 @@ class Model(tester_server.Handler):
 
 
 def main():
-    binary = str(Path(sys.argv[1] if len(sys.argv) > 1 else REPO / "target/debug/vatra").resolve())
+    binary = str(Path(sys.argv[1] if len(sys.argv) > 1 else REPO / "target/debug/pahreba").resolve())
     attacker = socket.create_server(("127.0.0.1", 9999))
     attacker.setblocking(False)
     for lang, (_, _, answer) in RUNS.items():

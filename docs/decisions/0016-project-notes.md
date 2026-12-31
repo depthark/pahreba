@@ -1,7 +1,7 @@
 # 0016 Notes of a project are read like any file
 
 **Decision.** When the folder has an `AGENTS.md`, the system message says that it is there and asks the model
-to read it before it changes files or runs commands. Vatra does not put its text into the system message. The
+to read it before it changes files or runs commands. Pahreba does not put its text into the system message. The
 model reads it with the ordinary tool, so the Guard decides, the text is `Foreign`, and the conversation
 counts as tainted from then on.
 

@@ -1,5 +1,5 @@
 // Invented data only.
-import type { Effect, Question, SessionEvent, SessionInfo, Target } from "@vatra/protocol";
+import type { Effect, Question, SessionEvent, SessionInfo, Target } from "@pahreba/protocol";
 
 export const target = (shown: string): Target => ({ root: "workspace", path: `/home/demo/shop/${shown}`, shown, links: 1 });
 
@@ -81,7 +81,7 @@ const edit: Effect = { effect: "edit", target: target("src/price.ts"), before: h
 export function seeds(): Seed[] {
   return [
     {
-      info: info("s1", "Send the order notice", { kind: "task" }, { state: "blocked", model: "local-7b", branch: "vatra/order" }),
+      info: info("s1", "Send the order notice", { kind: "task" }, { state: "blocked", model: "local-7b", branch: "pahreba/order" }),
       events: [
         { type: "said", text: "Tell the customer that order 4411 is ready." },
         { type: "task", event: { type: "text", text: "I will read the order first, " } },

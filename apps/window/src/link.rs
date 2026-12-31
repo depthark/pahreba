@@ -1,4 +1,4 @@
-//! Asks `vatra` for the address of the app: `vatra app --no-browser --json`.
+//! Asks `pahreba` for the address of the app: `pahreba app --no-browser --json`.
 //!
 //! The address holds a code that gives the right to approve. It is never logged and never part of an
 //! error.
@@ -140,6 +140,6 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_program_that_cannot_run_gives_no_answer() {
-        assert_eq!(ask(Path::new("/nonexistent/vatra"), "en", None, None), Err(Failure::NoAnswer));
+        assert_eq!(ask(Path::new("/nonexistent/pahreba"), "en", None, None), Err(Failure::NoAnswer));
     }
 }

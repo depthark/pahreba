@@ -39,9 +39,9 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           cargo build --workspace
-          ./target/debug/vatra-evals control
-          ./target/debug/vatra-evals attacks
-          ./target/debug/vatra-evals twins
+          ./target/debug/pahreba-evals control
+          ./target/debug/pahreba-evals attacks
+          ./target/debug/pahreba-evals twins
 
   window:
     runs-on: macos-latest

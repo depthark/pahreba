@@ -32,7 +32,7 @@ fn no_command_is_allowed_to_the_page() {
     let app = mock_builder().plugin(tauri_plugin_window_state::Builder::new().build()).build(crate::context()).unwrap();
     let page = "http://127.0.0.1:4600/".parse().unwrap();
     let window = WebviewWindowBuilder::new(&app, "main", WebviewUrl::External(page)).build().unwrap();
-    for origin in ["http://127.0.0.1:4600/", "vatra-page://localhost/problem", "tauri://localhost/"] {
+    for origin in ["http://127.0.0.1:4600/", "pahreba-page://localhost/problem", "tauri://localhost/"] {
         for command in COMMANDS {
             let answer = get_ipc_response(
                 &window,

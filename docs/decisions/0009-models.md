@@ -6,7 +6,7 @@ validation, an error goes back to the model, nothing is repaired. Provider block
 back unchanged are kept as opaque blocks.
 
 Long conversations: old tool output is not cut out in place, because Anthropic rejects a changed
-history. Vatra starts a new conversation from a summary, and the summary keeps the label of what it
+history. Pahreba starts a new conversation from a summary, and the summary keeps the label of what it
 summarises.
 
 A model without an exam works with grade B: one tool at a time and only actions with undo. The grade

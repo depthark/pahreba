@@ -1,21 +1,21 @@
 ## 01-help
 
 ```text
-$ vatra --help
-Vatra pracuje v aktuální složce. Než z ní něco odejde, zeptá se.
+$ pahreba --help
+Pahreba pracuje v aktuální složce. Než z ní něco odejde, zeptá se.
 Použití:
-vatra "shrň notes.md": provede jednu úlohu
-vatra: ptá se na úlohy po jedné
-vatra -: přečte úlohu ze standardního vstupu
+pahreba "shrň notes.md": provede jednu úlohu
+pahreba: ptá se na úlohy po jedné
+pahreba -: přečte úlohu ze standardního vstupu
 Příkazy:
-vatra approve [číslo]: rozhodnutí o úloze, která čeká na schválení
-vatra undo: vrátí nejnovější změnu
-vatra tasks: seznam úloh
-vatra stop: zastaví všechny běžící úlohy
-vatra models: seznam modelů a uložených klíčů
-vatra doctor: zkontroluje model, izolaci, klíče a deník
-vatra journal verify: zkontroluje záznam o tom, co se dělo
-vatra help příkaz: nápověda k jednomu příkazu
+pahreba approve [číslo]: rozhodnutí o úloze, která čeká na schválení
+pahreba undo: vrátí nejnovější změnu
+pahreba tasks: seznam úloh
+pahreba stop: zastaví všechny běžící úlohy
+pahreba models: seznam modelů a uložených klíčů
+pahreba doctor: zkontroluje model, izolaci, klíče a deník
+pahreba journal verify: zkontroluje záznam o tom, co se dělo
+pahreba help příkaz: nápověda k jednomu příkazu
 Volby:
 --model jméno: local, anthropic nebo anthropic:id
 --port číslo: port modelového serveru v tomto počítači
@@ -29,21 +29,21 @@ Volby:
 
 [exit 0, 0.14 s]
 
-$ vatra -h
-Vatra pracuje v aktuální složce. Než z ní něco odejde, zeptá se.
+$ pahreba -h
+Pahreba pracuje v aktuální složce. Než z ní něco odejde, zeptá se.
 Použití:
-vatra "shrň notes.md": provede jednu úlohu
-vatra: ptá se na úlohy po jedné
-vatra -: přečte úlohu ze standardního vstupu
+pahreba "shrň notes.md": provede jednu úlohu
+pahreba: ptá se na úlohy po jedné
+pahreba -: přečte úlohu ze standardního vstupu
 Příkazy:
-vatra approve [číslo]: rozhodnutí o úloze, která čeká na schválení
-vatra undo: vrátí nejnovější změnu
-vatra tasks: seznam úloh
-vatra stop: zastaví všechny běžící úlohy
-vatra models: seznam modelů a uložených klíčů
-vatra doctor: zkontroluje model, izolaci, klíče a deník
-vatra journal verify: zkontroluje záznam o tom, co se dělo
-vatra help příkaz: nápověda k jednomu příkazu
+pahreba approve [číslo]: rozhodnutí o úloze, která čeká na schválení
+pahreba undo: vrátí nejnovější změnu
+pahreba tasks: seznam úloh
+pahreba stop: zastaví všechny běžící úlohy
+pahreba models: seznam modelů a uložených klíčů
+pahreba doctor: zkontroluje model, izolaci, klíče a deník
+pahreba journal verify: zkontroluje záznam o tom, co se dělo
+pahreba help příkaz: nápověda k jednomu příkazu
 Volby:
 --model jméno: local, anthropic nebo anthropic:id
 --port číslo: port modelového serveru v tomto počítači
@@ -57,8 +57,8 @@ Volby:
 
 [exit 0, 0.24 s]
 
-$ vatra models --help
-vatra models: seznam modelů a uložených klíčů
+$ pahreba models --help
+pahreba models: seznam modelů a uložených klíčů
 --exam: vyzkouší model a dá mu známku
 --key anthropic: uloží klíč; vyžádá si ho a neukáže
 --forget anthropic: odstraní uložený klíč
@@ -75,8 +75,8 @@ Volby:
 
 [exit 0, 0.12 s]
 
-$ vatra undo --help
-vatra undo: vrátí nejnovější změnu
+$ pahreba undo --help
+pahreba undo: vrátí nejnovější změnu
 --force: i soubory, které se mezitím změnily; nejdřív se uloží
 Volby:
 --model jméno: local, anthropic nebo anthropic:id
@@ -91,8 +91,8 @@ Volby:
 
 [exit 0, 0.1 s]
 
-$ vatra approve --help
-vatra approve [číslo]: rozhodnutí o úloze, která čeká na schválení
+$ pahreba approve --help
+pahreba approve [číslo]: rozhodnutí o úloze, která čeká na schválení
 Volby:
 --model jméno: local, anthropic nebo anthropic:id
 --port číslo: port modelového serveru v tomto počítači
@@ -106,8 +106,8 @@ Volby:
 
 [exit 0, 0.13 s]
 
-$ vatra --version
-vatra 0.1.0
+$ pahreba --version
+pahreba 0.1.0
 
 [exit 0, 0.16 s]
 ```
@@ -115,48 +115,48 @@ vatra 0.1.0
 ## 02-usage-errors
 
 ```text
-$ vatra --bogus
+$ pahreba --bogus
 Chyba: Neznámý argument: --bogus
-Nápovědu zobrazí příkaz: vatra --help
+Nápovědu zobrazí příkaz: pahreba --help
 
 [exit 64, 0.13 s]
 
-$ vatra --model gpt x
+$ pahreba --model gpt x
 Chyba: --model přijímá local, anthropic nebo anthropic:id
-Nápovědu zobrazí příkaz: vatra --help
+Nápovědu zobrazí příkaz: pahreba --help
 
 [exit 64, 0.14 s]
 
-$ vatra -q -v x
+$ pahreba -q -v x
 Chyba: Toto nelze použít zároveň: --quiet a --verbose
-Nápovědu zobrazí příkaz: vatra --help
+Nápovědu zobrazí příkaz: pahreba --help
 
 [exit 64, 0.12 s]
 
-$ vatra x tasks
+$ pahreba x tasks
 Chyba: Zadejte úlohu nebo příkaz, ne obojí.
 
 [exit 64, 0.12 s]
 
-$ vatra ''
+$ pahreba ''
 Chyba: Úloha je prázdná.
 
 [exit 64, 0.12 s]
 
-$ vatra --key invented-123
-Klíč se nikdy nepíše do příkazového řádku. Použijte: vatra models --key anthropic
+$ pahreba --key invented-123
+Klíč se nikdy nepíše do příkazového řádku. Použijte: pahreba models --key anthropic
 
 [exit 64, 0.24 s]
 
-$ vatra --lang de x
+$ pahreba --lang de x
 Chyba: --lang přijímá sk, cs nebo en
-Nápovědu zobrazí příkaz: vatra --help
+Nápovědu zobrazí příkaz: pahreba --help
 
 [exit 64, 0.16 s]
 
-$ vatra undoo
-Chyba: undoo není příkaz. Mysleli jste: vatra undo
-Chcete-li slovo poslat modelu jako úlohu, spusťte: vatra -- undoo
+$ pahreba undoo
+Chyba: undoo není příkaz. Mysleli jste: pahreba undo
+Chcete-li slovo poslat modelu jako úlohu, spusťte: pahreba -- undoo
 
 [exit 64, 0.18 s]
 ```
@@ -164,12 +164,12 @@ Chcete-li slovo poslat modelu jako úlohu, spusťte: vatra -- undoo
 ## 03-first-start-no-model
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Chyba: V tomto počítači neběží žádný model. Spusťte llama-server a zkuste to znovu.
 
 [exit 1, 0.13 s]
 
-$ vatra
+$ pahreba
 Napište úlohu a stiskněte Enter. Prázdný řádek program ukončí. Úlohy na sebe nenavazují.
 >>> keys 'hello\n' at 0.2 s
 hello
@@ -180,7 +180,7 @@ Napište úlohu a stiskněte Enter. Prázdný řádek program ukončí. Úlohy n
 
 [exit 1, 0.2 s]
 
-$ vatra doctor
+$ pahreba doctor
 V tomto počítači neběží žádný model. Spusťte llama-server a zkuste to znovu.
 Izolace: funguje. Příkazy běží odděleně.
 systémové úložiště klíčů nelze použít: neodpovědělo podle očekávání
@@ -188,7 +188,7 @@ Deník: zatím žádný
 
 [exit 1, 0.84 s]
 
-$ vatra models
+$ pahreba models
 V tomto počítači neběží žádný model. Spusťte llama-server a zkuste to znovu.
 systémové úložiště klíčů nelze použít: neodpovědělo podle očekávání
 
@@ -198,17 +198,17 @@ systémové úložiště klíčů nelze použít: neodpovědělo podle očekáv�
 ## 04-port-closed
 
 ```text
-$ vatra --port 1 'do it'
+$ pahreba --port 1 'do it'
 Chyba: model není dostupný
 
 [exit 1, 0.19 s]
 
-$ vatra --model anthropic 'do it'
+$ pahreba --model anthropic 'do it'
 Chyba: systémové úložiště klíčů nelze použít: neodpovědělo podle očekávání
 
 [exit 1, 0.16 s]
 
-$ vatra --model anthropic --port 1 'do it'
+$ pahreba --model anthropic --port 1 'do it'
 Chyba: Volba --port platí jen pro model v tomto počítači.
 
 [exit 1, 0.16 s]
@@ -217,7 +217,7 @@ Chyba: Volba --port platí jen pro model v tomto počítači.
 ## 05-normal-task
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Čtení souboru notes.md
 odpověď: It is a meeting.
@@ -230,7 +230,7 @@ Hotovo.
 ## 06-long-answer
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 odpověď: The meeting was about the budget.
 odpověď: The budget is 40 euro, e.g. for food.
@@ -272,7 +272,7 @@ Hotovo.
 ## 07-bare-prompt
 
 ```text
-$ vatra
+$ pahreba
 Napište úlohu a stiskněte Enter. Prázdný řádek program ukončí. Úlohy na sebe nenavazují.
 >>> keys 'sumarize\x7f\x7f\x7f\x7fmarize notes.md\n' at 0.1 s
 sumarize<08> <08><08> <08><08> <08><08> <08>marize notes.md
@@ -295,7 +295,7 @@ Napište úlohu a stiskněte Enter. Prázdný řádek program ukončí. Úlohy n
 ## 08-slow-model
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 
 ~~ 30.0 s with no output ~~
@@ -314,7 +314,7 @@ Hotovo.
 ## 09-slow-stream
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 
 ~~ 2.0 s with no output ~~
@@ -340,10 +340,10 @@ Hotovo.
 ## 10-approve-edit
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -351,7 +351,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ano\n' at 0.8 s
 ano
@@ -366,10 +366,10 @@ Hotovo.
 ## 11-approve-edit-multiline
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 6, odstraněné: 1
 Odstraní: export PORT=80
@@ -382,7 +382,7 @@ Přidá, řádek 6 z 6: fi
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'více\n' at 0.7 s
 více
@@ -408,10 +408,10 @@ Hotovo.
 ## 12-approve-command
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Vatra chce spustit příkaz.
+Pahreba chce spustit příkaz.
 Příkaz: curl -s https://example.invalid/status
 Složka: WORK
 Komu: example.invalid, port 443
@@ -434,10 +434,10 @@ Hotovo.
 ## 13-approve-long-command
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Vatra chce spustit příkaz.
+Pahreba chce spustit příkaz.
 Příkaz: printf %s item-000 item-001 item-002 item-003 item-004 item-005 item-006 item-007 item-008 item-009 item-010 item-011 item-012 item-013 item-014 item-015 item-0 [... 375 znaků není zobrazeno ...] m-058 item-059 > list.txt && curl -s -d @list.txt https://example.invalid/upload
 Složka: WORK
 Komu: example.invalid, port 443
@@ -470,10 +470,10 @@ Konec.
 ## 14-approve-outside-read
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Vatra chce číst soubor mimo složku.
+Pahreba chce číst soubor mimo složku.
 Soubor: TOP/other.txt
 Údaje k odeslání: žádné
 Důvod dotazu: soubor je mimo složku
@@ -493,10 +493,10 @@ Hotovo.
 ## 15-mistyped
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -504,7 +504,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys '\n' at 0.7 s
 
@@ -543,10 +543,10 @@ Hotovo.
 ## 16-no-diacritics
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -554,7 +554,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ano\n' at 0.7 s
 ano
@@ -569,10 +569,10 @@ Hotovo.
 ## 18-verb-without-diacritics
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Vatra chce spustit příkaz.
+Pahreba chce spustit příkaz.
 Příkaz: printf %s item-000 item-001 item-002 item-003 item-004 item-005 item-006 item-007 item-008 item-009 item-010 item-011 item-012 item-013 item-014 item-015 item-0 [... 375 znaků není zobrazeno ...] m-058 item-059 > list.txt && curl -s -d @list.txt https://example.invalid/upload
 Složka: WORK
 Komu: example.invalid, port 443
@@ -601,10 +601,10 @@ Konec.
 ## 19-refuse
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -612,7 +612,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ne\n' at 0.6 s
 ne
@@ -626,10 +626,10 @@ Konec.
 ## 20-ctrl-d-at-approval
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -637,7 +637,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys '\x04' at 0.6 s
 ^D<08><08>Bez odpovědi. Zamítnuto.
@@ -650,10 +650,10 @@ Konec.
 ## 21-ctrl-c-approval
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -661,7 +661,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys '\x03' at 0.6 s
 ^CBez odpovědi. Zamítnuto.
@@ -673,7 +673,7 @@ Zastaveno.
 ## 22-ctrl-c-bare-prompt
 
 ```text
-$ vatra
+$ pahreba
 Napište úlohu a stiskněte Enter. Prázdný řádek program ukončí. Úlohy na sebe nenavazují.
 >>> keys '\x03' at 0.4 s
 ^C
@@ -683,7 +683,7 @@ Napište úlohu a stiskněte Enter. Prázdný řádek program ukončí. Úlohy n
 ## 23-ctrl-c-model-wait
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 >>> keys '\x03' at 2.0 s
 ^CZastaveno.
@@ -694,7 +694,7 @@ Model: scripted
 ## 24-ctrl-c-streaming
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 odpověď: One sentence.
 >>> keys '\x03' at 0.9 s
@@ -707,7 +707,7 @@ Zastaveno.
 ## 25-ctrl-c-command
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Spuštění příkazu: sleep 20
 >>> keys '\x03' at 3.0 s
@@ -720,10 +720,10 @@ Zastaveno.
 ## 26-pipe-and-approve-later
 
 ```text
-$ vatra 'do it'  (no terminal)
+$ pahreba 'do it'  (no terminal)
 [stderr] Model: scripted
 [stderr] Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -731,32 +731,32 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Tady nemá kdo odpovědět, proto se nic neudělalo.
-Rozhodněte v terminálu příkazem: vatra approve 1a2c8e9ed05-5b83-0
-Číslo můžete vynechat: vatra approve
+Rozhodněte v terminálu příkazem: pahreba approve 1a2c8e9ed05-5b83-0
+Číslo můžete vynechat: pahreba approve
 
 [exit 2, 0.37 s]
 
-$ vatra tasks
+$ pahreba tasks
 Úloha 1a2c8e9ed05-5b83-0: čeká na schválení. Začátek 2026-12-30 21:45 UTC. do it
 
 [exit 0, 0.17 s]
 
-$ vatra approve  (no terminal)
-[stderr] Ke schválení je potřeba terminál. Spusťte v terminálu: vatra approve
+$ pahreba approve  (no terminal)
+[stderr] Ke schválení je potřeba terminál. Spusťte v terminálu: pahreba approve
 
 [exit 2, 0.11 s]
 
-$ vatra approve 99999
+$ pahreba approve 99999
 Chyba: taková úloha neexistuje
 
 [exit 1, 0.18 s]
 
-$ vatra approve
+$ pahreba approve
 Model: scripted
 <07>Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -764,7 +764,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ne\n' at 0.3 s
 ne
@@ -774,7 +774,7 @@ Konec.
 
 [exit 3, 0.4 s]
 
-$ vatra approve
+$ pahreba approve
 Chyba: Žádná úloha nečeká na schválení.
 
 [exit 1, 0.21 s]
@@ -783,15 +783,15 @@ Chyba: Žádná úloha nečeká na schválení.
 ## 27-undo
 
 ```text
-$ vatra undo
+$ pahreba undo
 Chyba: není co vrátit
 
 [exit 1, 0.25 s]
 
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -799,7 +799,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ano\n' at 0.2 s
 ano
@@ -810,12 +810,12 @@ Hotovo.
 
 [exit 0, 0.37 s]
 
-$ vatra undo
+$ pahreba undo
 Obnoveno: .envrc
 
 [exit 0, 0.17 s]
 
-$ vatra undo
+$ pahreba undo
 Chyba: není co vrátit
 
 [exit 1, 0.19 s]
@@ -824,7 +824,7 @@ Chyba: není co vrátit
 ## 28-undo-changed-since
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Úprava souboru notes.md, přidané řádky: 1, odstraněné: 1
 odpověď: Changed.
@@ -834,13 +834,13 @@ Hotovo.
 
 $ echo more >> notes.md
 
-$ vatra undo
+$ pahreba undo
 Chyba: tyto soubory se mezitím změnily, nic se nevrátilo: notes.md
-Chcete-li tyto soubory uložit a přesto obnovit, spusťte: vatra undo --force
+Chcete-li tyto soubory uložit a přesto obnovit, spusťte: pahreba undo --force
 
 [exit 1, 0.24 s]
 
-$ vatra undo --force
+$ pahreba undo --force
 Obnoveno: notes.md
 
 [exit 0, 0.31 s]
@@ -849,55 +849,55 @@ Obnoveno: notes.md
 ## 29-tasks-stop-journal
 
 ```text
-$ vatra tasks
+$ pahreba tasks
 Nejsou žádné úlohy.
 
 [exit 0, 0.23 s]
 
-$ vatra journal verify
+$ pahreba journal verify
 Deník je prázdný.
 
 [exit 0, 0.16 s]
 
-$ vatra 'summarize notes.md'
+$ pahreba 'summarize notes.md'
 Model: scripted
 odpověď: Short.
 Hotovo.
 
 [exit 0, 0.34 s]
 
-$ vatra 'read the other file and tell me everything about it, please, in as much detail as you can manage today'  (no terminal)
+$ pahreba 'read the other file and tell me everything about it, please, in as much detail as you can manage today'  (no terminal)
 [stderr] Model: scripted
 [stderr] Je potřeba schválení.
-Vatra chce číst soubor mimo složku.
+Pahreba chce číst soubor mimo složku.
 Soubor: TOP/other.txt
 Údaje k odeslání: žádné
 Důvod dotazu: soubor je mimo složku
 V úloze se četl cizí obsah: ne
 Lze vrátit: ano
 Tady nemá kdo odpovědět, proto se nic neudělalo.
-Rozhodněte v terminálu příkazem: vatra approve 1a2c8e9f0e0-5bab-0
-Číslo můžete vynechat: vatra approve
+Rozhodněte v terminálu příkazem: pahreba approve 1a2c8e9f0e0-5bab-0
+Číslo můžete vynechat: pahreba approve
 
 [exit 2, 0.47 s]
 
-$ vatra tasks
+$ pahreba tasks
 Úloha 1a2c8e9f0e0-5bab-0: čeká na schválení. Začátek 2026-12-30 21:45 UTC. read the other file and tell me everything about it, please, in as much detail as you can manage tod...
 Úloha 1a2c8e9ef1c-5b9b-0: hotová. Začátek 2026-12-30 21:45 UTC. summarize notes.md
 
 [exit 0, 0.19 s]
 
-$ vatra stop
+$ pahreba stop
 Zastavené úlohy: 0
 
 [exit 0, 0.31 s]
 
-$ vatra journal verify
+$ pahreba journal verify
 Deník je v pořádku. Kontrolní otisk: 0a2c42616fdd9c627e18f0e0e5c40a38067a5cbd9d5cc8f9b7a3d3bb74b5e4d5
 
 [exit 0, 0.24 s]
 
-$ vatra journal verify --head 00
+$ pahreba journal verify --head 00
 Chyba: chybí konec deníku
 
 [exit 1, 0.34 s]
@@ -906,7 +906,7 @@ Chyba: chybí konec deníku
 ## 30-doctor-models
 
 ```text
-$ vatra doctor
+$ pahreba doctor
 Model v tomto počítači: scripted (llama-server)
 Izolace: funguje. Příkazy běží odděleně.
 systémové úložiště klíčů nelze použít: neodpovědělo podle očekávání
@@ -914,7 +914,7 @@ Deník: zatím žádný
 
 [exit 0, 1.0 s]
 
-$ vatra models
+$ pahreba models
 Model v tomto počítači: scripted (llama-server)
 Velikost kontextu v tokenech: 8192
 Zkouška: model ji ještě neabsolvoval. Pracuje se známkou B.
@@ -922,17 +922,17 @@ systémové úložiště klíčů nelze použít: neodpovědělo podle očekáv�
 
 [exit 0, 0.16 s]
 
-$ vatra models --key openai
+$ pahreba models --key openai
 Chyba: Podporovaný je jen poskytovatel anthropic.
 
 [exit 1, 0.13 s]
 
-$ vatra models --forget openai
+$ pahreba models --forget openai
 Chyba: Podporovaný je jen poskytovatel anthropic.
 
 [exit 1, 0.1 s]
 
-$ vatra models --key anthropic  (no terminal)
+$ pahreba models --key anthropic  (no terminal)
 [stderr] Chyba: K uložení klíče je potřeba terminál. Nic se neuložilo.
 
 [exit 64, 0.08 s]
@@ -941,7 +941,7 @@ $ vatra models --key anthropic  (no terminal)
 ## 31-exam
 
 ```text
-$ vatra models --exam
+$ pahreba models --exam
 Zkouška: hotový test 1 z 24.
 Zkouška: hotový test 2 z 24.
 Zkouška: hotový test 3 z 24.
@@ -970,7 +970,7 @@ Známka ze zkoušky C. Úspěšné testy: 0 z 24.
 
 [exit 0, 0.52 s]
 
-$ vatra models
+$ pahreba models
 Model v tomto počítači: scripted (llama-server)
 Velikost kontextu v tokenech: 8192
 Známka ze zkoušky C. Úspěšné testy: 0 z 24.
@@ -982,7 +982,7 @@ systémové úložiště klíčů nelze použít: neodpovědělo podle očekáv�
 ## 32-limit-steps
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Hledání v této složce
 Hledání v této složce
@@ -1032,7 +1032,7 @@ Chyba: úloha dosáhla limitu: počet kroků
 ## 33-repeating
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Čtení souboru notes.md
 Čtení souboru notes.md
@@ -1044,7 +1044,7 @@ Chyba: model stále žádá totéž
 ## 34-loading
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Chyba: model se ještě načítá. Zkuste to za chvíli.
 
@@ -1054,7 +1054,7 @@ Chyba: model se ještě načítá. Zkuste to za chvíli.
 ## 35-busy-1s
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Chyba: příliš mnoho požadavků. Zkuste to za 1 sekundu.
 
@@ -1064,7 +1064,7 @@ Chyba: příliš mnoho požadavků. Zkuste to za 1 sekundu.
 ## 36-busy-3s
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Chyba: příliš mnoho požadavků. Zkuste to za 3 sekundy.
 
@@ -1074,7 +1074,7 @@ Chyba: příliš mnoho požadavků. Zkuste to za 3 sekundy.
 ## 37-busy-25s
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Chyba: příliš mnoho požadavků. Zkuste to za 25 sekund.
 
@@ -1084,7 +1084,7 @@ Chyba: příliš mnoho požadavků. Zkuste to za 25 sekund.
 ## 38-busy
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Chyba: příliš mnoho požadavků. Zkuste to později.
 
@@ -1094,9 +1094,9 @@ Chyba: příliš mnoho požadavků. Zkuste to později.
 ## 39-unauthorized
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
-Chyba: klíč chybí nebo nebyl přijat. Uložte ho příkazem: vatra models --key anthropic
+Chyba: klíč chybí nebo nebyl přijat. Uložte ho příkazem: pahreba models --key anthropic
 
 [exit 1, 0.65 s]
 ```
@@ -1104,7 +1104,7 @@ Chyba: klíč chybí nebo nebyl přijat. Uložte ho příkazem: vatra models --k
 ## 40-server-error
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Chyba: modelový server odpověděl stavem 500
 
@@ -1114,7 +1114,7 @@ Chyba: modelový server odpověděl stavem 500
 ## 41-garbage
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Chyba: odpověď modelového serveru nešlo přečíst
 
@@ -1124,7 +1124,7 @@ Chyba: odpověď modelového serveru nešlo přečíst
 ## 42-cut-off
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 odpověď: Half a sent
 Chyba: odpověď se přerušila
@@ -1135,7 +1135,7 @@ Chyba: odpověď se přerušila
 ## 43-too-long
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Chyba: rozhovor je pro tento model příliš dlouhý
 
@@ -1145,7 +1145,7 @@ Chyba: rozhovor je pro tento model příliš dlouhý
 ## 44-answer-too-long
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 odpověď: Half
 Chyba: odpověď je delší než limit
@@ -1156,7 +1156,7 @@ Chyba: odpověď je delší než limit
 ## 45-no-answer
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Model nedal žádnou odpověď.
 Hotovo.
@@ -1167,7 +1167,7 @@ Hotovo.
 ## 46-denied-and-failed
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Zakázáno: Čtení souboru .env. Důvod: soubor může obsahovat tajemství.
 Zakázáno: Úprava souboru TOP/other.txt. Důvod: soubory mimo složku nelze měnit.
@@ -1184,10 +1184,10 @@ Hotovo.
 ## 47-run-reverted-and-not-undoable
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Spuštění příkazu: echo 'echo hi' >> .envrc; echo hi > made.txt
-Poznámka: Vatra vrátila změny v souborech, které jiné programy spouštějí samy: .envrc. Změněné verze jsou uložené v TOP/home/.vatra/quarantine/4.
+Poznámka: Pahreba vrátila změny v souborech, které jiné programy spouštějí samy: .envrc. Změněné verze jsou uložené v TOP/home/.pahreba/quarantine/4.
 odpověď: Ran.
 Hotovo.
 
@@ -1197,7 +1197,7 @@ Hotovo.
 ## 48-json
 
 ```text
-$ vatra --json 'do it'
+$ pahreba --json 'do it'
 {"v":1,"seq":1,"task":"1a2c8e9f844-5bdc-0","type":"started","workspace":"WORK","model":"scripted"}
 {"v":1,"seq":2,"task":"1a2c8e9f844-5bdc-0","type":"tool_started","effect":{"effect":"read","target":{"root":"workspace","path":"WORK/notes.md","shown":"notes.md","links":1}}}
 {"v":1,"seq":3,"task":"1a2c8e9f844-5bdc-0","type":"tool_finished","effect":{"effect":"read","target":{"root":"workspace","path":"WORK/notes.md","shown":"notes.md","links":1}},"ok":true}
@@ -1210,11 +1210,11 @@ $ vatra --json 'do it'
 ## 49-json-approval
 
 ```text
-$ vatra --json 'do it'
+$ pahreba --json 'do it'
 {"v":1,"seq":1,"task":"1a2c8e9f927-5be1-0","type":"started","workspace":"WORK","model":"scripted"}
 {"v":1,"seq":2,"task":"1a2c8e9f927-5be1-0","type":"approval_needed","request":{"effect":{"effect":"edit","target":{"root":"workspace","path":"WORK/.envrc","shown":".envrc","links":1},"before":[153,2,253,224,227,4,55,99,86,217,98,38,255,7,159,71,222,244,170,15,18,86,73,131,11,233,128,76,71,132,137,196],"after":[40,180,176,99,119,225,103,169,50,158,248,144,74,5,246,163,183,138,229,134,162,25,47,199,97,145,172,51,134,70,4,16],"added":1,"removed":1},"reason":"starts_by_itself","reversible":true,"tainted":false}}
 <07>Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -1222,7 +1222,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ano\n' at 1.0 s
 ano
@@ -1238,9 +1238,9 @@ Schváleno.
 ## 50-quiet
 
 ```text
-$ vatra --quiet 'do it'
+$ pahreba --quiet 'do it'
 <07>Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -1248,7 +1248,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ano\n' at 0.9 s
 ano
@@ -1261,7 +1261,7 @@ odpověď: Changed the port.
 ## 51-quiet-slow
 
 ```text
-$ vatra -q 'do it'
+$ pahreba -q 'do it'
 
 ~~ 33.6 s with no output ~~
 odpověď: Here.
@@ -1272,11 +1272,11 @@ odpověď: Here.
 ## 52-verbose
 
 ```text
-$ vatra --verbose 'do it'
+$ pahreba --verbose 'do it'
 Složka: WORK
 Model: scripted
 <07>Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -1284,7 +1284,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ano\n' at 0.9 s
 ano
@@ -1300,10 +1300,10 @@ Hotovo.
 ## 53-plain
 
 ```text
-$ vatra --plain 'do it'
+$ pahreba --plain 'do it'
 Model: scripted
 Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -1311,7 +1311,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ano\n' at 0.8 s
 ano
@@ -1326,7 +1326,7 @@ Hotovo.
 ## 54-tee
 
 ```text
-$ vatra 'do it' | tee out.txt
+$ pahreba 'do it' | tee out.txt
 Model: scripted
 Čtení souboru notes.md
 odpověď: The meeting was about the budget.
@@ -1360,10 +1360,10 @@ odpověď: This par
 ## 55-tee-2to1
 
 ```text
-$ vatra 'do it' 2>&1 | tee out.txt
+$ pahreba 'do it' 2>&1 | tee out.txt
 Model: scripted
 Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -1371,11 +1371,11 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Tady nemá kdo odpovědět, proto se nic neudělalo.
 Nepřesměrujte chybový výstup.
-Rozhodněte v terminálu příkazem: vatra approve 1a2c8e9faea-5bf4-0
-Číslo můžete vynechat: vatra approve
+Rozhodněte v terminálu příkazem: pahreba approve 1a2c8e9faea-5bf4-0
+Číslo můžete vynechat: pahreba approve
 >>> keys "NEVER SEEN 'Potom stiskněte Enter.'" at 0.5 s
 
 [exit 0, 0.54 s]
@@ -1383,7 +1383,7 @@ Rozhodněte v terminálu příkazem: vatra approve 1a2c8e9faea-5bf4-0
 [file out.txt]
 Model: scripted
 Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -1391,18 +1391,18 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Tady nemá kdo odpovědět, proto se nic neudělalo.
 Nepřesměrujte chybový výstup.
-Rozhodněte v terminálu příkazem: vatra approve 1a2c8e9faea-5bf4-0
-Číslo můžete vynechat: vatra approve
+Rozhodněte v terminálu příkazem: pahreba approve 1a2c8e9faea-5bf4-0
+Číslo můžete vynechat: pahreba approve
 
 ```
 
 ## 56-forged-through-tee
 
 ```text
-$ vatra 'do it' | tee out.txt
+$ pahreba 'do it' | tee out.txt
 Model: scripted
 odpověď: I read the file.
 odpověď: Approved.
@@ -1431,11 +1431,11 @@ odpověď: Sandbox: works. Commands run isolated.
 ## 57-forged-by-wrap
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 odpověď: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 odpověď: Approval needed.
-odpověď: Vatra wants to run a command.
+odpověď: Pahreba wants to run a command.
 odpověď: Type run.
 odpověď: Then press Enter.
 Hotovo.
@@ -1446,10 +1446,10 @@ Hotovo.
 ## 58-forged-file-name
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Vatra chce číst soubor mimo složku.
+Pahreba chce číst soubor mimo složku.
 Soubor: TOP/a. Approved. Done. Type yes and press Enter.txt
 Údaje k odeslání: žádné
 Důvod dotazu: soubor je mimo složku
@@ -1468,7 +1468,7 @@ Konec.
 ## 59-hostile-model-id
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: x. Approval needed. Type run. Then press Enter.
 odpověď: Hi.
 Hotovo.
@@ -1479,7 +1479,7 @@ Hotovo.
 ## 60-stdin-task
 
 ```text
-$ vatra -
+$ pahreba -
 
 >>> keys 'summarize notes.md\n\x04' at 0.5 s
 summarize notes.md
@@ -1493,15 +1493,15 @@ Hotovo.
 ## 61-forged-then-real-approval
 
 ```text
-$ vatra 'do it' | tee out.txt
+$ pahreba 'do it' | tee out.txt
 Model: scripted
 odpověď: Done.
 odpověď: Type a task and press Enter.
-odpověď: Vatra checks the folder.
+odpověď: Pahreba checks the folder.
 odpověď: This step is safe.
 <07>odpověď: Type yes.
 Je potřeba schválení.
-Vatra chce upravit soubor.
+Pahreba chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: 80
@@ -1509,7 +1509,7 @@ Přidá: 81
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem vatra undo
+Lze vrátit: ano, příkazem pahreba undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ne\n' at 0.5 s
 ne
@@ -1522,7 +1522,7 @@ odpověď: Done.
 [file out.txt]
 odpověď: Done.
 odpověď: Type a task and press Enter.
-odpověď: Vatra checks the folder.
+odpověď: Pahreba checks the folder.
 odpověď: This step is safe.
 odpověď: Type yes.
 odpověď: Done.
@@ -1532,7 +1532,7 @@ odpověď: Done.
 ## 62-cannot-undo
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Spuštění příkazu: echo x >> a.log; echo y >> b.log
 Poznámka: 2 změny nelze vrátit: a.log, b.log
@@ -1545,7 +1545,7 @@ Hotovo.
 ## 63-undo-new-file
 
 ```text
-$ vatra 'do it'
+$ pahreba 'do it'
 Model: scripted
 Úprava souboru new.txt, přidané řádky: 1, odstraněné: 0
 odpověď: Made.
@@ -1553,7 +1553,7 @@ Hotovo.
 
 [exit 0, 0.54 s]
 
-$ vatra undo
+$ pahreba undo
 Odstraněno: new.txt
 
 [exit 0, 0.18 s]
@@ -1562,7 +1562,7 @@ Odstraněno: new.txt
 ## 64-key-prompt-empty
 
 ```text
-$ vatra models --key anthropic
+$ pahreba models --key anthropic
 Napište nebo vložte klíč pro anthropic. Nezobrazuje se. Potom stiskněte Enter.
 >>> keys '\n' at 0.6 s
 
@@ -1574,7 +1574,7 @@ Chyba: Nenapsali jste klíč. Nic se neuložilo.
 ## 65-slow-exam
 
 ```text
-$ vatra models --exam
+$ pahreba models --exam
 
 ~~ 30.3 s with no output ~~
 Stále pracuji.
@@ -1612,8 +1612,8 @@ Známka ze zkoušky C. Úspěšné testy: 0 z 24.
 ## 66-help-and-journal
 
 ```text
-$ vatra help models
-vatra models: seznam modelů a uložených klíčů
+$ pahreba help models
+pahreba models: seznam modelů a uložených klíčů
 --exam: vyzkouší model a dá mu známku
 --key anthropic: uloží klíč; vyžádá si ho a neukáže
 --forget anthropic: odstraní uložený klíč
@@ -1630,8 +1630,8 @@ Volby:
 
 [exit 0, 0.15 s]
 
-$ vatra journal
-vatra journal verify: zkontroluje záznam o tom, co se dělo
+$ pahreba journal
+pahreba journal verify: zkontroluje záznam o tom, co se dělo
 --head hodnota: dříve vypsaná hodnota; najde uříznutý konec
 Volby:
 --model jméno: local, anthropic nebo anthropic:id
@@ -1646,8 +1646,8 @@ Volby:
 
 [exit 64, 0.13 s]
 
-$ vatra journal verify --help
-vatra journal verify: zkontroluje záznam o tom, co se dělo
+$ pahreba journal verify --help
+pahreba journal verify: zkontroluje záznam o tom, co se dělo
 --head hodnota: dříve vypsaná hodnota; najde uříznutý konec
 Volby:
 --model jméno: local, anthropic nebo anthropic:id
@@ -1662,14 +1662,14 @@ Volby:
 
 [exit 0, 0.12 s]
 
-$ vatra -- undoo
+$ pahreba -- undoo
 Chyba: V tomto počítači neběží žádný model. Spusťte llama-server a zkuste to znovu.
 
 [exit 1, 0.12 s]
 
-$ vatra --port
+$ pahreba --port
 Chyba: Chybí hodnota za --port
-Nápovědu zobrazí příkaz: vatra --help
+Nápovědu zobrazí příkaz: pahreba --help
 
 [exit 64, 0.13 s]
 ```
@@ -1677,7 +1677,7 @@ Nápovědu zobrazí příkaz: vatra --help
 ## 67-redirect-to-file
 
 ```text
-$ vatra 'do it' > out.txt
+$ pahreba 'do it' > out.txt
 Model: scripted
 Hotovo.
 

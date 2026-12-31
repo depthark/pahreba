@@ -1,5 +1,5 @@
-import type { Effect, Question } from "@vatra/protocol";
-import { Button, Foreign, oneLine } from "@vatra/ui";
+import type { Effect, Question } from "@pahreba/protocol";
+import { Button, Foreign, oneLine } from "@pahreba/ui";
 import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { allowKey, mcpServer, sentence, where } from "../lib/describe.ts";
 import { useApp, useSnapshot } from "../state/context.ts";

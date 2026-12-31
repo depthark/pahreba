@@ -1,5 +1,5 @@
-import type { Stored } from "@vatra/client";
-import type { Answer, DenyReason, Effect, Exit, Failure, Notice, Question } from "@vatra/protocol";
+import type { Stored } from "@pahreba/client";
+import type { Answer, DenyReason, Effect, Exit, Failure, Notice, Question } from "@pahreba/protocol";
 
 export type StepState = "running" | "done" | "failed" | "denied";
 export type Step = { id: string; state: StepState; effect?: Effect; title?: string; output?: string | null; why?: DenyReason };
@@ -8,7 +8,7 @@ export type Item = { key: number } & (
   | { kind: "said"; text: string }
   | { kind: "answer"; text: string; thought: boolean }
   | { kind: "steps"; steps: Step[] }
-  | { kind: "vatra"; text: string; error: boolean }
+  | { kind: "pahreba"; text: string; error: boolean }
   | { kind: "notice"; notice: Notice }
   | { kind: "failure"; failure: Failure }
   | { kind: "decided"; question: Question; answer: Answer }
@@ -44,8 +44,8 @@ export function timeline(events: readonly Stored[]): Item[] {
       case "said":
         items.push({ key, kind: "said", text: event.text });
         break;
-      case "vatra":
-        items.push({ key, kind: "vatra", text: event.text, error: event.error });
+      case "pahreba":
+        items.push({ key, kind: "pahreba", text: event.text, error: event.error });
         break;
       case "guest_text":
         text(key, event.text, event.thought);

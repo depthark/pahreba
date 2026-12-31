@@ -1,6 +1,6 @@
 # 0018 MCP servers are guests, and every call is a send
 
-**Decision.** Vatra uses only MCP servers that the person added (`vatra mcp add`), kept in `~/.vatra/mcp.json`.
+**Decision.** Pahreba uses only MCP servers that the person added (`pahreba mcp add`), kept in `~/.pahreba/mcp.json`.
 A project's `.mcp.json` is not read. A server runs only for a task that names it (`--mcp NAME`).
 
 - It starts through `StartGuest` with the agent `mcp:NAME`: the person is asked once per session, and the

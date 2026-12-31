@@ -22,7 +22,7 @@ test("list", async ({ page }) => {
 test("session", async ({ page }) => {
   await enter(page);
   await row(page, "Look for slow queries").click();
-  await expect(page.getByText("Vatra’s promise does not hold")).toBeVisible();
+  await expect(page.getByText("Pahreba’s promise does not hold")).toBeVisible();
   await expect(page.getByText("no index on the date column")).toBeVisible();
   await clean(page);
 });

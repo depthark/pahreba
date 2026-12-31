@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The person commits in another terminal while a command of Vatra runs. Run from the repository root."""
+"""The person commits in another terminal while a command of Pahreba runs. Run from the repository root."""
 import os, subprocess, sys, time
-sys.path.insert(0, os.environ.get("VATRA_REPO", os.getcwd()) + "/evals/perf")
+sys.path.insert(0, os.environ.get("PAHREBA_REPO", os.getcwd()) + "/evals/perf")
 from common import *
 ws, home = folder("ws"), folder("home")
 def git(*a):
@@ -9,7 +9,7 @@ def git(*a):
     return subprocess.run(["git", *a], cwd=ws, env=e, capture_output=True, text=True, check=True).stdout.strip()
 git("init", "-q"); write(ws + "/a.txt", b"one\n"); git("add", "."); git("commit", "-qm", "first")
 server = Server([{"tool": "run", "args": {"command": "sleep 5"}}, {"say": "Done."}])
-p = subprocess.Popen([VATRA, "--port", server.port, "go"], cwd=ws, env=env(home), stdout=subprocess.PIPE,
+p = subprocess.Popen([PAHREBA, "--port", server.port, "go"], cwd=ws, env=env(home), stdout=subprocess.PIPE,
                      stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True)
 time.sleep(3)
 write(ws + "/a.txt", b"one\ntwo\n"); git("commit", "-qam", "the person's work")

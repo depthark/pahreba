@@ -1,4 +1,4 @@
-import { Button } from "@vatra/ui";
+import { Button } from "@pahreba/ui";
 import { type CSSProperties, useEffect, useRef } from "react";
 import { useApp, useSnapshot } from "../state/context.ts";
 import { type Divider, type Layout, place, type Rect, type Tab } from "../state/layout.ts";

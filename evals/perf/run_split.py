@@ -80,9 +80,9 @@ for kind in kinds:
     print("  %-15s %s ms (with the probe)" % ("first command", stats([r["first"]["rest"] for r in warm])))
     print("  peak memory     %.0f MB" % max(r["mem"] for r in runs))
     print("  snapshot row    %.2f MB per command" % (warm[-1]["snap"] / 1e6))
-    jb = size(home + "/.vatra")
-    blobs = size(home + "/.vatra/blobs")
-    print("  ~/.vatra after %d runs: %.1f MB; blobs %d files %.1f MB (shares clones with the project)" %
+    jb = size(home + "/.pahreba")
+    blobs = size(home + "/.pahreba/blobs")
+    print("  ~/.pahreba after %d runs: %.1f MB; blobs %d files %.1f MB (shares clones with the project)" %
           (len(runs), jb[1] / 1e6, blobs[2], blobs[0] / 1e6))
     sys.stdout.flush()
     remove(root, home)

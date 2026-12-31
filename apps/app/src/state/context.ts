@@ -1,5 +1,5 @@
-import type { Client, Snapshot } from "@vatra/client";
-import { createContext, type Dispatch, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import type { Client, Snapshot } from "@pahreba/client";
+import { createContext, type Dispatch, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import type { Language, Translate } from "../i18n/index.ts";
 import type { Action, Content } from "./layout.ts";
 import type { Shortcuts } from "./shortcuts.ts";
@@ -45,6 +45,7 @@ export function useMedia(query: string): boolean {
 /** State that stays on this device. Never used for anything secret. */
 export function useStored<T>(key: string, read: (text: string | null) => T) {
   const [value, setValue] = useState(() => read(localStorage.getItem(key)));
-  useEffect(() => localStorage.setItem(key, JSON.stringify(value)), [key, value]);
+  // Kept before the screen shows it: whoever sees the change and reloads at once must not lose it.
+  useLayoutEffect(() => localStorage.setItem(key, JSON.stringify(value)), [key, value]);
   return [value, setValue] as const;
 }

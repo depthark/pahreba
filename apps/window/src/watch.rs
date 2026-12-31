@@ -2,8 +2,8 @@
 
 use std::{thread, time::Duration};
 
+use pahreba_window::{text::texts, waiting::Waiting};
 use tauri::{AppHandle, Manager};
-use vatra_window::{text::texts, waiting::Waiting};
 
 use crate::{log, menu, notify, shell, shell::Shell};
 
@@ -11,9 +11,9 @@ use crate::{log, menu, notify, shell, shell::Shell};
 const AT_ONCE: usize = 3;
 
 pub fn start(app: AppHandle) {
-    let Ok(folder) = vatra_host::default_folder() else { return log("no home folder; sessions are not watched") };
+    let Ok(folder) = pahreba_host::default_folder() else { return log("no home folder; sessions are not watched") };
     thread::spawn(move || {
-        let mut watcher = vatra_host::watch(&folder);
+        let mut watcher = pahreba_host::watch(&folder);
         let mut waiting = Waiting::default();
         loop {
             match watcher.next(Duration::from_secs(60)) {
@@ -26,7 +26,7 @@ pub fn start(app: AppHandle) {
     });
 }
 
-fn tell(app: &AppHandle, waiting: &mut Waiting, sessions: &[vatra_contracts::session::SessionInfo]) {
+fn tell(app: &AppHandle, waiting: &mut Waiting, sessions: &[pahreba_contracts::session::SessionInfo]) {
     let change = waiting.update(sessions);
     let shell = app.state::<Shell>();
     if shell.current().waiting != change.all {

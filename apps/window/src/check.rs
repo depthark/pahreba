@@ -1,4 +1,4 @@
-//! Debug builds only: with `VATRA_WINDOW_CHECK=<file>` the program tries itself from inside and
+//! Debug builds only: with `PAHREBA_WINDOW_CHECK=<file>` the program tries itself from inside and
 //! writes what it saw, one JSON object per line. `check/real.ts` drives it.
 
 use std::{
@@ -19,7 +19,7 @@ use crate::{menu, shell, shell::Shell};
 static ASKED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 fn report_file() -> Option<PathBuf> {
-    env::var_os("VATRA_WINDOW_CHECK").map(PathBuf::from)
+    env::var_os("PAHREBA_WINDOW_CHECK").map(PathBuf::from)
 }
 
 pub fn wanted() -> bool {
@@ -27,7 +27,7 @@ pub fn wanted() -> bool {
 }
 
 pub fn keep_ipc() -> bool {
-    wanted() && env::var_os("VATRA_WINDOW_CHECK_KEEP_IPC").is_some()
+    wanted() && env::var_os("PAHREBA_WINDOW_CHECK_KEEP_IPC").is_some()
 }
 
 /// Notes a question about a link instead of showing it.

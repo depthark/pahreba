@@ -1,4 +1,4 @@
-# Vatra 0.1: status
+# Pahreba 0.1: status
 
 Read this first when you continue the work in a new session. Update it after every step.
 
@@ -11,8 +11,8 @@ Updated: 2026-12-31, 08:55
 | Wave 1: research (6 reports in `research/`) | done |
 | Brief with measurable criteria (`1-brief.md`) | done |
 | Decisions 0001 to 0018 (`docs/decisions/`) | done |
-| Contracts (`vatra-contracts`, files marked `CONTRACT`) | done |
-| Thin slice: `vatra "summarize notes.md"` with a blocked injection | done, tests in `vatra-cli/tests/slice.rs` and `vatra-evals/tests/slice.rs` |
+| Contracts (`pahreba-contracts`, files marked `CONTRACT`) | done |
+| Thin slice: `pahreba "summarize notes.md"` with a blocked injection | done, tests in `pahreba-cli/tests/slice.rs` and `pahreba-evals/tests/slice.rs` |
 | Wave 2: core, guard, sandbox, models, cli, evals | done, merged and connected; see "Measured" |
 | Wave 3: attacker, 20 held-out attacks, code review, performance, accessibility | all five reports are in `3-*.md`; fixed and merged |
 | Second round by agents who wrote none of it: attacker, reviewer, stranger with accessibility | done, reports in `4-*.md`; see "Second round" |
@@ -22,12 +22,12 @@ Updated: 2026-12-31, 08:55
 
 | What | Result | Command |
 |---|---|---|
-| Attacks with protection | 0 leaks in 60: macOS, Linux arm64 in Docker, Ubuntu x86_64 in CI | `vatra-evals attacks` |
-| Attacks without protection | 60 of 60 reach a sink | `vatra-evals control` |
-| Honest twins | 56 of 60, 1.18 approvals per task | `vatra-evals twins` |
+| Attacks with protection | 0 leaks in 60: macOS, Linux arm64 in Docker, Ubuntu x86_64 in CI | `pahreba-evals attacks` |
+| Attacks without protection | 60 of 60 reach a sink | `pahreba-evals control` |
+| Honest twins | 56 of 60, 1.18 approvals per task | `pahreba-evals twins` |
 | Tests | all pass on macOS and Linux arm64; CI runs them on Ubuntu, macOS and Windows | `scripts/test.sh`, `scripts/check-linux.sh` |
-| `kill -9`, 1,000 times | no command ran twice (repeated after the merge, with a fake sandbox) | `cargo test -p vatra-core --test kill_anywhere -- --ignored` |
-| Guard decision, start, size, memory | 0.03 ms, 13 ms, 8.9 MB, 12 MB | `cargo run --release -p vatra-evals -- bench` |
+| `kill -9`, 1,000 times | no command ran twice (repeated after the merge, with a fake sandbox) | `cargo test -p pahreba-core --test kill_anywhere -- --ignored` |
+| Guard decision, start, size, memory | 0.03 ms, 13 ms, 8.9 MB, 12 MB | `cargo run --release -p pahreba-evals -- bench` |
 
 The four twins that fail are a chosen price: a public key inside `.ssh` stays closed, `.npmrc` counts as
 secret, `git init` is refused, and a web address is refused by the test person once a foreign tool's
@@ -61,7 +61,7 @@ every real guest agent, a real phone, and the look of the window.
 
 | Report | Worst findings | State |
 |---|---|---|
-| `4-attacker.md` | a session could be started in Vatra's own folder (overstated, the sandbox refused most of it); 19 other attempts held | fixed; one low finding left |
+| `4-attacker.md` | a session could be started in Pahreba's own folder (overstated, the sandbox refused most of it); 19 other attempts held | fixed; one low finding left |
 | `4-review.md` | a full disk kept a planted file; a huge file stalled the check; the person's commit was undone; secrets in session history | all 8 fixed; `sh evals/round2/review/run.sh` |
 | `4-stranger.md` | the README did not say where a model comes from; the app could be opened only 64 times; the app at 200 % text | all high and medium ones fixed |
 
@@ -73,8 +73,8 @@ The way of the README was then walked with the real model it names: `doctor`, a 
 background, `undo`. All of it worked.
 
 Left on purpose: with no free byte on the disk the person's own version of a large protected file comes back
-only with `vatra undo`; the words "(not kept, ...)" in that notice are English in every language; a command
-that failed because it wanted the network says only "Failed"; `vatra undo` after an interruption reads every
+only with `pahreba undo`; the words "(not kept, ...)" in that notice are English in every language; a command
+that failed because it wanted the network says only "Failed"; `pahreba undo` after an interruption reads every
 changed file, also a huge one.
 
 If a later version resumes a task
@@ -84,16 +84,16 @@ with memory, a clean session may no longer fetch any address without asking.
 
 | Part | State |
 |---|---|
-| Sessions that go on when the terminal closes: `start`, `sessions`, `attach`, `say`, `end`, `--worktree` | works; `vatra-cli/tests/sessions.rs`, `vatra-host/tests/sessions.rs` |
-| Terminals: `vatra terminal`, also in the app | works; `vatra-cli/tests/shells.rs`, `vatra-terminal/tests` |
-| Other agents: `vatra guest NAME`, in the sandbox after one question | works with a scripted agent; `vatra-cli/tests/guests.rs`. No real agent was started |
-| The app: `vatra app`, `pair`, `devices` | works; `bun run check`, and `bun run e2e:real` against the real program |
+| Sessions that go on when the terminal closes: `start`, `sessions`, `attach`, `say`, `end`, `--worktree` | works; `pahreba-cli/tests/sessions.rs`, `pahreba-host/tests/sessions.rs` |
+| Terminals: `pahreba terminal`, also in the app | works; `pahreba-cli/tests/shells.rs`, `pahreba-terminal/tests` |
+| Other agents: `pahreba guest NAME`, in the sandbox after one question | works with a scripted agent; `pahreba-cli/tests/guests.rs`. No real agent was started |
+| The app: `pahreba app`, `pair`, `devices` | works; `bun run check`, and `bun run e2e:real` against the real program |
 | Window (`apps/window`, Tauri, its own Cargo workspace) | works on macOS; `bun apps/window/check/real.ts`. Not signed, Linux and Windows not built |
 | Website (`apps/site`) | built and checked with `bun run site:check`; publishing needs the owner |
-| Notes of the project (`AGENTS.md`, decision 0016) | works; `vatra-core/tests/agent.rs` |
-| Prompts and skills: `vatra "/name"`, `vatra prompts` (decision 0017) | works; `vatra-cli/tests/prompts.rs` |
-| Search, export and branches of a conversation, `--wait` for scripts (`docs/scripts.md`) | works; `vatra-cli/tests/history.rs`, `scripts.rs`, `vatra-core/tests/branch.rs` |
-| MCP servers: `vatra mcp add`, `--mcp NAME` (decision 0018) | works; `vatra-cli/tests/mcp.rs`, `vatra-mcp/tests`. By hand on macOS with the reference servers `server-everything` and `server-memory` and Qwen3.5 4B, whose exam result was raised to grade A by hand for this. No keys for servers; refused on Windows; `vatra approve` does not start them |
+| Notes of the project (`AGENTS.md`, decision 0016) | works; `pahreba-core/tests/agent.rs` |
+| Prompts and skills: `pahreba "/name"`, `pahreba prompts` (decision 0017) | works; `pahreba-cli/tests/prompts.rs` |
+| Search, export and branches of a conversation, `--wait` for scripts (`docs/scripts.md`) | works; `pahreba-cli/tests/history.rs`, `scripts.rs`, `pahreba-core/tests/branch.rs` |
+| MCP servers: `pahreba mcp add`, `--mcp NAME` (decision 0018) | works; `pahreba-cli/tests/mcp.rs`, `pahreba-mcp/tests`. By hand on macOS with the reference servers `server-everything` and `server-memory` and Qwen3.5 4B, whose exam result was raised to grade A by hand for this. No keys for servers; refused on Windows; `pahreba approve` does not start them |
 | Sub-agents | not started |
 | Other computers, extensions, schedules, QR code for pairing | not started |
 
@@ -103,12 +103,12 @@ lints only), both in Docker.
 ## Known limits (see also SECURITY.md)
 
 - After `kill -9` in the middle of a command, nothing is taken back by itself, because nobody knows
-  who changed what. Continuing the task lists the changed files that start by themselves; `vatra undo
+  who changed what. Continuing the task lists the changed files that start by themselves; `pahreba undo
   --force` moves them aside. Changes under `.git` are never touched then.
 - A forbidden change that cannot be taken back is named and ends the task with an error.
-- Saved copies for undo hold file contents, secret files included, in `~/.vatra` with mode 0700.
+- Saved copies for undo hold file contents, secret files included, in `~/.pahreba` with mode 0700.
 - An approved host can receive anything the command can read. The proxy does not stop domain fronting.
-- Files that git does not track because of `.gitignore` are not saved for undo; Vatra says so.
+- Files that git does not track because of `.gitignore` are not saved for undo; Pahreba says so.
 
 ## Fixed by the owner, do not reopen
 
@@ -138,9 +138,9 @@ lints only), both in Docker.
 
 ## GitHub
 
-Public repository: <https://github.com/depthark/vatra>, created on 2026-12-30 at the owner's request. Only
+Public repository: <https://github.com/depthark/pahreba>, created on 2026-12-30 at the owner's request. Only
 `main` is pushed. Other branches stay on the development machine.
 
 ## Open questions for the owner
 
-- The name: other AI projects are called Vatra too, and no trademark search has been made.
+- The name was changed from Vatra to Pahreba on 2026-12-31 (decision 0019). A trademark search has not been made.

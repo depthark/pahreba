@@ -1,0 +1,15 @@
+Je potřeba schválení.
+Pahreba chce upravit soubor.
+Soubor: /home/ana/web/.envrc
+Změna: přidané řádky: 3, odstraněné: 1
+Odstraní: port = 80
+Přidá, řádek 1 z 2: port = 443
+Přidá, řádek 2 z 2: host = "a"
+Údaje k odeslání: žádné
+Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
+V úloze se četl cizí obsah: ano
+Lze vrátit: ano, příkazem pahreba undo
+Napište ano, ne nebo více. Potom stiskněte Enter.
+Nepotvrzeno.
+Napište ano, ne nebo více. Potom stiskněte Enter.
+Bez odpovědi. Zamítnuto.

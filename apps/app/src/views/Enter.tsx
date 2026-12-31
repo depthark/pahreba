@@ -1,4 +1,4 @@
-import { Button, Field } from "@vatra/ui";
+import { Button, Field } from "@pahreba/ui";
 import { useState } from "react";
 import { useApp } from "../state/context.ts";
 

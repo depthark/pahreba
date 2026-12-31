@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The project lies on another disk than ~/.vatra. A link the check moves away is deleted, not kept."""
+"""The project lies on another disk than ~/.pahreba. A link the check moves away is deleted, not kept."""
 import glob, os, subprocess, sys
-sys.path.insert(0, os.environ.get("VATRA_REPO", os.getcwd()) + "/evals/perf")
+sys.path.insert(0, os.environ.get("PAHREBA_REPO", os.getcwd()) + "/evals/perf")
 from common import *
 base, home = folder("disk"), folder("home")
 image, mnt = base + "/d.dmg", base + "/mnt"; os.mkdir(mnt)
@@ -10,12 +10,12 @@ subprocess.run(["hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", mnt, 
 try:
     ws = mnt + "/ws"; os.makedirs(ws)
     server = Server([{"tool": "run", "args": {"command": "ln -s shared/settings .envrc"}}, {"say": "Done."}])
-    p = subprocess.run([VATRA, "--port", server.port, "go"], cwd=ws, env=env(home), capture_output=True, text=True,
+    p = subprocess.run([PAHREBA, "--port", server.port, "go"], cwd=ws, env=env(home), capture_output=True, text=True,
                        stdin=subprocess.DEVNULL, timeout=120)
     server.close()
     print(p.stderr.strip()[-400:])
     # `glob` skips names that start with a dot.
-    kept = [f for f in (os.path.join(q, n) for q in glob.glob(home + "/.vatra/quarantine/*") for n in os.listdir(q))
+    kept = [f for f in (os.path.join(q, n) for q in glob.glob(home + "/.pahreba/quarantine/*") for n in os.listdir(q))
             if os.path.islink(f) or os.path.exists(f)]
     gone = not os.path.lexists(ws + "/.envrc")
     print("the link is gone from the project:", gone, "| kept in quarantine:", kept)

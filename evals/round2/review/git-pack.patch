@@ -1,8 +1,8 @@
-diff --git a/crates/vatra-core/tests/review2.rs b/crates/vatra-core/tests/review2.rs
+diff --git a/crates/pahreba-core/tests/review2.rs b/crates/pahreba-core/tests/review2.rs
 new file mode 100644
 index 0000000..5a264ee
 --- /dev/null
-+++ b/crates/vatra-core/tests/review2.rs
++++ b/crates/pahreba-core/tests/review2.rs
 @@ -0,0 +1,35 @@
 +//! Findings of the second evaluation round (docs/crisp/0.1/4-review.md). Each test fails today.
 +#![cfg(unix)]
@@ -14,8 +14,8 @@ index 0000000..5a264ee
 +
 +use common::*;
 +use serde_json::json;
-+use vatra_contracts::Answer;
-+use vatra_core::Journal;
++use pahreba_contracts::Answer;
++use pahreba_core::Journal;
 +
 +/// In a project too large for undo, git objects are not saved. A new time stamp on a pack (git
 +/// does that itself when it writes an object that exists) makes the check move the pack away,

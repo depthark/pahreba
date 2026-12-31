@@ -1,4 +1,4 @@
-import type { FromGateway } from "@vatra/protocol";
+import type { FromGateway } from "@pahreba/protocol";
 
 type Loose = Record<string, unknown>;
 

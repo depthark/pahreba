@@ -2257,6 +2257,50 @@ dependencies = [
 ]
 
 [[package]]
+name = "pahreba-contracts"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.28",
+ "url",
+]
+
+[[package]]
+name = "pahreba-host"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "interprocess",
+ "libc",
+ "pahreba-contracts",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.28",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "pahreba-window"
+version = "0.1.0"
+dependencies = [
+ "mac-notification-sys",
+ "notify-rust",
+ "objc2-foundation",
+ "objc2-web-kit",
+ "pahreba-contracts",
+ "pahreba-host",
+ "rfd",
+ "serde_json",
+ "sys-locale",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-window-state",
+ "tempfile",
+]
+
+[[package]]
 name = "pango"
 version = "0.22.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3808,49 +3852,6 @@ dependencies = [
  "js-sys",
  "serde_core",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "vatra-contracts"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 2.0.28",
- "url",
-]
-
-[[package]]
-name = "vatra-host"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "interprocess",
- "libc",
- "serde",
- "serde_json",
- "thiserror 2.0.28",
- "vatra-contracts",
-]
-
-[[package]]
-name = "vatra-window"
-version = "0.1.0"
-dependencies = [
- "mac-notification-sys",
- "notify-rust",
- "objc2-foundation",
- "objc2-web-kit",
- "rfd",
- "serde_json",
- "sys-locale",
- "tauri",
- "tauri-build",
- "tauri-plugin-single-instance",
- "tauri-plugin-window-state",
- "tempfile",
- "vatra-contracts",
- "vatra-host",
 ]
 
 [[package]]

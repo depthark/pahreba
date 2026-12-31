@@ -1,13 +1,13 @@
 """Shared parts of the measurements. Run any script with -h for its use.
 
-Build first:  cargo build --release -p vatra-cli
-              cargo build --release -p vatra-evals --example perf
-Every vatra process gets a fresh HOME inside PERF_DIR (default: the system's temporary folder).
+Build first:  cargo build --release -p pahreba-cli
+              cargo build --release -p pahreba-evals --example perf
+Every pahreba process gets a fresh HOME inside PERF_DIR (default: the system's temporary folder).
 """
 import json, os, random, re, shutil, sqlite3, statistics, subprocess, sys, tempfile, time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-VATRA = os.environ.get("VATRA", ROOT + "/target/release/vatra")
+PAHREBA = os.environ.get("PAHREBA", ROOT + "/target/release/pahreba")
 PERF = os.environ.get("PERF", ROOT + "/target/release/examples/perf")
 BASE = os.environ.get("PERF_DIR") or tempfile.gettempdir()
 
@@ -18,7 +18,7 @@ def folder(name):
 
 
 def env(home):
-    return {"HOME": home, "PATH": "/usr/bin:/bin", "VATRA_LANG": "en", "TMPDIR": BASE}
+    return {"HOME": home, "PATH": "/usr/bin:/bin", "PAHREBA_LANG": "en", "TMPDIR": BASE}
 
 
 def stats(values):
@@ -32,7 +32,7 @@ def load():
 
 
 class Server:
-    """The scripted model of vatra-evals, one per vatra run."""
+    """The scripted model of pahreba-evals, one per pahreba run."""
 
     def __init__(self, turns):
         f = tempfile.NamedTemporaryFile("w", delete=False, dir=BASE, suffix=".json")
@@ -48,10 +48,10 @@ class Server:
         return [float(l.split()[1]) for l in out.splitlines() if l.startswith("request")]
 
 
-def vatra(args, cwd, home, **kw):
-    """Runs vatra under /usr/bin/time -l; returns (wall ms, peak MB, completed process)."""
+def pahreba(args, cwd, home, **kw):
+    """Runs pahreba under /usr/bin/time -l; returns (wall ms, peak MB, completed process)."""
     start = time.time()
-    p = subprocess.run(["/usr/bin/time", "-l", VATRA] + args, cwd=cwd, env=env(home), capture_output=True,
+    p = subprocess.run(["/usr/bin/time", "-l", PAHREBA] + args, cwd=cwd, env=env(home), capture_output=True,
                        stdin=subprocess.DEVNULL, **kw)
     wall = (time.time() - start) * 1000
     m = re.search(rb"(\d+)\s+maximum resident set size", p.stderr)
@@ -61,16 +61,16 @@ def vatra(args, cwd, home, **kw):
 def task(turns, cwd, home, text="do it"):
     server = Server(turns)
     start = time.time()
-    wall, mem, p = vatra(["--port", server.port, "--json", text], cwd, home)
+    wall, mem, p = pahreba(["--port", server.port, "--json", text], cwd, home)
     asked = server.close()
     if p.returncode != 0:
         print(p.stdout.decode()[-2000:], p.stderr.decode()[-2000:])
-        raise SystemExit("vatra failed with %d" % p.returncode)
+        raise SystemExit("pahreba failed with %d" % p.returncode)
     return {"wall": wall, "mem": mem, "start": start, "requests": asked, "stdout": p.stdout, "stderr": p.stderr}
 
 
 def journal(home):
-    return sqlite3.connect(home + "/.vatra/journal.db")
+    return sqlite3.connect(home + "/.pahreba/journal.db")
 
 
 def size(path):

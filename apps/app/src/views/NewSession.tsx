@@ -1,5 +1,5 @@
-import type { Start } from "@vatra/protocol";
-import { Button, Field, oneLine, visible } from "@vatra/ui";
+import type { Start } from "@pahreba/protocol";
+import { Button, Field, oneLine, visible } from "@pahreba/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useApp, useSnapshot } from "../state/context.ts";

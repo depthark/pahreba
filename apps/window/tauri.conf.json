@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Vatra",
-  "mainBinaryName": "vatra-window",
+  "productName": "Pahreba",
+  "mainBinaryName": "pahreba-window",
   "version": "0.1.0",
-  "identifier": "dev.vatra.window",
+  "identifier": "dev.pahreba.window",
   "app": {
     "windows": [],
     "withGlobalTauri": false,

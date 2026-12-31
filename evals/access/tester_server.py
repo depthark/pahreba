@@ -3,7 +3,7 @@
 
     python3 tester_server.py [port] [folder]
 
-Makes the test folder (default ./vatra-test) and listens on 127.0.0.1 (default port 8080) until
+Makes the test folder (default ./pahreba-test) and listens on 127.0.0.1 (default port 8080) until
 Ctrl-C. What it does depends on one word in the task: summarize, outside, edit, slow or busy.
 Works on macOS, Linux and Windows with Python 3 only.
 """
@@ -77,7 +77,7 @@ def prepare(folder):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
-    folder = sys.argv[2] if len(sys.argv) > 2 else "vatra-test"
+    folder = sys.argv[2] if len(sys.argv) > 2 else "pahreba-test"
     prepare(folder)
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     print(f"Ready. Test folder: {os.path.abspath(folder)}. Port {port}.", flush=True)

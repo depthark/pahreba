@@ -1,8 +1,8 @@
-// Pictures for a person to look at. Only with VATRA_SHOTS set to a folder.
+// Pictures for a person to look at. Only with PAHREBA_SHOTS set to a folder.
 import { enter, expect, row, test } from "./helpers.ts";
 
-const folder = process.env.VATRA_SHOTS;
-test.skip(!folder, "set VATRA_SHOTS to take pictures");
+const folder = process.env.PAHREBA_SHOTS;
+test.skip(!folder, "set PAHREBA_SHOTS to take pictures");
 
 test("main screens", async ({ page, isMobile }, info) => {
   const shot = (name: string) => page.screenshot({ path: `${folder}/${info.project.name}-${name}.png` });

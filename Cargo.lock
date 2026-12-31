@@ -1726,6 +1726,203 @@ dependencies = [
 ]
 
 [[package]]
+name = "pahreba-cli"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "clap",
+ "fluent-bundle",
+ "libc",
+ "pahreba-contracts",
+ "pahreba-core",
+ "pahreba-evals",
+ "pahreba-gateway",
+ "pahreba-guard",
+ "pahreba-guests",
+ "pahreba-host",
+ "pahreba-mcp",
+ "pahreba-models",
+ "pahreba-sandbox",
+ "pahreba-terminal",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "unic-langid",
+ "unicode-segmentation",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "pahreba-contracts"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+ "ts-rs",
+ "url",
+]
+
+[[package]]
+name = "pahreba-core"
+version = "0.1.0"
+dependencies = [
+ "ignore",
+ "libc",
+ "pahreba-contracts",
+ "pahreba-guard",
+ "reflink-copy",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.27",
+ "tokio",
+ "winapi-util",
+]
+
+[[package]]
+name = "pahreba-evals"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "pahreba-contracts",
+ "pahreba-core",
+ "pahreba-guard",
+ "pahreba-models",
+ "pahreba-sandbox",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "pahreba-gateway"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "futures-util",
+ "getrandom 0.4.4",
+ "libc",
+ "pahreba-contracts",
+ "pahreba-guard",
+ "pahreba-host",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "subtle",
+ "tempfile",
+ "thiserror 2.0.27",
+ "tokio",
+ "tungstenite",
+ "winapi-util",
+]
+
+[[package]]
+name = "pahreba-guard"
+version = "0.1.0"
+dependencies = [
+ "pahreba-contracts",
+ "tempfile",
+ "thiserror 2.0.27",
+ "url",
+]
+
+[[package]]
+name = "pahreba-guests"
+version = "0.1.0"
+dependencies = [
+ "pahreba-contracts",
+ "pahreba-guard",
+ "pahreba-sandbox",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+]
+
+[[package]]
+name = "pahreba-host"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "interprocess",
+ "libc",
+ "pahreba-contracts",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.27",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "pahreba-mcp"
+version = "0.1.0"
+dependencies = [
+ "pahreba-contracts",
+ "pahreba-core",
+ "pahreba-guard",
+ "pahreba-guests",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "pahreba-models"
+version = "0.1.0"
+dependencies = [
+ "keyring",
+ "pahreba-contracts",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.27",
+ "tokio",
+]
+
+[[package]]
+name = "pahreba-sandbox"
+version = "0.1.0"
+dependencies = [
+ "landlock",
+ "libc",
+ "pahreba-contracts",
+ "pahreba-guard",
+ "seccompiler",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.27",
+]
+
+[[package]]
+name = "pahreba-terminal"
+version = "0.1.0"
+dependencies = [
+ "alacritty_terminal",
+ "base64 0.23.1",
+ "libc",
+ "pahreba-contracts",
+ "portable-pty",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.27",
+ "unicode-width",
+]
+
+[[package]]
 name = "parking"
 version = "2.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2959,203 +3156,6 @@ dependencies = [
  "js-sys",
  "serde_core",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "vatra-cli"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "clap",
- "fluent-bundle",
- "libc",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "unic-langid",
- "unicode-segmentation",
- "vatra-contracts",
- "vatra-core",
- "vatra-evals",
- "vatra-gateway",
- "vatra-guard",
- "vatra-guests",
- "vatra-host",
- "vatra-mcp",
- "vatra-models",
- "vatra-sandbox",
- "vatra-terminal",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "vatra-contracts"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 2.0.27",
- "ts-rs",
- "url",
-]
-
-[[package]]
-name = "vatra-core"
-version = "0.1.0"
-dependencies = [
- "ignore",
- "libc",
- "reflink-copy",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror 2.0.27",
- "tokio",
- "vatra-contracts",
- "vatra-guard",
- "winapi-util",
-]
-
-[[package]]
-name = "vatra-evals"
-version = "0.1.0"
-dependencies = [
- "clap",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
- "vatra-contracts",
- "vatra-core",
- "vatra-guard",
- "vatra-models",
- "vatra-sandbox",
-]
-
-[[package]]
-name = "vatra-gateway"
-version = "0.1.0"
-dependencies = [
- "axum",
- "futures-util",
- "getrandom 0.4.4",
- "libc",
- "rustix",
- "serde",
- "serde_json",
- "sha2",
- "subtle",
- "tempfile",
- "thiserror 2.0.27",
- "tokio",
- "tungstenite",
- "vatra-contracts",
- "vatra-guard",
- "vatra-host",
- "winapi-util",
-]
-
-[[package]]
-name = "vatra-guard"
-version = "0.1.0"
-dependencies = [
- "tempfile",
- "thiserror 2.0.27",
- "url",
- "vatra-contracts",
-]
-
-[[package]]
-name = "vatra-guests"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 2.0.27",
- "vatra-contracts",
- "vatra-guard",
- "vatra-sandbox",
-]
-
-[[package]]
-name = "vatra-host"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "interprocess",
- "libc",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.27",
- "vatra-contracts",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "vatra-mcp"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
- "vatra-contracts",
- "vatra-core",
- "vatra-guard",
- "vatra-guests",
-]
-
-[[package]]
-name = "vatra-models"
-version = "0.1.0"
-dependencies = [
- "keyring",
- "reqwest",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror 2.0.27",
- "tokio",
- "vatra-contracts",
-]
-
-[[package]]
-name = "vatra-sandbox"
-version = "0.1.0"
-dependencies = [
- "landlock",
- "libc",
- "seccompiler",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.27",
- "vatra-contracts",
- "vatra-guard",
-]
-
-[[package]]
-name = "vatra-terminal"
-version = "0.1.0"
-dependencies = [
- "alacritty_terminal",
- "base64 0.23.1",
- "libc",
- "portable-pty",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror 2.0.27",
- "unicode-width",
- "vatra-contracts",
 ]
 
 [[package]]

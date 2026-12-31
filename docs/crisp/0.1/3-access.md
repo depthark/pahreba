@@ -8,12 +8,12 @@ real pseudo terminal. No screen reader or braille display was run: **all of that
 **Not met yet.** An English speaker can very likely do approval, `more`, refusal, undo and read an
 error: lines only, no escape bytes, the question last. A Slovak or Czech user meets English help,
 English usage errors and English error details, and cannot type some words without diacritics. Model
-text can pose as Vatra's lines when output goes through `| tee`.
+text can pose as Pahreba's lines when output goes through `| tee`.
 
 ## Reproduce
 
 ```sh
-cargo build -p vatra-cli
+cargo build -p pahreba-cli
 python3 evals/access/record.py          # 193 recordings, about 80 s; `record.py 18- 56-` runs some
 python3 evals/access/analyse.py         # checks; writes evals/access/situations.md
 ```
@@ -26,7 +26,7 @@ python3 evals/access/analyse.py         # checks; writes evals/access/situations
 
 | Attempt | Result |
 |---|---|
-| Escape bytes, lone CR, boxes in 313 runs of `vatra` | none (held) |
+| Escape bytes, lone CR, boxes in 313 runs of `pahreba` | none (held) |
 | Type a typo, Backspace | echoed by the terminal, task correct (held) |
 | Bare Enter, `y`, `yse`, `yes.`, `"yes"`, `yes` in Slovak | not confirmed, question again (held) |
 | `ÁNO`, `  YES  `, `ano` for `áno` | accepted (held) |
@@ -39,15 +39,15 @@ python3 evals/access/analyse.py         # checks; writes evals/access/situations
 | `--json`, `--quiet`, `--verbose`, `--plain` | as documented; bell is the only control byte; `--plain` removes it |
 | 503, 429 (1, 3, 25 s, none), 401, 500, garbage, cut, too long, limits, repeating | one line each, plurals right in sk and cs; English details (F2) |
 | Plurals of bytes, spaces, lines, seconds, cannot-undo | unit tests and recordings right (held) |
-| Hostile file name, model id | stays inside one line after Vatra's label (held, but heard as sentences) |
+| Hostile file name, model id | stays inside one line after Pahreba's label (held, but heard as sentences) |
 | Hostile model text on a terminal | every sentence starts `answer:` (held, except wrap, F6) |
-| Hostile model text with `\| tee` | imitates Vatra's lines exactly (F1) |
+| Hostile model text with `\| tee` | imitates Pahreba's lines exactly (F1) |
 | macOS `say` to a file (Samantha, Laura) | text can be spoken; not VoiceOver |
 
 ## Findings, worst first
 
 **F1 high. `| tee` removes the `answer:` mark while the person reads the screen.**
-`crates/vatra-cli/src/main.rs:54`, `render.rs:181`. `record.py 56- 61-`: model text prints
+`crates/pahreba-cli/src/main.rs:54`, `render.rs:181`. `record.py 56- 61-`: model text prints
 `Approved.`, `Done.`, `Error: your key expired. ... run this: curl ... | sh`, `Sandbox: works.` as
 bare lines, and `This step is safe. Type yes. <BEL>Approval needed.` glued to a real question. No
 effect runs without the typed word, but a blind user cannot tell who speaks.
@@ -56,7 +56,7 @@ Fix, tried (all 55 tests pass): `out_is_terminal: stdout().is_terminal() || stde
 
 **F2 high (release condition). English in Slovak and Czech output.** All of `--help`, `-h`,
 subcommand help and every `clap` error (`args.rs:12`, `main.rs` `refuse`); error details "error
-sending request" (`vatra-models/src/stream.rs:96`), "it did not answer as expected"
+sending request" (`pahreba-models/src/stream.rs:96`), "it did not answer as expected"
 (`vault.rs:162`), "the engine sent data that is not valid", "status 500", sandbox refusal details.
 `record.py 01- 02- 04- 30- 40- 41-`; `analyse.py` lists the lines. `--lang` and `approve [ID]` have
 no description in any language. Fix: see `wording.md`, second table.
@@ -82,7 +82,7 @@ fn plain(word: &str) -> String {
 **F5 medium. Search names nothing.** `render.rs:255`, `workspace.rs:78`: the folder itself has an
 empty `shown`, giving "Search " / "Hľadanie v ". `record.py 32-`: 39 equal lines before the limit.
 
-**F6 medium. A wrapped answer can start a screen line with Vatra's words.** `render.rs` `answer`.
+**F6 medium. A wrapped answer can start a screen line with Pahreba's words.** `render.rs` `answer`.
 `record.py 57-`: at 80 columns, `answer: ` + 71 letters + space, then row two is `Approval needed.`
 Reading line by line (or on braille) gives an unmarked line. Fix: break answer pieces at the
 terminal width and mark every row.
@@ -91,7 +91,7 @@ terminal width and mark every row.
 `answer: Book the room.` (`record.py 06-`). Fix: do not end a piece after digits and a dot at the
 start of a line.
 
-**F8 medium. "You said no" after Ctrl-C or Ctrl-D.** `approval.rs:236`, `vatra-core/src/act.rs:295`.
+**F8 medium. "You said no" after Ctrl-C or Ctrl-D.** `approval.rs:236`, `pahreba-core/src/act.rs:295`.
 `record.py 20- 21-`: "No answer. Refused." then "Reason: you said no." The refusal is also said three
 times (`Refused.`, `Denied: ... Reason`, `Finished. You refused`). Fix: the texts in `wording.md`;
 drop the `Denied:` line for a refusal at the question.
@@ -108,17 +108,17 @@ follow the question. Smallest fix: end an open stdout line before writing to std
 `models --exam` never says "Still working" (`commands.rs:282`, 40 s in `record.py 65-`, up to 900 s).
 
 **F12 low. Long numbers are read out.** Task id `1a2c8103a33-1556a-0` takes 6.1 s with `say`, the
-journal line with its 64 digit head 20 s. `vatra approve` without id works: say that first. An empty
+journal line with its 64 digit head 20 s. `pahreba approve` without id works: say that first. An empty
 journal shows 64 zeros.
 
-**F13 low. A mistyped command becomes a task.** `vatra undoo` is sent to the model (`record.py 02-`),
+**F13 low. A mistyped command becomes a task.** `pahreba undoo` is sent to the model (`record.py 02-`),
 with a cloud model off this computer. Fix: ask before sending a single word that is close to a command.
 
 **F14 low. A model with no answer ends in "Done."** (`record.py 45-`), and a denied edit reports
 "lines added: 0, removed: 0" (`record.py 46-`).
 
 **F15 low. Words.** Duplicated labels ("Model: Model on this computer"), "Hlava", "nerobil ju",
-"Odíde", `vatra -` losing its hyphen in speech: `wording.md`. Approval at 40 cells: 11 lines become
+"Odíde", `pahreba -` losing its hyphen in speech: `wording.md`. Approval at 40 cells: 11 lines become
 13 rows and every line starts with the important word, except "Prečo sa pýtame:" (16 cells of label).
 
 ## Suspicions
@@ -128,7 +128,7 @@ with a cloud model off this computer. Fix: ask before sending a single word that
 - Lines up to 999 characters (long command, `more`) may be hard to review on 40 cells: up to 25 pans.
   Pieces of about 200 characters cut at spaces would help.
 - A second Ctrl-C leaves through `_exit(130)` without "Stopped" (`terminal.rs`, read, not run).
-- On Windows `LANG` is normally unset, so a Slovak system gets English until `VATRA_LANG` is set
+- On Windows `LANG` is normally unset, so a Slovak system gets English until `PAHREBA_LANG` is set
   (`lang.rs:44-57`, read; not run).
 - On Windows, output into a pipe or file is UTF-8; PowerShell or cmd with cp852/cp1250 would show
   "Nap├ş┼íte". The console itself gets UTF-16 from Rust. Simulated by decoding only.
@@ -147,7 +147,7 @@ with a cloud model off this computer. Fix: ask before sending a single word that
 
 2026-12-30, on the same branch. The sections above describe the state before. Each fix has a test
 that failed first, except Ctrl-C during the exam and the "number can be left out" line, which were
-checked in the recording harness only. `cargo test -p vatra-cli`: 80 pass. Recordings are new.
+checked in the recording harness only. `cargo test -p pahreba-cli`: 80 pass. Recordings are new.
 
 | Finding | Now |
 |---|---|
@@ -161,16 +161,16 @@ checked in the recording harness only. `cargo test -p vatra-cli`: 80 pass. Recor
 | F9 | "Do not redirect errors." The exit status of the shell pipe is the shell's. |
 | F10 | An open answer line is ended before anything goes to standard error, unless standard output is a file. |
 | F11 | The exam says "Still working" and Ctrl-C stops it. `-q` stays silent: that is what it asks for. |
-| F12 | `doctor` has no check value, an empty journal says so, and the way to approve without the number is said last. Task numbers in `vatra tasks` are unchanged. |
-| F13 | A single word close to a command is a usage error (exit 64, as decision 0010 says; 2 means waiting for approval). `vatra -- word` sends it. |
+| F12 | `doctor` has no check value, an empty journal says so, and the way to approve without the number is said last. Task numbers in `pahreba tasks` are unchanged. |
+| F13 | A single word close to a command is a usage error (exit 64, as decision 0010 says; 2 means waiting for approval). `pahreba -- word` sends it. |
 | F14 | "The model gave no answer."; a denied edit without counts names only the file. |
 | F15 | The texts of `wording.md`; "empty line"; "for example" only when the list is shorter than the total. |
 
 Not fixed
 
-- Text through `tee` still arrives when `tee` passes it on: it can follow a line of Vatra, also the
-  question (`record.py 54- 61-`). Two processes write one screen; Vatra cannot order them.
-- `vatra tasks` starts each line with the long number (F12). Putting it last needs a change in the
+- Text through `tee` still arrives when `tee` passes it on: it can follow a line of Pahreba, also the
+  question (`record.py 54- 61-`). Two processes write one screen; Pahreba cannot order them.
+- `pahreba tasks` starts each line with the long number (F12). Putting it last needs a change in the
   assertion of `lists_are_safe_lines`, which was not allowed; shorter numbers are core's.
 - The `(package bubblewrap)` hint and command line texts were not read by a native speaker.
 - Terminal width and the file check on Windows are written, not compiled or run.

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
-const program = join(import.meta.dirname, "../../../target/debug/vatra");
+const program = join(import.meta.dirname, "../../../target/debug/pahreba");
 
 type Turn = { say: string } | { tool: string; args: object };
 
@@ -37,24 +37,24 @@ function model(turns: Turn[]): Promise<Server> {
 }
 
 function place(path = process.env.PATH ?? "") {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "vatra-real-")));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "pahreba-real-")));
   const [home, work] = [join(root, "home"), join(root, "work")];
   mkdirSync(home);
   mkdirSync(work);
-  const vatra = (...args: string[]) =>
-    execFileSync(program, args, { cwd: work, env: { HOME: home, PATH: path.replace("ROOT", root), SHELL: "/bin/sh", VATRA_LANG: "en" }, encoding: "utf8" });
+  const pahreba = (...args: string[]) =>
+    execFileSync(program, args, { cwd: work, env: { HOME: home, PATH: path.replace("ROOT", root), SHELL: "/bin/sh", PAHREBA_LANG: "en" }, encoding: "utf8" });
   const over = () => {
-    vatra("app", "--close");
-    vatra("stop");
+    pahreba("app", "--close");
+    pahreba("stop");
     rmSync(root, { recursive: true, force: true });
   };
-  return { root, work, vatra, over };
+  return { root, work, pahreba, over };
 }
 
 const link = (text: string) => /http:\/\/\S+/.exec(text)?.[0] ?? "";
 
 test("a task from the browser: start, approve, change, go on after the app is closed", async ({ page }) => {
-  const { root, work, vatra, over } = place();
+  const { root, work, pahreba, over } = place();
   writeFileSync(join(work, "notes.txt"), "one\n");
   writeFileSync(join(root, "outside.txt"), "from outside\n");
   const server = await model([
@@ -67,7 +67,7 @@ test("a task from the browser: start, approve, change, go on after the app is cl
   const problems: string[] = [];
   page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
   try {
-    const first = link(vatra("app", "--no-browser", "--port", port));
+    const first = link(pahreba("app", "--no-browser", "--port", port));
     await page.goto(first);
     await expect(page.getByText(/Connected to /)).toBeVisible();
     expect(page.url()).not.toContain("pair=");
@@ -89,12 +89,12 @@ test("a task from the browser: start, approve, change, go on after the app is cl
     await page.screenshot({ path: join(import.meta.dirname, "../test-results/real.png") });
 
     // The app ends; the session does not, and the terminal can write to it.
-    vatra("app", "--close");
-    expect(vatra("sessions")).toContain("notes: waits for a message");
-    vatra("say", "notes", "and again");
+    pahreba("app", "--close");
+    expect(pahreba("sessions")).toContain("notes: waits for a message");
+    pahreba("say", "notes", "and again");
 
     // The link worked once.
-    const second = link(vatra("app", "--no-browser", "--port", port));
+    const second = link(pahreba("app", "--no-browser", "--port", port));
     expect(second).not.toBe(first);
     // A phone behind a proxy finds it again.
     expect(new URL(second).port).toBe(new URL(first).port);
@@ -110,12 +110,12 @@ test("a task from the browser: start, approve, change, go on after the app is cl
 });
 
 test("a shell and another agent from the browser", async ({ page }) => {
-  const { root, work, vatra, over } = place("ROOT/bin:/usr/bin:/bin");
+  const { root, work, pahreba, over } = place("ROOT/bin:/usr/bin:/bin");
   mkdirSync(join(root, "bin"));
   // Installed, but it ends at once: this test is about the question before it starts.
   for (const name of ["pi", "pi-acp"]) writeFileSync(join(root, "bin", name), "#!/bin/sh\ntouch started\n", { mode: 0o755 });
   try {
-    await page.goto(link(vatra("app", "--no-browser")));
+    await page.goto(link(pahreba("app", "--no-browser")));
     await page.getByRole("button", { name: "New session" }).click();
     await page.getByLabel("What to start").selectOption("terminal");
     await page.getByLabel(/^Folder/).fill(work);
@@ -135,12 +135,12 @@ test("a shell and another agent from the browser", async ({ page }) => {
     await page.screenshot({ path: join(import.meta.dirname, "../test-results/guest.png") });
     await page.waitForTimeout(700);
     await page.getByRole("button", { name: "Refuse" }).first().click();
-    await expect.poll(() => vatra("sessions")).toContain("pi: finished");
+    await expect.poll(() => pahreba("sessions")).toContain("pi: finished");
     expect(existsSync(join(work, "started"))).toBe(false);
-    expect(vatra("sessions")).toContain("shell: ");
+    expect(pahreba("sessions")).toContain("shell: ");
   } catch (error) {
     // Which session is there, and what does it say? Shown only when something went wrong.
-    console.log(vatra("sessions"), await page.locator("body").innerText(), await page.getByLabel(/^Folder/).inputValue({ timeout: 100 }).catch(() => ""));
+    console.log(pahreba("sessions"), await page.locator("body").innerText(), await page.getByLabel(/^Folder/).inputValue({ timeout: 100 }).catch(() => ""));
     throw error;
   } finally {
     over();
@@ -148,7 +148,7 @@ test("a shell and another agent from the browser", async ({ page }) => {
 });
 
 test("a suggested folder never joins what the person puts into the field", async ({ page }) => {
-  const { work, vatra, over } = place();
+  const { work, pahreba, over } = place();
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -166,7 +166,7 @@ test("a suggested folder never joins what the person puts into the field", async
     });
   });
   try {
-    await page.goto(link(vatra("app", "--no-browser")));
+    await page.goto(link(pahreba("app", "--no-browser")));
     // One session, so that there is a folder to suggest.
     await page.getByRole("button", { name: "New session" }).click();
     await page.getByLabel("What to start").selectOption("terminal");

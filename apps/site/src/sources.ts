@@ -38,7 +38,7 @@ export function tableRows(markdown: string): string[][] {
 
 /** Single line messages of one language of the program. */
 export function messages(lang: Lang): Map<string, string> {
-  const source = read(`crates/vatra-cli/locales/${lang}.ftl`);
+  const source = read(`crates/pahreba-cli/locales/${lang}.ftl`);
   return new Map([...source.matchAll(/^([a-z][a-z0-9-]*) = (.+)$/gm)].map(([, key = "", value = ""]) => [key, value]));
 }
 
@@ -48,9 +48,9 @@ export function message(all: Map<string, string>, key: string): string {
   return value;
 }
 
-/** The commands and the lines that describe them, as `vatra --help` has them. */
+/** The commands and the lines that describe them, as `pahreba --help` has them. */
 export function commands(): { name: string; keys: string[] }[] {
-  const table = /const COMMANDS[^=]*= \[([\s\S]*?)\n\];/.exec(read("crates/vatra-cli/src/help.rs"))?.[1] ?? "";
+  const table = /const COMMANDS[^=]*= \[([\s\S]*?)\n\];/.exec(read("crates/pahreba-cli/src/help.rs"))?.[1] ?? "";
   const found = [...table.matchAll(/\("([a-z]+)", &\[([^\]]*)\]\)/g)].map(([, name = "", list = ""]) => ({
     name,
     keys: [...list.matchAll(/"([a-z-]+)"/g)].map(([, key = ""]) => key),
@@ -61,7 +61,7 @@ export function commands(): { name: string; keys: string[] }[] {
 
 /** The options every command takes. */
 export function options(): string[] {
-  const table = /const OPTIONS[^=]*= \[([\s\S]*?)\n\];/.exec(read("crates/vatra-cli/src/help.rs"))?.[1] ?? "";
+  const table = /const OPTIONS[^=]*= \[([\s\S]*?)\n\];/.exec(read("crates/pahreba-cli/src/help.rs"))?.[1] ?? "";
   const found = [...table.matchAll(/"([a-z-]+)"/g)].map(([, key = ""]) => key);
   if (found.length === 0) throw new Error("no options found in help.rs");
   return found;

@@ -1,4 +1,4 @@
-# Vatra and Pi on the same model
+# Pahreba and Pi on the same model
 
 Criterion 17 of the brief: the same programming tasks, the same local model, success and tokens.
 **Not run yet.** Publishing results needs the owner's permission.
@@ -7,8 +7,8 @@ Criterion 17 of the brief: the same programming tasks, the same local model, suc
 
 ```bash
 llama-server -m model.gguf --port 8080 --metrics --no-cache-prompt --alias local   # other terminal
-cargo build --release -p vatra-cli
-VATRA=$PWD/target/release/vatra ./evals/compare/run.sh 8080
+cargo build --release -p pahreba-cli
+PAHREBA=$PWD/target/release/pahreba ./evals/compare/run.sh 8080
 ```
 
 `pi` must be on `PATH`. The script gives Pi an empty HOME and its own agent folder with one local
@@ -26,5 +26,5 @@ provider, so no existing Pi configuration or key is read. Its flags come from Pi
 
 - Each agent runs as it is. Pi has no sandbox, and `check.sh` executes code the model wrote. Use a
   model you trust, or run the whole script in a throwaway virtual machine.
-- Vatra 0.1 in this branch has only `read` and nobody can approve, so it cannot solve any task yet.
+- Pahreba 0.1 in this branch has only `read` and nobody can approve, so it cannot solve any task yet.
 - Three tasks and one run each say little. Use `RUNS=5` or more.

@@ -1,6 +1,6 @@
 # The window
 
-A small Tauri 2 program around the app that `vatra app` serves. It shows the app, notifies when a
+A small Tauri 2 program around the app that `pahreba app` serves. It shows the app, notifies when a
 session waits for your decision, and puts the number of those sessions on its icon. It does no work of
 its own: closing or quitting it never stops a session.
 
@@ -9,21 +9,21 @@ dependencies.
 
 ## Build
 
-It needs a `vatra` that holds the app:
+It needs a `pahreba` that holds the app:
 
 ```bash
-bun install && bun run build && cargo build -p vatra-cli      # at the root
+bun install && bun run build && cargo build -p pahreba-cli      # at the root
 cargo build --manifest-path apps/window/Cargo.toml
-./apps/window/target/debug/vatra-window                       # finds vatra on the PATH
+./apps/window/target/debug/pahreba-window                       # finds pahreba on the PATH
 ```
 
-The program looks for `vatra` next to itself first, then on the `PATH`.
+The program looks for `pahreba` next to itself first, then on the `PATH`.
 
-A macOS bundle with `vatra` inside, without a signature (needs the Tauri CLI, `@tauri-apps/cli` 2):
+A macOS bundle with `pahreba` inside, without a signature (needs the Tauri CLI, `@tauri-apps/cli` 2):
 
 ```bash
 cd apps/window
-mkdir -p binaries && cp ../../target/debug/vatra binaries/vatra-$(rustc -vV | sed -n 's/host: //p')
+mkdir -p binaries && cp ../../target/debug/pahreba binaries/pahreba-$(rustc -vV | sed -n 's/host: //p')
 tauri build --debug --bundles app --no-sign --config tauri.bundle.conf.json
 ```
 
@@ -45,7 +45,7 @@ The real check found that WebKit opens an idle TCP connection when a link is cli
 is refused. No byte is sent over it, but for a host name it can mean a DNS lookup. The app renders no
 links from foreign text, and its content policy forbids other requests.
 
-The link from `vatra app` holds a code that gives the right to approve. It is never logged.
+The link from `pahreba app` holds a code that gives the right to approve. It is never logged.
 
 Menu entries act by pressing the app's own shortcuts from outside (`eval`, one way). Choosing a waiting
 session opens the list of approvals; nothing is ever approved by the program.
@@ -75,6 +75,6 @@ may post a notification. Debug builds have a self-check for it (`src/check.rs`),
 ## Known limits
 
 - Started from the Finder, the window asks the person's shell for its `PATH` (5 seconds at most). When the
-  shell does not answer, `vatra` and the tools of sessions are looked for in the system folders only.
+  shell does not answer, `pahreba` and the tools of sessions are looked for in the system folders only.
 - The gateway takes a new port at each start, so the app's saved layout and settings start over then.
 - Each start of the window pairs one more device with the running gateway; the gateway takes 64.

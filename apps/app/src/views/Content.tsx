@@ -1,5 +1,5 @@
-import type { Snapshot } from "@vatra/client";
-import { oneLine } from "@vatra/ui";
+import type { Snapshot } from "@pahreba/client";
+import { oneLine } from "@pahreba/ui";
 import type { Translate } from "../i18n/index.ts";
 import type { Content } from "../state/layout.ts";
 import { ApprovalStack } from "./Approvals.tsx";

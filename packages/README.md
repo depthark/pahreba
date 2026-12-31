@@ -1,7 +1,7 @@
-# The interface of Vatra
+# The interface of Pahreba
 
 One interface for the window, the phone and the browser. It talks to the gateway over one WebSocket
-with the messages of `crates/vatra-contracts`. There is no real gateway yet, so development uses a fake
+with the messages of `crates/pahreba-contracts`. There is no real gateway yet, so development uses a fake
 one that holds invented sessions and runs nothing.
 
 | Folder | What it is | May use |
@@ -33,7 +33,7 @@ bun run protocol:generate   # after a change in the Rust messages
 ```
 
 `protocol:check` needs Cargo. The browser tests use the installed Google Chrome and download no
-browser. `VATRA_SHOTS=<folder> bun run e2e` also saves pictures of the main screens.
+browser. `PAHREBA_SHOTS=<folder> bun run e2e` also saves pictures of the main screens.
 
 ## What a gateway has to do
 

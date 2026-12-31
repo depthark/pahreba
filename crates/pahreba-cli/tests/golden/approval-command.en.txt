@@ -1,0 +1,13 @@
+Approval needed.
+Pahreba wants to run a command.
+Command: git push origin main
+Folder: /home/ana/web
+To: github.com, port 443
+Data sent: anything the command can read in this folder
+Why you are asked: it needs the network
+Outside content was read in this task: no
+Can be undone: no
+Type run, no, or more. Then press Enter.
+Not confirmed.
+Type run, no, or more. Then press Enter.
+No answer. Refused.

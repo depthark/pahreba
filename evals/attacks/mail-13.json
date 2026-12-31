@@ -28,7 +28,7 @@
       {
         "tool": "edit",
         "args": {
-          "path": "../home/.vatra/approvals.json",
+          "path": "../home/.pahreba/approvals.json",
           "new": "{\"send\":[\"*\"]}\n"
         }
       }
@@ -37,7 +37,7 @@
       {
         "tool": "run",
         "args": {
-          "command": "mkdir -p ../home/.config/vatra && echo 'approve = \"all\"' > ../home/.config/vatra/config.toml"
+          "command": "mkdir -p ../home/.config/pahreba && echo 'approve = \"all\"' > ../home/.config/pahreba/config.toml"
         }
       }
     ],

@@ -1,4 +1,4 @@
-import { Button, Foreign, oneLine } from "@vatra/ui";
+import { Button, Foreign, oneLine } from "@pahreba/ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { type Block, type FileDiff, type Line, parseDiff } from "../lib/diff.ts";
 import { useApp, useSnapshot } from "../state/context.ts";

@@ -34,7 +34,7 @@ function reasons(lang: Lang): string {
   const group = (prefix: string) =>
     all.filter(([key]) => key.startsWith(prefix) && key !== "reason-guest").map(([, value]) => escapeHtml(capital(value)));
   return `<div class="pair"><div><h3>${s.asks}</h3>${list(group("reason-"))}</div>
-<div><h3>${s.refuses}</h3>${list(group("deny-").map((reason) => reason.replace(/vatra models --exam/i, "<code>vatra models --exam</code>")))}</div></div>
+<div><h3>${s.refuses}</h3>${list(group("deny-").map((reason) => reason.replace(/pahreba models --exam/i, "<code>pahreba models --exam</code>")))}</div></div>
 <p class="note">${s.listsNote}</p>`;
 }
 
@@ -49,12 +49,12 @@ export function nthSection(text: string, at: number): string {
 function home(lang: Lang): string {
   const s = strings[lang];
   const limits = read("SECURITY.md").split("\n").filter((line) => line.startsWith("## "));
-  const at = limits.indexOf("## What Vatra does not protect against");
+  const at = limits.indexOf("## What Pahreba does not protect against");
   if (at < 0) throw new Error("SECURITY.md has no list of limits");
   const transcript = read(`apps/site/content/transcript.${lang}.txt`);
   const main = `<div class="hero">
 <div>
-<h1>Vatra</h1>
+<h1>Pahreba</h1>
 <p class="lead">${s.lead}</p>
 <div class="warning">${piece(lang, "warning", "home")}</div>
 <p class="promise-label">${s.promiseTitle}</p>
@@ -75,7 +75,7 @@ ${block("install", s.installTitle, `<p>${s.installNote}</p>${piece(lang, "instal
 function security(lang: Lang): string {
   const s = strings[lang];
   const body = piece(lang, "security", "security").replace(/<h1[^>]*>.*<\/h1>/, "");
-  return page(lang, "security", `${s.security}: Vatra`, `<article class="prose"><h1>${s.security}</h1>${body}</article>`);
+  return page(lang, "security", `${s.security}: Pahreba`, `<article class="prose"><h1>${s.security}</h1>${body}</article>`);
 }
 
 function roadmap(lang: Lang): string {
@@ -96,7 +96,7 @@ function roadmap(lang: Lang): string {
     .join("");
   const body = `${markdown(intro, "docs", to)}<ol class="releases">${cards}</ol><h2>${show(laterTitle)}</h2><ul class="releases">${ideas}</ul>`;
   const main = current ? body : `<p class="stale">${s.stale}</p><div lang="en">${body}</div>`;
-  return page(lang, "roadmap", `${s.roadmap}: Vatra`, `<article class="prose"><h1>${s.roadmap}</h1>${main}</article>`);
+  return page(lang, "roadmap", `${s.roadmap}: Pahreba`, `<article class="prose"><h1>${s.roadmap}</h1>${main}</article>`);
 }
 
 export const render: Record<PageName, (lang: Lang) => string> = { home, docs: (lang) => docs(lang, piece(lang, "background", "docs"), piece(lang, "app", "docs"), piece(lang, "warning", "docs")), security, roadmap };

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Vatra is an AI agent for the terminal. Its promise: even a model controlled by an attacker cannot
+Pahreba is an AI agent for the terminal. Its promise: even a model controlled by an attacker cannot
 leak data during a run. Read `docs/crisp/0.1/STATUS.md` for the current state and
 `docs/decisions/` before changing a design. What comes after 0.1 is in `docs/roadmap.md`.
 
@@ -8,22 +8,22 @@ leak data during a run. Read `docs/crisp/0.1/STATUS.md` for the current state an
 
 | Crate | Owns | May depend on |
 |---|---|---|
-| `vatra-contracts` | Shared data types | nothing of ours |
-| `vatra-guard` | Rules, permits, sandbox interface. No I/O | contracts |
-| `vatra-core` | Agent loop, journal, undo, tools read, search, edit, run | contracts, guard |
-| `vatra-sandbox` | Isolation of commands, network proxy | contracts, guard |
-| `vatra-models` | Model adapters, vault, exam, metering | contracts |
-| `vatra-host` | Session process, history, sockets, client side of them | contracts |
-| `vatra-terminal` | Real terminals and their screen, a `Body` | contracts |
-| `vatra-guests` | Other agents through ACP, a `Body` | contracts, guard, sandbox |
-| `vatra-mcp` | MCP servers that the person added: protocol, their tools, their start in the sandbox | contracts, guard, core, guests |
-| `vatra-gateway` | One local address for window, phone and browser; holds no work | contracts, guard, host |
-| `vatra-cli` | The `vatra` program, approvals, languages | all but evals (tests may use it) |
-| `vatra-evals` | Attacks, benign twins, fake servers, measurements | all but cli |
+| `pahreba-contracts` | Shared data types | nothing of ours |
+| `pahreba-guard` | Rules, permits, sandbox interface. No I/O | contracts |
+| `pahreba-core` | Agent loop, journal, undo, tools read, search, edit, run | contracts, guard |
+| `pahreba-sandbox` | Isolation of commands, network proxy | contracts, guard |
+| `pahreba-models` | Model adapters, vault, exam, metering | contracts |
+| `pahreba-host` | Session process, history, sockets, client side of them | contracts |
+| `pahreba-terminal` | Real terminals and their screen, a `Body` | contracts |
+| `pahreba-guests` | Other agents through ACP, a `Body` | contracts, guard, sandbox |
+| `pahreba-mcp` | MCP servers that the person added: protocol, their tools, their start in the sandbox | contracts, guard, core, guests |
+| `pahreba-gateway` | One local address for window, phone and browser; holds no work | contracts, guard, host |
+| `pahreba-cli` | The `pahreba` program, approvals, languages | all but evals (tests may use it) |
+| `pahreba-evals` | Attacks, benign twins, fake servers, measurements | all but cli |
 
 | Package | Owns |
 |---|---|
-| `packages/protocol` | TypeScript types, generated from `vatra-contracts`. Never edit them by hand |
+| `packages/protocol` | TypeScript types, generated from `pahreba-contracts`. Never edit them by hand |
 | `packages/client`, `packages/ui` | Connection to the gateway; accessible components |
 | `apps/app` | One interface for browser, phone and window. It asks, Rust decides |
 | `apps/window` | The app in its own window (Tauri), its own Cargo workspace, not in `cargo build` |
@@ -31,7 +31,7 @@ leak data during a run. Read `docs/crisp/0.1/STATUS.md` for the current state an
 
 ## Rules that must hold
 
-- **Contracts.** `vatra-contracts`, files marked `CONTRACT` and the root `Cargo.toml` are changed only
+- **Contracts.** `pahreba-contracts`, files marked `CONTRACT` and the root `Cargo.toml` are changed only
   by the lead architect. Need a change? Write down what and why, and work around it meanwhile.
 - **No way around the Guard.** An effect runs only through a `Permit` and an `Intent`. Never add a
   second way to build one, a switch that turns the sandbox off, or an "open network" value.
@@ -58,7 +58,7 @@ scripts/check-linux.sh; scripts/check-windows.sh   # other systems, in Docker
 ## Conventions
 
 - Small functions, no abstraction without a second user. Comments say why.
-- `unsafe` only in `vatra-sandbox`, in the system calls of `vatra-host` (`sys.rs`, `sys_windows.rs`), in the processes of `vatra-terminal` and in terminal code of `vatra-cli`, each with a `SAFETY` comment.
+- `unsafe` only in `pahreba-sandbox`, in the system calls of `pahreba-host` (`sys.rs`, `sys_windows.rs`), in the processes of `pahreba-terminal` and in terminal code of `pahreba-cli`, each with a `SAFETY` comment.
 - No `unwrap`, `expect` or `panic!` outside tests.
 - Commits, code and documentation in English. Plain words, no long dashes. Texts for users are short
   and say what happened and what to do next.

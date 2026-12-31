@@ -73,8 +73,8 @@ test("reads without JavaScript", async ({ browser, baseURL, viewport, colorSchem
   const context = await browser.newContext({ javaScriptEnabled: false, viewport, colorScheme: colorScheme ?? null });
   const page = await context.newPage();
   await page.goto(`${baseURL}/`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Vatra");
-  await expect(page.locator("pre").first()).toContainText("vatra");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pahreba");
+  await expect(page.locator("pre").first()).toContainText("pahreba");
   await context.close();
 });
 

@@ -7,7 +7,7 @@ import { strings } from "./strings.ts";
 import { type DocStrings, docStrings } from "./docs-strings.ts";
 import { block, list } from "./pages.ts";
 
-/** "vatra undo: take back the newest change" is a term and what it does. */
+/** "pahreba undo: take back the newest change" is a term and what it does. */
 function entry(line: string): string {
   const at = line.indexOf(": ");
   return at < 0 ? `<dt><code>${escapeHtml(line)}</code></dt>` : `<dt><code>${escapeHtml(line.slice(0, at))}</code></dt><dd>${escapeHtml(line.slice(at + 2))}</dd>`;
@@ -52,5 +52,5 @@ export function docs(lang: Lang, background: string, app: string, warning: strin
 <p><a href="${link({ lang, page: "docs" }, lang, "home")}#install">${s.installTitle}</a> · <a href="${repository}">${s.source}</a></p>
 <nav aria-labelledby="toc"><h2 id="toc">${s.onThisPage}</h2><ul>${toc}</ul></nav></div>
 ${sections.map(([id, title, body]) => block(id, title, body)).join("\n")}`;
-  return page(lang, "docs", `${s.docs}: Vatra`, main);
+  return page(lang, "docs", `${s.docs}: Pahreba`, main);
 }

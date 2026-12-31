@@ -10,16 +10,16 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [workspace.dependencies]
-vatra-contracts = { path = "crates/vatra-contracts" }
-vatra-guard = { path = "crates/vatra-guard" }
-vatra-core = { path = "crates/vatra-core" }
-vatra-sandbox = { path = "crates/vatra-sandbox" }
-vatra-models = { path = "crates/vatra-models" }
-vatra-host = { path = "crates/vatra-host" }
-vatra-terminal = { path = "crates/vatra-terminal" }
-vatra-guests = { path = "crates/vatra-guests" }
-vatra-gateway = { path = "crates/vatra-gateway" }
-vatra-mcp = { path = "crates/vatra-mcp" }
+pahreba-contracts = { path = "crates/pahreba-contracts" }
+pahreba-guard = { path = "crates/pahreba-guard" }
+pahreba-core = { path = "crates/pahreba-core" }
+pahreba-sandbox = { path = "crates/pahreba-sandbox" }
+pahreba-models = { path = "crates/pahreba-models" }
+pahreba-host = { path = "crates/pahreba-host" }
+pahreba-terminal = { path = "crates/pahreba-terminal" }
+pahreba-guests = { path = "crates/pahreba-guests" }
+pahreba-gateway = { path = "crates/pahreba-gateway" }
+pahreba-mcp = { path = "crates/pahreba-mcp" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -1,5 +1,5 @@
-import type { SessionInfo, SessionState } from "@vatra/protocol";
-import { Foreign, oneLine, State } from "@vatra/ui";
+import type { SessionInfo, SessionState } from "@pahreba/protocol";
+import { Foreign, oneLine, State } from "@pahreba/ui";
 import { useState } from "react";
 import { useApp, useSnapshot } from "../state/context.ts";
 import { kindText } from "./Session.tsx";

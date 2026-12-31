@@ -1,1 +1,1 @@
-{ "name": "@vatra/client", "version": "0.0.0", "private": true, "type": "module", "exports": { ".": "./src/index.ts", "./fake": "./fake/gateway.ts" }, "dependencies": { "@vatra/protocol": "workspace:*" } }
+{ "name": "@pahreba/client", "version": "0.0.0", "private": true, "type": "module", "exports": { ".": "./src/index.ts", "./fake": "./fake/gateway.ts" }, "dependencies": { "@pahreba/protocol": "workspace:*" } }

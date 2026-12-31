@@ -1,6 +1,6 @@
 # Guard: what was tried against it
 
-Date: 2026-12-30. Crate `vatra-guard`, macOS 27.2 arm64. Linux and Windows behaviour is taken from
+Date: 2026-12-30. Crate `pahreba-guard`, macOS 27.2 arm64. Linux and Windows behaviour is taken from
 their documented rules and is **unverified** on a real system.
 
 "Was open" means the first version of the crate allowed it. Each closed row has a test.

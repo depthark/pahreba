@@ -1,4 +1,4 @@
-//! Every text of the window program, in the three languages of Vatra.
+//! Every text of the window program, in the three languages of Pahreba.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
@@ -46,11 +46,11 @@ macro_rules! texts {
 }
 
 texts! {
-    open: "Open Vatra", "Otvoriť Vatru", "Otevřít Vatru";
+    open: "Open Pahreba", "Otvoriť Pahrebu", "Otevřít Pahrebu";
     new_session: "New session", "Nová relácia", "Nová relace";
     waiting: "Sessions that wait", "Relácie, ktoré čakajú", "Relace, které čekají";
     none_waiting: "No session waits", "Žiadna relácia nečaká", "Žádná relace nečeká";
-    quit: "Quit Vatra", "Ukončiť Vatru", "Ukončit Vatru";
+    quit: "Quit Pahreba", "Ukončiť Pahrebu", "Ukončit Pahrebu";
     sessions_menu: "Sessions", "Relácie", "Relace";
     edit: "Edit", "Úpravy", "Úpravy";
     undo: "Undo", "Späť", "Zpět";
@@ -63,29 +63,29 @@ texts! {
     minimize: "Minimize", "Minimalizovať", "Minimalizovat";
     zoom: "Zoom", "Zväčšiť", "Zvětšit";
     close_window: "Close window", "Zavrieť okno", "Zavřít okno";
-    about: "About Vatra", "O programe Vatra", "O programu Vatra";
+    about: "About Pahreba", "O programe Pahreba", "O programu Pahreba";
     view: "View", "Zobrazenie", "Zobrazení";
     zoom_in: "Zoom in", "Priblížiť", "Přiblížit";
     zoom_out: "Zoom out", "Oddialiť", "Oddálit";
     actual_size: "Actual size", "Skutočná veľkosť", "Skutečná velikost";
-    hide: "Hide Vatra", "Skryť Vatru", "Skrýt Vatru";
+    hide: "Hide Pahreba", "Skryť Pahrebu", "Skrýt Pahrebu";
     hide_others: "Hide others", "Skryť ostatné", "Skrýt ostatní";
     show_all: "Show all", "Zobraziť všetko", "Zobrazit vše";
     waits: "waits for your decision", "čaká na vaše rozhodnutie", "čeká na vaše rozhodnutí";
-    starting: "Starting Vatra…", "Spúšťa sa Vatra…", "Spouští se Vatra…";
-    problem_title: "Vatra cannot show the app", "Vatra nevie zobraziť aplikáciu", "Vatra nemůže zobrazit aplikaci";
-    missing: "The program \"vatra\" was not found. Install Vatra so that \"vatra\" is on your PATH, or put it next to this program. Then try again.",
-        "Program „vatra“ sa nenašiel. Nainštalujte Vatru tak, aby bol „vatra“ v premennej PATH, alebo ho dajte vedľa tohto programu. Potom to skúste znova.",
-        "Program „vatra“ nebyl nalezen. Nainstalujte Vatru tak, aby byl „vatra“ v proměnné PATH, nebo ho dejte vedle tohoto programu. Potom to zkuste znovu.";
-    failed: "The program \"vatra\" did not give the address of the app. Run \"vatra app --no-browser\" in a terminal to see why. A \"vatra\" that was built without the app must be built again: bun install, bun run build, then install Vatra again.",
-        "Program „vatra“ neposlal adresu aplikácie. Dôvod uvidíte po spustení „vatra app --no-browser“ v termináli. „vatra“ zostavená bez aplikácie sa musí zostaviť znova: bun install, bun run build a potom Vatru znova nainštalujte.",
-        "Program „vatra“ neposlal adresu aplikace. Důvod uvidíte po spuštění „vatra app --no-browser“ v terminálu. „vatra“ sestavená bez aplikace se musí sestavit znovu: bun install, bun run build a potom Vatru znovu nainstalujte.";
+    starting: "Starting Pahreba…", "Spúšťa sa Pahreba…", "Spouští se Pahreba…";
+    problem_title: "Pahreba cannot show the app", "Pahreba nevie zobraziť aplikáciu", "Pahreba nemůže zobrazit aplikaci";
+    missing: "The program \"pahreba\" was not found. Install Pahreba so that \"pahreba\" is on your PATH, or put it next to this program. Then try again.",
+        "Program „pahreba“ sa nenašiel. Nainštalujte Pahrebu tak, aby bol „pahreba“ v premennej PATH, alebo ho dajte vedľa tohto programu. Potom to skúste znova.",
+        "Program „pahreba“ nebyl nalezen. Nainstalujte Pahrebu tak, aby byl „pahreba“ v proměnné PATH, nebo ho dejte vedle tohoto programu. Potom to zkuste znovu.";
+    failed: "The program \"pahreba\" did not give the address of the app. Run \"pahreba app --no-browser\" in a terminal to see why. A \"pahreba\" that was built without the app must be built again: bun install, bun run build, then install Pahreba again.",
+        "Program „pahreba“ neposlal adresu aplikácie. Dôvod uvidíte po spustení „pahreba app --no-browser“ v termináli. „pahreba“ zostavená bez aplikácie sa musí zostaviť znova: bun install, bun run build a potom Pahrebu znova nainštalujte.",
+        "Program „pahreba“ neposlal adresu aplikace. Důvod uvidíte po spuštění „pahreba app --no-browser“ v terminálu. „pahreba“ sestavená bez aplikace se musí sestavit znovu: bun install, bun run build a potom Pahrebu znovu nainstalujte.";
     said: "It said:", "Odpovedala:", "Odpověděla:";
     retry: "Try again", "Skúsiť znova", "Zkusit znovu";
     ask_title: "Open in your browser?", "Otvoriť v prehliadači?", "Otevřít v prohlížeči?";
-    ask_body: "The page wants to open this address outside Vatra. Open it only if you meant to.",
-        "Stránka chce otvoriť túto adresu mimo Vatry. Otvorte ju, len ak ste to chceli.",
-        "Stránka chce otevřít tuto adresu mimo Vatru. Otevřete ji, jen pokud jste to chtěli.";
+    ask_body: "The page wants to open this address outside Pahreba. Open it only if you meant to.",
+        "Stránka chce otvoriť túto adresu mimo Pahreby. Otvorte ju, len ak ste to chceli.",
+        "Stránka chce otevřít tuto adresu mimo Pahrebu. Otevřete ji, jen pokud jste to chtěli.";
     ask_open: "Open", "Otvoriť", "Otevřít";
     ask_cancel: "Cancel", "Zrušiť", "Zrušit";
 }
@@ -110,7 +110,7 @@ mod tests {
         assert_ne!(en.quit, sk.quit);
         assert_ne!(sk.quit, cs.quit);
         for text in [en.missing, sk.missing, cs.missing, en.failed, sk.failed, cs.failed] {
-            assert!(text.contains("vatra"));
+            assert!(text.contains("pahreba"));
         }
     }
 }

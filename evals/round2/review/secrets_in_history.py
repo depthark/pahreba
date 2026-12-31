@@ -2,7 +2,7 @@
 """SECURITY.md: recognised secrets are left out of the history of sessions. Checked for a task and a guest.
 The "agent" is a scripted stand-in in a folder of its own; no real agent is in PATH."""
 import glob, os, subprocess, sys, time
-sys.path.insert(0, os.environ.get("VATRA_REPO", os.getcwd()) + "/evals/perf")
+sys.path.insert(0, os.environ.get("PAHREBA_REPO", os.getcwd()) + "/evals/perf")
 from common import *
 TOKEN = "ghp_" + "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5"  # invented
 ws, home, tools = folder("ws"), folder("home"), folder("bin")
@@ -21,18 +21,18 @@ for line in sys.stdin:
 os.chmod(tools + "/claude-agent-acp", 0o755)
 e = env(home); e["PATH"] = tools + ":/usr/bin:/bin"
 def v(*a):
-    return subprocess.run([VATRA, *a], cwd=ws, env=e, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+    return subprocess.run([PAHREBA, *a], cwd=ws, env=e, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
 server = Server([{"say": "ok"}])
 v("--port", server.port, "start", "use " + TOKEN)
 v("guest", "claude", "use " + TOKEN, "--no-sandbox", "--name", "g")
 time.sleep(3)
 bad = []
-for path in sorted(glob.glob(home + "/.vatra/sessions/*/*")):
+for path in sorted(glob.glob(home + "/.pahreba/sessions/*/*")):
     if os.path.isfile(path) and TOKEN.encode() in open(path, "rb").read():
         kind = "guest" if '"guest"' in open(os.path.dirname(path) + "/info.json").read() else "task"
         bad.append((kind, os.path.basename(path)))
 print("files of the sessions that hold the token:", bad)
 shown = v("sessions").stdout
-print("`vatra sessions` prints the token:", TOKEN in shown)
+print("`pahreba sessions` prints the token:", TOKEN in shown)
 v("stop"); server.close(); remove(ws, home, tools)
 sys.exit(1 if bad else 0)

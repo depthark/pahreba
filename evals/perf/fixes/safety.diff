@@ -1,7 +1,7 @@
-diff --git a/crates/vatra-core/src/snapshot.rs b/crates/vatra-core/src/snapshot.rs
+diff --git a/crates/pahreba-core/src/snapshot.rs b/crates/pahreba-core/src/snapshot.rs
 index e38cc52..df65f15 100644
---- a/crates/vatra-core/src/snapshot.rs
-+++ b/crates/vatra-core/src/snapshot.rs
+--- a/crates/pahreba-core/src/snapshot.rs
++++ b/crates/pahreba-core/src/snapshot.rs
 @@ -178,8 +178,12 @@ impl Walk<'_> {
              let node = node_of(&full, &meta, ignored)?;
              let is_folder = matches!(node.kind, Kind::Folder { .. });
@@ -27,10 +27,10 @@ index e38cc52..df65f15 100644
                  }
                  Some(kind)
              }
-diff --git a/crates/vatra-core/src/store.rs b/crates/vatra-core/src/store.rs
+diff --git a/crates/pahreba-core/src/store.rs b/crates/pahreba-core/src/store.rs
 index 945b09f..8f621dd 100644
---- a/crates/vatra-core/src/store.rs
-+++ b/crates/vatra-core/src/store.rs
+--- a/crates/pahreba-core/src/store.rs
++++ b/crates/pahreba-core/src/store.rs
 @@ -275,6 +275,9 @@ impl Store {
              }
              self.keep(set, &drifted, blobs)?;

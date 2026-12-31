@@ -1,7 +1,7 @@
 # 02. Sandbox research (2026-12-30)
 
 ## 1. Recommendation
-Own thin `vatra-sandbox` crate with no "off" backend. macOS: a generated deny-default Seatbelt profile through `/usr/bin/sandbox-exec`. Linux: bubblewrap (user, PID, net namespaces) plus seccomp mandatory, Landlock a second layer when present, refuse if namespaces cannot be created. Network is off by default, otherwise one per-run endpoint of the core's HTTP CONNECT proxy. Windows 0.1: `run` is refused (read, search, edit still work); evaluate Microsoft Execution Containers (MXC) for 0.2 before building a Codex-style local-user sandbox.
+Own thin `pahreba-sandbox` crate with no "off" backend. macOS: a generated deny-default Seatbelt profile through `/usr/bin/sandbox-exec`. Linux: bubblewrap (user, PID, net namespaces) plus seccomp mandatory, Landlock a second layer when present, refuse if namespaces cannot be created. Network is off by default, otherwise one per-run endpoint of the core's HTTP CONNECT proxy. Windows 0.1: `run` is refused (read, search, edit still work); evaluate Microsoft Execution Containers (MXC) for 0.2 before building a Codex-style local-user sandbox.
 
 Spikes (S = `/private/tmp/claude-502/s/468029672101/scratchpad/spikes/sandbox`): `agent.sb`, `run*.sh`, `find.c`, `bench.py`, `linux/src/main.rs`.
 
@@ -37,7 +37,7 @@ Spikes (S = `/private/tmp/claude-502/s/468029672101/scratchpad/spikes/sandbox`):
 
 **Prior art:** Codex (Apache-2.0, `codex-linux-sandbox` not on crates.io) and sandbox-runtime (Apache-2.0, TypeScript): port ideas and tests. goose (Apache-2.0): sandbox is opt-in. birdcage: GPL-3.0 and archived, reject. Depend on `landlock` 0.4.8 (MIT/Apache) and `seccompiler` 0.5.0 (Apache/BSD).
 
-## 3. Proposed contract (`vatra-sandbox`)
+## 3. Proposed contract (`pahreba-sandbox`)
 ```rust
 pub struct Policy {                 // built by the Guard, never by the model
     pub workspace: PathBuf,         // canonical, writable
@@ -57,7 +57,7 @@ pub trait Sandbox: Send + Sync {
 }
 pub trait Running: Send {
     fn wait(&mut self, sink: &mut dyn FnMut(Stream, &[u8])) -> Outcome; // Exit, Timeout, OutputLimit, Stopped
-    fn kill_tree(&self) -> Result<(), KillError>;   // also used by `vatra stop` and Drop
+    fn kill_tree(&self) -> Result<(), KillError>;   // also used by `pahreba stop` and Drop
 }
 ```
 - **Output and time:** the core reads pipes, keeps head and tail up to the cap, and kills the tree on cap or wall clock. No inherited fds or TTY.
@@ -73,7 +73,7 @@ pub trait Running: Send {
 6. `yes` stops at the output cap; `sleep 999` at the wall limit.
 7. bwrap missing, userns blocked, broken profile: `Refusal`, and the marker command never ran.
 8. Parent env variable `DECOY_TOKEN` is not visible inside.
-9. Windows: `vatra run` exits non-zero with a clear message and spawns nothing.
+9. Windows: `pahreba run` exits non-zero with a clear message and spawns nothing.
 10. Start-up overhead p95 under 50 ms on the CI runner.
 11. Offline build and tests of one fixture project per supported toolchain pass.
 
@@ -84,4 +84,4 @@ pub trait Running: Send {
 - Single-file install vs bwrap: use system `bwrap`, refuse with an install hint if absent; bundling is a later choice (check its LGPL terms).
 - Cut from 0.1: Windows `run`, SOCKS and non-HTTP protocols, TLS interception, user-configurable profiles, cgroup limits, Linux distros without usable userns.
 
-**Conflicts for the lead:** (a) spec plans a Windows installer with admin for local users; MXC may remove that. (b) The single helper must be a hidden `vatra` re-exec mode (CLI crate). (c) Undo must snapshot the workspace around `run`, since `run` writes directly. (d) Proxy ownership (core or guard) needs deciding; `vatra-net` is not in 0.1.
+**Conflicts for the lead:** (a) spec plans a Windows installer with admin for local users; MXC may remove that. (b) The single helper must be a hidden `pahreba` re-exec mode (CLI crate). (c) Undo must snapshot the workspace around `run`, since `run` writes directly. (d) Proxy ownership (core or guard) needs deciding; `pahreba-net` is not in 0.1.

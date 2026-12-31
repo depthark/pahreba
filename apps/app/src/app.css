@@ -1,6 +1,6 @@
 /* biome-ignore-all lint/complexity/noImportantStyles: hidden and reduced motion must beat every component */
 @import "tailwindcss";
-@import "@vatra/ui/tokens.css";
+@import "@pahreba/ui/tokens.css";
 
 @layer base {
   html { font-family: var(--font); background: var(--bg); color: var(--text); }

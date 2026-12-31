@@ -5,7 +5,7 @@ import json, os, re, textwrap
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGLISH = re.compile(r"\b(the|is|are|not|error|usage|options|print|unknown|sending|did|answer as|invalid|possible values|request|because|unexpected|valid|tip)\b", re.I)
-# Text of the scripted model and of commands, not of Vatra.
+# Text of the scripted model and of commands, not of Pahreba.
 NOT_OURS = re.compile(r"(answer:|odpoveď:|odpověď:|^\{|echo |printf |item-\d|example\.invalid|a\.invalid|summarize notes\.md|read the other file)")
 
 
@@ -74,7 +74,7 @@ def table():
     for key in sorted(runs):
         by = runs[key]
         en = by.get("en") or next(iter(by.values()))
-        command = "vatra " + " ".join(a if len(a) < 30 else a[:27] + "..." for a in en["args"])
+        command = "pahreba " + " ".join(a if len(a) < 30 else a[:27] + "..." for a in en["args"])
         cells = [key[0], f"`{command}`", f"{en['exit']}, {en['seconds']}"]
         cells += [last_words(by[l]) if l in by else "not run" for l in ["en", "sk", "cs"]]
         rows.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")

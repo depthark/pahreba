@@ -1,6 +1,6 @@
-import { Client } from "@vatra/client";
-import { Button, oneLine } from "@vatra/ui";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Client } from "@pahreba/client";
+import { Button, oneLine } from "@pahreba/ui";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { type Language, languageNames, languages, translator } from "./i18n/index.ts";
 import { asked, sentence } from "./lib/describe.ts";
 import { AppContext, type App as AppValue, useApp, useMedia, useSnapshot, useStored } from "./state/context.ts";
@@ -22,8 +22,8 @@ const gateway = () => `${location.protocol === "https:" ? "wss" : "ws"}://${loca
 
 export function App() {
   const [client] = useState(() => new Client({ url: gateway() }));
-  const [settings, setSettings] = useStored("vatra.settings", readSettings);
-  const [layout, dispatch] = useReducer(reduce, null, () => restore(localStorage.getItem("vatra.layout")));
+  const [settings, setSettings] = useStored("pahreba.settings", readSettings);
+  const [layout, dispatch] = useReducer(reduce, null, () => restore(localStorage.getItem("pahreba.layout")));
   const phone = useMedia("(max-width: 47.99rem)");
   // `null` is the list, which only the phone shows as a screen of its own.
   const [screen, setScreen] = useState<Content | null>(null);
@@ -46,7 +46,7 @@ export function App() {
     setScreenReaderTerminal: (on) => setSettings((old) => ({ ...old, screenReaderTerminal: on })),
   };
 
-  useEffect(() => localStorage.setItem("vatra.layout", JSON.stringify(layout)), [layout]);
+  useLayoutEffect(() => localStorage.setItem("pahreba.layout", JSON.stringify(layout)), [layout]);
   useEffect(() => {
     document.documentElement.lang = settings.language;
     if (settings.theme === "system") delete document.documentElement.dataset.theme;

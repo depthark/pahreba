@@ -7,13 +7,13 @@ import { build } from "../src/build.ts";
 import { commands, langs, message, messages, options, read, section } from "../src/sources.ts";
 import { choose, hash, type Piece, pieces, translated } from "../src/translate.ts";
 
-const out = build(mkdtempSync(join(tmpdir(), "vatra-site-")));
+const out = build(mkdtempSync(join(tmpdir(), "pahreba-site-")));
 afterAll(() => rmSync(out, { recursive: true, force: true }));
 
 const pages = [...new Glob("**/*.html").scanSync({ cwd: out })];
 const html = (path: string) => readFileSync(join(out, path), "utf8");
 const targets = (text: string) => [...text.matchAll(/(?:href|src)="([^"]*)"/g)].map(([, target = ""]) => target);
-const outside = ["https://github.com/depthark/vatra", "https://github.com/ggml-org/llama.cpp", "https://github.com/anthropics/rattle", "https://bun.sh"];
+const outside = ["https://github.com/depthark/pahreba", "https://github.com/ggml-org/llama.cpp", "https://github.com/anthropics/rattle", "https://bun.sh"];
 
 test("four pages in three languages", () => expect(pages).toHaveLength(12));
 
@@ -88,8 +88,8 @@ describe("what comes from the repository", () => {
   });
 
   test("a current translation gets the code of the English text", () => {
-    const source = "Do this:\n\n```bash\nvatra undo\n```";
-    expect(choose(source, `<!-- source-sha256: ${hash(source)} -->\nToto:\n\n{{code}}`).markdown).toBe("Toto:\n\n```bash\nvatra undo\n```");
+    const source = "Do this:\n\n```bash\npahreba undo\n```";
+    expect(choose(source, `<!-- source-sha256: ${hash(source)} -->\nToto:\n\n{{code}}`).markdown).toBe("Toto:\n\n```bash\npahreba undo\n```");
   });
 
   test("a section ends at the next heading, not at a comment in a code block", () => {

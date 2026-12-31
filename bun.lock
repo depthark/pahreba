@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "vatra-web",
+      "name": "pahreba-web",
       "devDependencies": {
         "@axe-core/playwright": "4.14.1",
         "@biomejs/biome": "2.6.12",
@@ -13,12 +13,12 @@
       },
     },
     "apps/app": {
-      "name": "@vatra/app",
+      "name": "@pahreba/app",
       "version": "0.0.0",
       "dependencies": {
-        "@vatra/client": "workspace:*",
-        "@vatra/protocol": "workspace:*",
-        "@vatra/ui": "workspace:*",
+        "@pahreba/client": "workspace:*",
+        "@pahreba/protocol": "workspace:*",
+        "@pahreba/ui": "workspace:*",
         "@xterm/addon-fit": "0.11.0",
         "@xterm/addon-search": "0.16.0",
         "@xterm/xterm": "6.0.0",
@@ -35,29 +35,29 @@
       },
     },
     "apps/site": {
-      "name": "@vatra/site",
+      "name": "@pahreba/site",
       "version": "0.0.0",
       "dependencies": {
-        "@vatra/ui": "workspace:*",
+        "@pahreba/ui": "workspace:*",
       },
     },
     "packages/client": {
-      "name": "@vatra/client",
+      "name": "@pahreba/client",
       "version": "0.0.0",
       "dependencies": {
-        "@vatra/protocol": "workspace:*",
+        "@pahreba/protocol": "workspace:*",
       },
     },
     "packages/protocol": {
-      "name": "@vatra/protocol",
+      "name": "@pahreba/protocol",
       "version": "0.0.0",
     },
     "packages/tools": {
-      "name": "@vatra/tools",
+      "name": "@pahreba/tools",
       "version": "0.0.0",
     },
     "packages/ui": {
-      "name": "@vatra/ui",
+      "name": "@pahreba/ui",
       "version": "0.0.0",
       "dependencies": {
         "react": "19.3.1",
@@ -222,17 +222,17 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.1.2", "", { "os": "win32", "cpu": "x64" }, "sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ=="],
 
-    "@vatra/app": ["@vatra/app@workspace:apps/app"],
+    "@pahreba/app": ["@pahreba/app@workspace:apps/app"],
 
-    "@vatra/client": ["@vatra/client@workspace:packages/client"],
+    "@pahreba/client": ["@pahreba/client@workspace:packages/client"],
 
-    "@vatra/protocol": ["@vatra/protocol@workspace:packages/protocol"],
+    "@pahreba/protocol": ["@pahreba/protocol@workspace:packages/protocol"],
 
-    "@vatra/site": ["@vatra/site@workspace:apps/site"],
+    "@pahreba/site": ["@pahreba/site@workspace:apps/site"],
 
-    "@vatra/tools": ["@vatra/tools@workspace:packages/tools"],
+    "@pahreba/tools": ["@pahreba/tools@workspace:packages/tools"],
 
-    "@vatra/ui": ["@vatra/ui@workspace:packages/ui"],
+    "@pahreba/ui": ["@pahreba/ui@workspace:packages/ui"],
 
     "@vitejs/plugin-react": ["@vitejs/plugin-react@6.4.0", "", { "dependencies": { "@rolldown/pluginutils": "^1.1.2" }, "peerDependencies": { "@rolldown/plugin-babel": "^0.1.7 || ^0.2.0 || ^0.3.0", "babel-plugin-react-compiler": "^1.0.0", "oxc-transform-react": ">=0.152.0 <0.165.0", "vite": "^8.0.0" }, "optionalPeers": ["@rolldown/plugin-babel", "babel-plugin-react-compiler", "oxc-transform-react"] }, "sha512-U2On1kEbvl6L9okr8m5FMTwYmw/FWRStnoiDDJ0LrQFX7MlwliwaauD8xlBwCRGc+GcqqNdymcKd0fdDpAnbfw=="],
 

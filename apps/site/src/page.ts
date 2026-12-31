@@ -44,7 +44,7 @@ export function page(lang: Lang, name: PageName, title: string, main: string): s
 <body class="${name}">
 <a class="skip" href="#content">${s.skip}</a>
 <header class="top">
-<a class="brand" href="${link(here, lang, "home")}">Vatra</a>
+<a class="brand" href="${link(here, lang, "home")}">Pahreba</a>
 <nav aria-label="${s.nav}"><ul>${nav}</ul></nav>
 <nav aria-label="${s.languages}" class="languages"><ul>${languages}</ul></nav>
 </header>

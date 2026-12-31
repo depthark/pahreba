@@ -43,7 +43,7 @@ images.forEach((image, i) => {
 writeFileSync(join(here, "icon.ico"), Buffer.concat([head, ...images]));
 
 if (process.platform === "darwin") {
-  const temp = mkdtempSync(join(tmpdir(), "vatra-icon-"));
+  const temp = mkdtempSync(join(tmpdir(), "pahreba-icon-"));
   const set = join(temp, "icon.iconset");
   mkdirSync(set);
   for (const size of [16, 32, 128, 256, 512]) {

@@ -12,7 +12,7 @@ temporary homes, invented files. No real agent was started.
 |---|---|---|
 | `git clone` (local copy) | 2 s | 3 s |
 | `apt-get install git bubblewrap python3` | | 20 s |
-| `cargo install --path crates/vatra-cli`, empty Cargo home, 3 jobs | 199 s | 214 s |
+| `cargo install --path crates/pahreba-cli`, empty Cargo home, 3 jobs | 199 s | 214 s |
 | `bun install`, `bun run build`, install again | 3 s, 2 s, 43 s | not tried |
 | `bun run site:check` | 36 s, 90 passed | not tried |
 
@@ -20,7 +20,7 @@ temporary homes, invented files. No real agent was started.
 
 - Approvals: the question is complete before the prompt, an empty line or `ye` is "Not confirmed",
   end of input and Ctrl-C refuse. A question answered in a second terminal is reported in the first.
-- No colour and no cursor movement in Vatra's own lines, so `NO_COLOR` changes nothing. `--plain` removes
+- No colour and no cursor movement in Pahreba's own lines, so `NO_COLOR` changes nothing. `--plain` removes
   the bell. At 40 and 80 columns the terminal wraps; nothing depends on the width.
 - App: axe (WCAG 2.2 AA and best practice) found nothing in light and dark at 320, 768 and 1280 px on
   home, session, changes, new session, palette and terminal. No animation runs with reduced motion. Focus
@@ -33,60 +33,60 @@ temporary homes, invented files. No real agent was started.
 
 **S1. No way to get from the README to a model.** `llama-server -m model.gguf` is the whole instruction.
 Fix, replace the sentence and the last line of the block with: "You need Rust 1.95 or newer, llama.cpp
-(on macOS `brew install llama.cpp`) and on Linux the package `bubblewrap`. Vatra needs a model that can
+(on macOS `brew install llama.cpp`) and on Linux the package `bubblewrap`. Pahreba needs a model that can
 call tools. We have tried Qwen3.5 4B (about N GB, downloaded on the first start):" followed by the exact
 `llama-server -hf <repository>:Q4_K_M` line that was used. The maintainer has to fill in size and name.
 
-**S2. A refused command does not say why.** In Docker without namespace rights, `vatra run` (a command
+**S2. A refused command does not say why.** In Docker without namespace rights, `pahreba run` (a command
 `echo`) printed `Failed: Run echo hello > made.txt; ls`, then the model's "Ran it." and "Done.", exit 0.
-Only `vatra doctor` says "the system does not allow isolation", with no next step. The same `Failed:` line
+Only `pahreba doctor` says "the system does not allow isolation", with no next step. The same `Failed:` line
 appears for a command that needs the network. Ubuntu 24.04 is likely affected (unverified).
-Fix: `Failed: Run {command}. Reason: commands cannot be isolated here. Run: vatra doctor` and for the
+Fix: `Failed: Run {command}. Reason: commands cannot be isolated here. Run: pahreba doctor` and for the
 network `Reason: commands have no network`. In the doctor line add "See SECURITY.md, Systems" and put
 there what to allow on Ubuntu and in containers.
 
-**S3. The app can be opened 64 times, then never again.** Every use of the link from `vatra app` adds a
+**S3. The app can be opened 64 times, then never again.** Every use of the link from `pahreba app` adds a
 device; the token lives only as long as the tab; nothing removes it. The 65th pairing got HTTP 403
-(measured). `vatra devices` then lists 64 identical lines `browser on this computer: may do everything,
+(measured). `pahreba devices` then lists 64 identical lines `browser on this computer: may do everything,
 also answer the Guard`, all of them able to approve. Fix: a new browser pairing on this computer replaces
 the older browser devices, or unused ones expire after a day. Until then the message must be: "Too many
-devices. Run: vatra devices --remove \"browser on this computer\"", not "This code does not work".
+devices. Run: pahreba devices --remove \"browser on this computer\"", not "This code does not work".
 
-**S4. `vatra terminal` erases its own instruction.** The bytes are `To leave: Ctrl-B, then D. ...` and
+**S4. `pahreba terminal` erases its own instruction.** The bytes are `To leave: Ctrl-B, then D. ...` and
 then `ESC[H ESC[2J`. The person is in a shell with a cleared screen and no visible way out. The same
 happens on `attach`. Fix: clear first, then print the line, then draw the terminal below it.
 
 **S5. One waiting question blocks the folder, and the advice stops everything.** With a session waiting in
-a folder, `vatra "..."`, `vatra undo` and `vatra start` there fail with "another task is working in this
-folder; wait until it ends or stop it with: vatra stop". `start` still prints "Working in the background"
-and exits 0, and the session then ends with an error. `vatra stop` stops all sessions in all folders.
-Fix: "Session {name} is working in this folder and waits for you. To answer: vatra attach {name}. To stop
-only it: vatra end {name}". `start` should check before it reports success.
+a folder, `pahreba "..."`, `pahreba undo` and `pahreba start` there fail with "another task is working in this
+folder; wait until it ends or stop it with: pahreba stop". `start` still prints "Working in the background"
+and exits 0, and the session then ends with an error. `pahreba stop` stops all sessions in all folders.
+Fix: "Session {name} is working in this folder and waits for you. To answer: pahreba attach {name}. To stop
+only it: pahreba end {name}". `start` should check before it reports success.
 
-**S6. `vatra guest claude` with nothing installed reports success.** It prints "Working in the
-background: claude" and exits 0. Only `vatra attach claude` says "claude-agent-acp is not installed".
+**S6. `pahreba guest claude` with nothing installed reports success.** It prints "Working in the
+background: claude" and exits 0. Only `pahreba attach claude` says "claude-agent-acp is not installed".
 The README says "the agent and its adapter" but names no adapter. Fix: check the two programs before
 starting, exit 1, and say what to install. Name the adapters in the README.
 
 ### Medium
 
-**S7.** `vatra summarize README.md` (quotes forgotten) prints "Unknown argument: README.md". Add: "A task
-of several words goes in quotes: vatra \"summarize README.md\"".
+**S7.** `pahreba summarize README.md` (quotes forgotten) prints "Unknown argument: README.md". Add: "A task
+of several words goes in quotes: pahreba \"summarize README.md\"".
 
-**S8.** With Rust from Homebrew, `~/.cargo/bin` is often not on `PATH` (it was not here), so `vatra` is
-"command not found". Add to the README: "If the shell does not find `vatra`, add `~/.cargo/bin` to PATH."
+**S8.** With Rust from Homebrew, `~/.cargo/bin` is often not on `PATH` (it was not here), so `pahreba` is
+"command not found". Add to the README: "If the shell does not find `pahreba`, add `~/.cargo/bin` to PATH."
 
-**S9.** `vatra end name` on an ended session prints "Stopped: name" again. `vatra say name "..."` after
+**S9.** `pahreba end name` on an ended session prints "Stopped: name" again. `pahreba say name "..."` after
 `end` prints "Sent to" and starts the session again. Use the existing text "{name} has already ended", or
 say in the help that `say` wakes an ended session.
 
-**S10.** A session the person stopped with `vatra stop` is later listed as "ended with an error"
+**S10.** A session the person stopped with `pahreba stop` is later listed as "ended with an error"
 (`failed` in the app). List it as "stopped".
 
-**S11.** `vatra terminal </dev/null` says a terminal can only be shown in a terminal, and still leaves a
+**S11.** `pahreba terminal </dev/null` says a terminal can only be shown in a terminal, and still leaves a
 shell running as session `terminal`. Check for a terminal before starting.
 
-**S12.** `vatra end wt --remove` leaves the folder `repo.worktrees/196496` and the branch `vatra/196496`
+**S12.** `pahreba end wt --remove` leaves the folder `repo.worktrees/196496` and the branch `pahreba/196496`
 without a word, and the number does not tell which session it was. Use the session name in both and print
 "The folder {folder} and the branch {branch} are kept."
 
@@ -94,14 +94,14 @@ without a word, and the number does not tell which session it was. Use the sessi
 agents cannot be reached from the command line and lists merged work as branches. Update it before
 strangers come.
 
-**S14.** `docs/crisp/0.1/screen-reader-test.md`, step 12, `vatra slow`: the program answers "slow is not a
-command. Did you mean: vatra stop". Write `vatra -- slow`.
+**S14.** `docs/crisp/0.1/screen-reader-test.md`, step 12, `pahreba slow`: the program answers "slow is not a
+command. Did you mean: pahreba stop". Write `pahreba -- slow`.
 
 ### Low
 
-- S15. `vatra doctor`: the model and key lines have no label ("the key store of the system cannot be
+- S15. `pahreba doctor`: the model and key lines have no label ("the key store of the system cannot be
   used..."). Write "Model: ..." and "Keys: ...". For a local model add "Only needed for a cloud model."
-- S16. `vatra undo` printed "Removed: made.txt" and then "Moved aside: made.txt". One line: "Removed:
+- S16. `pahreba undo` printed "Removed: made.txt" and then "Moved aside: made.txt". One line: "Removed:
   made.txt. A copy is kept in {folder}".
 - S17. `start --worktree` outside git prints Git's "fatal: not a git repository (or any of the parent
   directories)". Say "--worktree needs a Git repository."
@@ -121,21 +121,21 @@ Fix: let the bottom bar wrap to two rows and let the name and state of a row wra
 - A3. App: when a question is answered or its session stopped elsewhere, the card vanishes. Nothing is
   announced and focus falls on the whole "Approvals" group without a visible ring. Announce "The question
   in {name} is no longer open" and focus the next heading.
-- A4. `vatra terminal` and `attach` to a terminal redraw the screen, about 20 blank rows read one by one.
-  Do not send trailing empty rows. The site says Vatra never redraws; add "except in terminal sessions".
-- A5. `vatra tasks` starts every line with an id such as `1a2ca26ef46-11b0b-0`, read before anything else.
+- A4. `pahreba terminal` and `attach` to a terminal redraw the screen, about 20 blank rows read one by one.
+  Do not send trailing empty rows. The site says Pahreba never redraws; add "except in terminal sessions".
+- A5. `pahreba tasks` starts every line with an id such as `1a2ca26ef46-11b0b-0`, read before anything else.
   Put the task text first and the id last.
 - A6. Site at 200 % text, 320 px: the results table makes the whole page scroll (450 to 475 px). Put it in
   a scrolling box or stack its rows.
 
 ### Low
 
-- A7. `vatra sessions` repeats the full folder path on every line, and "Vatra," as the kind. Show the
+- A7. `pahreba sessions` repeats the full folder path on every line, and "Pahreba," as the kind. Show the
   folder only when it differs from the current one.
 - A8. App: two buttons named "Refuse" when two questions wait. Name them "Refuse: {session}" for readers.
 - A9. App: the hidden live region keeps "Approval needed in ..." for questions already answered. Clear it.
 - A10. App changes view: "Note on line N" buttons are 31 x 19 px; make the row at least 24 px high.
-- A11. `vatra attach` with two waiting sessions shows one and never says that another waits.
+- A11. `pahreba attach` with two waiting sessions shows one and never says that another waits.
 
 ## Slovak and Czech
 
@@ -143,15 +143,15 @@ Wrong or stiff, with a better sentence. Program first.
 
 | Where | Now | Better |
 |---|---|---|
-| sk guest error under `VATRA_LANG=sk` and `cs` | "The agent was not started: ... is not installed" in English | use `guest-not-started` and `guest-missing` |
+| sk guest error under `PAHREBA_LANG=sk` and `cs` | "The agent was not started: ... is not installed" in English | use `guest-not-started` and `guest-missing` |
 | sk `ask-next` | Prázdny riadok odíde, relácia pokračuje. | Prázdnym riadkom odídete, relácia beží ďalej. |
 | cs `ask-next` | Prázdný řádek odejde, relace pokračuje. | Prázdným řádkem odejdete, relace běží dál. |
 | sk `session-ended` | { $name } sa už skončila | Relácia { $name } sa už skončila. |
 | cs `session-ended` | { $name } už skončila | Relace { $name } už skončila. |
 | sk `no-sessions` | Žiadne relácie. | Nie sú žiadne relácie. |
 | cs `no-sessions` | Žádné relace. | Nejsou žádné relace. |
-| sk `store-running` | pracuje iná vatra | pracuje iné spustenie Vatry |
-| cs `store-running` | pracuje jiná vatra | pracuje jiné spuštění Vatry |
+| sk `store-running` | pracuje iná pahreba | pracuje iné spustenie Pahreby |
+| cs `store-running` | pracuje jiná pahreba | pracuje jiné spuštění Pahreby |
 | cs `help-guest` | ["úkol"] | ["úloha"], as everywhere else |
 
 App:
@@ -161,7 +161,7 @@ App:
 | `ask.why` | Prečo sa vás pýta / Proč se vás ptá | Dôvod otázky / Důvod dotazu |
 | `ask.effect` | Účinok / Účinek | Čo sa stane / Co se stane |
 | `ask.data` | Ktoré údaje / Která data | Aké údaje / Jaká data |
-| `ask.unknownUndo` | Vatra to nevie povedať / Vatra to neumí říct | Vatra to nevie posúdiť / Vatra to nedokáže posoudit |
+| `ask.unknownUndo` | Pahreba to nevie povedať / Pahreba to neumí říct | Pahreba to nevie posúdiť / Pahreba to nedokáže posoudit |
 | `cmd.focusBack`, `Forward` | Zameranie: späť / Zaměření: zpět | Predchádzajúce miesto, Ďalšie miesto / Předchozí místo, Další místo |
 | `pane.float` | Plávajúci / Plovoucí | Nechať plávať / Nechat plovoucí |
 | `pane.undo` | Vrátiť zatvorený / Vrátit zavřený | Vrátiť zatvorený pohľad / Vrátit zavřený pohled |
@@ -176,7 +176,7 @@ Site:
 | Where | Now | Better |
 |---|---|---|
 | sk `strings.ts` `how` | Skúšobný program hraje model (Czech verb) | Skúšobný program hrá model |
-| sk `warning.md` | Zatiaľ ho nepoužívajte ... Vatru niekto vyskúšal | Zatiaľ ju nepoužívajte ... Vatra sa skúšala |
+| sk `warning.md` | Zatiaľ ho nepoužívajte ... Pahrebu niekto vyskúšal | Zatiaľ ju nepoužívajte ... Pahreba sa skúšala |
 | cs `warning.md` | Zatím ho nepoužívejte | Zatím ji nepoužívejte |
 | sk home, docs, security | Vo výstavbe | Vo vývoji (výstavba is for buildings) |
 | cs home, docs, security | Ve výstavbě | Ve vývoji |
@@ -186,4 +186,4 @@ English, app: `notice.cannot_undo` prints "1 changes"; use the plural forms as `
 ## Not checked
 
 A real screen reader or braille display, a real model, the window program, a phone, Windows, Linux x86_64,
-the app on Linux, `vatra app` opening the browser by itself, a real Ubuntu host, a full disk.
+the app on Linux, `pahreba app` opening the browser by itself, a real Ubuntu host, a full disk.

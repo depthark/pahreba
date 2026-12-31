@@ -7,7 +7,7 @@ capabilities plus a job object, which needs no administrator rights and closes t
 no switch that turns the sandbox off. A failed probe means refusal.
 
 Commands get no terminal, no inherited file descriptors and a cleared environment. A supervisor
-kills the whole tree when Vatra dies.
+kills the whole tree when Pahreba dies.
 
 **Why.** Measured overhead on macOS is 11 to 14 ms. `sandbox-exec` is deprecated, so CI has to test it
 on every new macOS.

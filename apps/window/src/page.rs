@@ -6,8 +6,8 @@ use crate::{
 };
 
 pub const CSP: &str = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
-pub const STARTING: &str = "vatra-page://localhost/starting";
-pub const PROBLEM: &str = "vatra-page://localhost/problem";
+pub const STARTING: &str = "pahreba-page://localhost/starting";
+pub const PROBLEM: &str = "pahreba-page://localhost/problem";
 pub const RETRY: &str = "/retry";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,7 +20,7 @@ fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
-/// `None` is the page shown while `vatra` starts.
+/// `None` is the page shown while `pahreba` starts.
 #[must_use]
 pub fn html(lang: Lang, problem: Option<&Problem>) -> String {
     let t = texts(lang);
@@ -45,7 +45,7 @@ pub fn html(lang: Lang, problem: Option<&Problem>) -> String {
         }
     };
     format!(
-        "<!doctype html><html lang=\"{}\"><head><meta charset=\"utf-8\"><title>Vatra</title><style>\
+        "<!doctype html><html lang=\"{}\"><head><meta charset=\"utf-8\"><title>Pahreba</title><style>\
          :root{{color-scheme:light dark}}body{{font:1rem/1.5 system-ui,sans-serif;margin:0}}\
          main{{max-width:36rem;margin:3rem auto;padding:0 1.5rem}}blockquote{{margin:0 0 1rem;\
          padding-left:1rem;border-left:3px solid}}</style></head><body><main>{body}</main></body></html>",
