@@ -136,6 +136,18 @@ fn run(toolbox: &Toolbox, calls: Vec<(&'static str, Value)>) -> (Vec<(ApprovalRe
     (person.0, results)
 }
 
+/// Lines with `text` that the server has read. It may still be reading when a call is over, so this waits
+/// until there are as many as `wanted`, and then a moment for one too many.
+fn count(received: &Received, text: &str, wanted: usize) -> usize {
+    let now = || received.lock().unwrap().iter().filter(|line| line.contains(text)).count();
+    let start = Instant::now();
+    while now() < wanted && start.elapsed() < Duration::from_secs(20) {
+        thread::sleep(Duration::from_millis(5));
+    }
+    thread::sleep(Duration::from_millis(50));
+    now()
+}
+
 fn tool(name: &str) -> Value {
     json!({ "name": name, "inputSchema": { "type": "object" } })
 }
@@ -173,7 +185,7 @@ fn an_answer_with_two_ids_or_an_early_answer_is_no_yes() {
     assert_eq!(asked.len(), 2, "every call is asked about");
     // An answer written before its call is taken for it. The server writes both anyway, so this gains nothing.
     assert_eq!(results, ["one", "early"]);
-    assert_eq!(received.lock().unwrap().iter().filter(|line| line.contains("tools/call")).count(), 2);
+    assert_eq!(count(&received, "tools/call", 2), 2);
 }
 
 #[test]
@@ -212,8 +224,7 @@ fn requests_for_a_model_or_the_person_are_turned_down_and_counted() {
     toolbox.add(connect(running));
     let (asked, results) = run(&toolbox, vec![("x_a", json!({}))]);
     assert_eq!((asked.len(), results.as_slice()), (1, ["ok".to_owned()].as_slice()));
-    let replies = received.lock().unwrap().iter().filter(|line| line.contains("Method not found")).count();
-    assert_eq!(replies, 100);
+    assert_eq!(count(&received, "Method not found", 100), 100);
 }
 
 #[test]
