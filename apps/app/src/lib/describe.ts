@@ -49,7 +49,8 @@ export function notice(value: Notice, t: Translate): string {
   if ("provider" in value) params.provider = oneLine(value.provider);
   if ("file" in value) params.file = oneLine(value.file);
   if (value.code === "reverted" && value.kept_in) return `${t("notice.reverted", params)}. ${t("notice.kept", { folder: oneLine(value.kept_in) })}`;
-  if ("total" in value) params.total = value.total;
+  // `count` picks the plural form.
+  if ("total" in value) params.total = params.count = value.total;
   return t(`notice.${value.code}`, params);
 }
 

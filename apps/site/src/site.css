@@ -61,6 +61,13 @@ caption { text-align: left; font-weight: 600; margin-bottom: 0.35rem; }
 th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.5rem 0.45rem 0; border-bottom: 1px solid var(--line); }
 thead th { border-bottom: 2px solid var(--text); }
 .results td:nth-child(2) { font-family: var(--serif); font-size: 1.2rem; font-weight: 600; }
+/* Narrow for the size of the text: each result is read from top to bottom, not sideways. */
+@media screen and (max-width: 22rem) {
+  .results :is(table, tbody, tr, td) { display: block; }
+  .results thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .results tr { border-bottom: 1px solid var(--line); padding: 0.5rem 0; }
+  .results td { border: 0; padding: 0; }
+}
 
 dt { margin-top: 0.75rem; }
 dd { margin: 0.1rem 0 0; }

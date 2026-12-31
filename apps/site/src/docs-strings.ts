@@ -37,7 +37,7 @@ const en = {
 export type DocStrings = typeof en;
 
 const sk: DocStrings = {
-  lead: "Ako sa Vatra používa v podobe, v akej je dnes v repozitári. Je vo výstavbe.",
+  lead: "Ako sa Vatra používa v podobe, v akej je dnes v repozitári. Je vo vývoji.",
   commands: "Príkazy",
   commandsNote: "Tieto riadky sú pomoc samotného programu.",
   oneTask: "Ako zadať úlohu",
@@ -71,7 +71,7 @@ const sk: DocStrings = {
 };
 
 const cs: DocStrings = {
-  lead: "Jak se Vatra používá v podobě, v jaké je dnes v repozitáři. Je ve výstavbě.",
+  lead: "Jak se Vatra používá v podobě, v jaké je dnes v repozitáři. Je ve vývoji.",
   commands: "Příkazy",
   commandsNote: "Tyto řádky jsou nápověda samotného programu.",
   oneTask: "Jak zadat úlohu",
