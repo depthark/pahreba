@@ -19,7 +19,7 @@ use crate::{
     proxy::{Dialer, Proxy},
     scan::Found,
     supervisor::Job,
-    unix::{View, proxy_env, shell},
+    unix::{GUEST_CONNECTIONS, Start, View, proxy_env},
 };
 
 const TOOLS: &[&str] = &["/usr/bin/bwrap", "/bin/bwrap", "/usr/local/bin/bwrap"];
@@ -120,7 +120,8 @@ fn mounts(view: &View) -> Result<Mounts, Refusal> {
     found.scan(&view.workspace, true)?;
     found.scan(&view.scratch, true)?;
     let mut toolchains = Found::default();
-    for folder in &view.read_only {
+    // A guest's program is a single file, which has nothing to look through.
+    for folder in view.read_only.iter().filter(|path| path.is_dir()) {
         toolchains.scan(folder, false)?;
     }
 
@@ -131,6 +132,10 @@ fn mounts(view: &View) -> Result<Mounts, Refusal> {
     mounts.add(&[&"--unshare-cgroup-try", &"--die-with-parent", &"--new-session", &"--cap-drop", &"ALL"]);
     system_folders(&mut mounts);
     mounts.add(&[&"--proc", &"/proc", &"--dev", &"/dev", &"--tmpfs", &"/tmp"]);
+    // Before the read-only folders, which may lie inside a settings folder and must stay so.
+    for folder in &view.settings {
+        mounts.add(&[&"--bind", folder, folder]);
+    }
     for folder in &view.read_only {
         mounts.read_only(folder);
     }
@@ -170,6 +175,9 @@ pub(crate) fn prepare(
             let socket = files.path().join("proxy");
             let proxy = Proxy::unix(hosts, dialer, &socket)
                 .map_err(|error| Refusal::Setup(format!("the proxy did not start: {error}")))?;
+            if matches!(view.start, Start::Program { .. }) {
+                proxy.allow(GUEST_CONNECTIONS);
+            }
             mounts.add(&[&"--ro-bind", &socket, &PROXY]);
             env = proxy_env(&env, PORT);
             Some(proxy)
@@ -185,27 +193,31 @@ pub(crate) fn prepare(
         return Err(Refusal::Setup("there are too many secret files to hide".to_owned()));
     }
 
-    let mut args: Vec<OsString> = ["--args", "0", "--", HELPER, HELPER_FLAG, "inner"].map(OsString::from).into();
+    let interactive = matches!(view.start, Start::Program { .. });
+    // The supervisor of a guest adds `--args` with a descriptor of its own.
+    let mut args: Vec<OsString> = if interactive { Vec::new() } else { ["--args", "0"].map(OsString::from).into() };
+    args.extend(["--", HELPER, HELPER_FLAG, "inner"].map(OsString::from));
     if proxy.is_some() {
         args.push("--bridge".into());
     }
     for folder in &view.read_only {
         args.extend(["--ro".into(), folder.into()]);
     }
-    for folder in [&view.workspace, &view.scratch] {
+    for folder in [&view.workspace, &view.scratch].into_iter().chain(&view.settings) {
         args.extend(["--rw".into(), folder.into()]);
     }
     args.push("--".into());
-    args.extend(shell(&view.command));
+    args.extend(view.start.argv());
 
     let input = mounts.args.iter().flat_map(|arg| arg.as_bytes().iter().copied().chain([0])).collect();
     let job = Job {
         program,
         args,
         input,
+        interactive,
         env: Vec::new(),
         cwd: view.cwd.clone(),
-        wall_ms: u64::try_from(view.wall.as_millis()).unwrap_or(u64::MAX),
+        wall_ms: view.wall_ms(),
         marker: String::new(),
         placeholders: mounts.placeholders,
     };

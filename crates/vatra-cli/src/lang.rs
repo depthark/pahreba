@@ -132,6 +132,7 @@ impl Lang {
             Reason::NetworkAccess => "reason-network-access",
             Reason::AddressNotFromUser => "reason-address-not-from-user",
             Reason::SendsData => "reason-sends-data",
+            Reason::StartsGuest => "reason-starts-guest",
         })
     }
 

@@ -173,6 +173,15 @@ impl Agent {
             }
             #[cfg(unix)]
             "probe" => self.say(&super::rig::probe()),
+            #[cfg(unix)]
+            "try" => self.say(&super::rig::attempts(first)),
+            #[cfg(unix)]
+            "storm" => self.say(&super::rig::storm()),
+            #[cfg(unix)]
+            "daemon" => {
+                daemon();
+                self.say("daemon started");
+            }
             _ => self.say("?"),
         }
         Some("end_turn")
@@ -252,6 +261,20 @@ impl Agent {
         }
         true
     }
+}
+
+/// Leaves the process group, as a daemon does, and keeps writing to `beat` in the folder.
+#[cfg(unix)]
+fn daemon() {
+    use std::os::unix::process::CommandExt;
+    let beat = "i=0; while :; do i=$((i+1)); echo $i > beat; sleep 0.02; done";
+    let _ = Command::new("/bin/sh")
+        .args(["-c", beat])
+        .process_group(0)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
 }
 
 pub fn run(flags: &[String]) {

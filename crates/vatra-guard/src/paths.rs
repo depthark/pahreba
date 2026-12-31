@@ -335,7 +335,7 @@ pub fn runs_later(path: &str) -> bool {
         })
 }
 
-fn parts(path: &str, cut_streams: bool) -> Vec<String> {
+pub(crate) fn parts(path: &str, cut_streams: bool) -> Vec<String> {
     path.split(['/', '\\'])
         .filter_map(|raw| {
             let mut name = fold(raw);

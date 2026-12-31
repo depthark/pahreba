@@ -4,6 +4,9 @@
 //! `sandbox-exec` or `bwrap` -> `/bin/sh`. The supervisor kills the whole tree when the command
 //! ends, when it is stopped and when `vatra` dies. On Windows every command is refused.
 //!
+//! A guest agent runs the same way with its input and output open, without a wall clock, and with
+//! its own settings folders (`Sandbox::spawn`, see `vatra-guests/SANDBOX.md`).
+//!
 //! # What the sandbox cannot prevent
 //!
 //! The core has to compare the workspace after each run (decision 0005):

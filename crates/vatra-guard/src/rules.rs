@@ -7,6 +7,7 @@ use vatra_contracts::{
 };
 
 use crate::{
+    guest::check_settings,
     paths::{classify, stricter},
     permit::{Pending, Permit, Verdict},
 };
@@ -68,6 +69,9 @@ fn rule(context: &Context<'_>, effect: &Effect) -> Rule {
             if from_user || !context.label.is_tainted() { Rule::Allow } else { Rule::Ask(Reason::AddressNotFromUser) }
         }
         Effect::Send { .. } => Rule::Ask(Reason::SendsData),
+        Effect::StartGuest { agent, program, folder, settings, hosts } => {
+            start_guest(agent, program, folder, settings, hosts)
+        }
         Effect::Unknown { .. } => Rule::Deny(DenyReason::UnknownTool),
     }
 }
@@ -161,6 +165,43 @@ fn run(context: &Context<'_>, cwd: &Target, net: &NetRequest, undoable: bool) ->
         }
         NetRequest::Hosts(_) => Rule::Ask(Reason::NetworkAccess),
     }
+}
+
+/// Never allowed without a person: the guest has its own loop, so Vatra cannot judge what it does.
+fn start_guest(agent: &str, program: &str, folder: &Target, settings: &[String], hosts: &[String]) -> Rule {
+    if folder.root != Root::Workspace {
+        return Rule::Deny(DenyReason::WriteOutside);
+    }
+    match class_of(folder) {
+        Some(PathClass::Ordinary | PathClass::StartsByItself) => {}
+        Some(PathClass::Secret) => return Rule::Deny(DenyReason::SecretFile),
+        Some(PathClass::Control) => return Rule::Deny(DenyReason::ControlFile),
+        None => return Rule::Deny(DenyReason::BadTarget),
+    }
+    // The workspace itself, not a folder inside it: that is what the person was told.
+    if !folder.shown.is_empty() || !folder.path.has_root() {
+        return Rule::Deny(DenyReason::BadTarget);
+    }
+    let plain = |text: &str| !text.is_empty() && !text.chars().any(char::is_control);
+    let program_path = std::path::Path::new(program);
+    // A project must not bring its own "agent".
+    if !plain(agent) || !plain(program) || !program_path.has_root() || program_path.starts_with(&folder.path) {
+        return Rule::Deny(DenyReason::BadTarget);
+    }
+    if program.split(['/', '\\']).any(|part| part == "..") {
+        return Rule::Deny(DenyReason::BadTarget);
+    }
+    if classify(program) == PathClass::Secret {
+        return Rule::Deny(DenyReason::SecretFile);
+    }
+    if let Some(reason) = settings.iter().find_map(|folder| check_settings(folder).err()) {
+        return Rule::Deny(reason);
+    }
+    // No host at all means no network.
+    if !hosts.iter().all(|host| is_host(host)) {
+        return Rule::Deny(DenyReason::BadHost);
+    }
+    Rule::Ask(Reason::StartsGuest)
 }
 
 /// `http` or `https` without a user name or password. `file:` would read around the path rules.
