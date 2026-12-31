@@ -8,6 +8,7 @@ const allowed: Record<string, string[]> = {
   "packages/client": ["@vatra/protocol"],
   "packages/ui": [],
   "apps/app": ["@vatra/protocol", "@vatra/client", "@vatra/ui"],
+  "apps/site": ["@vatra/ui"],
 };
 const root = resolve(import.meta.dir, "../..");
 const problems: string[] = [];
