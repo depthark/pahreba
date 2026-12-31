@@ -5,5 +5,7 @@ export default defineConfig({
   testDir: "e2e-real",
   timeout: 60_000,
   workers: 1,
+  // Real processes on a slow computer.
+  expect: { timeout: 20_000 },
   use: { ...devices["Desktop Chrome"], channel: "chrome", locale: "en-US" },
 });

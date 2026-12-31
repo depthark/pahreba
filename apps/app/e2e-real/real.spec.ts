@@ -138,6 +138,10 @@ test("a shell and another agent from the browser", async ({ page }) => {
     await expect.poll(() => vatra("sessions")).toContain("pi: finished");
     expect(existsSync(join(work, "started"))).toBe(false);
     expect(vatra("sessions")).toContain("shell: ");
+  } catch (error) {
+    // Which session is there, and what does it say? Shown only when something went wrong.
+    console.log(vatra("sessions"), await page.locator("body").innerText());
+    throw error;
   } finally {
     over();
   }
