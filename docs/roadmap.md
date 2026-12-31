@@ -4,9 +4,11 @@ No dates. A release is published only when it and the ones before it have passed
 start earlier: on 2026-12-30 the owner asked to go on with the next releases at once. The feature map with details is in
 [design/host-and-clients.md](design/host-and-clients.md).
 
-Built so far on 2026-12-31: all of 0.2 and 0.3 without the API for scripts, and from 0.4 and 0.5 the app in
-the browser, the window for macOS, the website and pairing of devices. None of it is released: the gates below
-are open.
+Built so far on 2026-12-31: from 0.2 and 0.3 sessions, worktrees, terminals and guest agents; from 0.4 and 0.5
+the app in the browser, the window for macOS, the website and pairing of devices. Still missing from 0.2 and
+0.3: project instructions, skills, prompt templates and MCP servers for Vatra's own agent, search in the
+history, branches and export of a conversation, sub-agents and the API for scripts. None of it is released: the
+gates below are open.
 
 | Release | What a person gets | Gate |
 |---|---|---|

@@ -70,6 +70,7 @@ with memory, a clean session may no longer fetch any address without asking.
 | The app: `vatra app`, `pair`, `devices` | works; `bun run check`, and `bun run e2e:real` against the real program |
 | Window (`apps/window`, Tauri, its own Cargo workspace) | works on macOS; `bun apps/window/check/real.ts`. Not signed, Linux and Windows not built |
 | Website (`apps/site`) | built and checked with `bun run site:check`; publishing needs the owner |
+| Project instructions, skills, prompt templates, MCP servers, branches and export of a conversation, sub-agents, search in history, API for scripts | not started |
 | Other computers, extensions, schedules, QR code for pairing | not started |
 
 Local checks for other systems: `scripts/check-linux.sh` (tests) and `scripts/check-windows.sh` (compiles and
