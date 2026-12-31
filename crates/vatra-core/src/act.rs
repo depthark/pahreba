@@ -288,10 +288,8 @@ impl Agent<'_> {
             .filter_map(|payload| serde_json::from_slice::<ChangeSet>(payload).ok())
             .any(|set| set.intent_seq == seq);
         // The command may have changed forbidden files before Vatra stopped.
-        if !checked {
-            if let Some(snapshot) = state.journal.snapshot(seq).map_err(|error| error.to_string())? {
-                look(state, &snapshot)?;
-            }
+        if !checked && let Some(snapshot) = state.journal.snapshot(seq).map_err(|error| error.to_string())? {
+            look(state, &snapshot)?;
         }
         let text = "Vatra stopped while this was running, so its result is unknown. It was not run again.";
         state.notice(Notice::UnknownResult);

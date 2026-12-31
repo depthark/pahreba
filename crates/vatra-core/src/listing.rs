@@ -62,7 +62,7 @@ pub(crate) fn pack(snapshot: &Snapshot) -> serde_json::Result<(Listed, Vec<Part>
     let mut held: Vec<(&String, &Node)> = Vec::new();
     for (path, node) in &snapshot.tree.nodes {
         held.push((path, node));
-        if hash(path.as_bytes())[0] % PART == 0 {
+        if hash(path.as_bytes())[0].is_multiple_of(PART) {
             parts.push(part(&std::mem::take(&mut held))?);
         }
     }
