@@ -1,6 +1,7 @@
 import type { Start } from "@vatra/protocol";
 import { Button, Field, oneLine, visible } from "@vatra/ui";
 import { useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useApp, useSnapshot } from "../state/context.ts";
 
 const AGENTS = { claude: "Claude Code", codex: "Codex", pi: "Pi", opencode: "opencode", gemini: "Gemini CLI" } as const;
@@ -34,7 +35,8 @@ export function NewSession() {
         if (reply.result !== "folders") return;
         setFolders(reply.folders);
         // Never into a field that the person is in: what they paste would be joined to it.
-        if (document.activeElement !== folderField.current) setFolder((current) => current || (reply.folders[0] ?? ""));
+        // Written at once: a later write could come after they entered it.
+        if (document.activeElement !== folderField.current) flushSync(() => setFolder((current) => current || (reply.folders[0] ?? "")));
       },
       // Without the suggestions the folder is typed.
       () => {},
