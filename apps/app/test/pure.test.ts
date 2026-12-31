@@ -3,7 +3,7 @@ import type { ApprovalRequest, Effect } from "@vatra/protocol";
 import { seeds, sendQuestion, runQuestion } from "../../../packages/client/fake/seed.ts";
 import { diff } from "../../../packages/client/fake/seed.ts";
 import { languages, translator } from "../src/i18n/index.ts";
-import { allowKey, where } from "../src/lib/describe.ts";
+import { allowKey, notice, where } from "../src/lib/describe.ts";
 import { parseDiff } from "../src/lib/diff.ts";
 import { timeline } from "../src/lib/timeline.ts";
 import { initial, leaves, place, reduce, restore, type Action, type Layout } from "../src/state/layout.ts";
@@ -31,6 +31,14 @@ describe("languages", () => {
     const sk = translator("sk");
     expect([1, 3, 5].map((count) => sk("steps.count", { count }))).toEqual(["1 krok", "3 kroky", "5 krokov"]);
     expect(translator("en")("effect.read", { what: "{added}" })).toBe("Read {added}");
+  });
+
+  test("changes that cannot be undone are counted in the plural of the language", () => {
+    const said = (language: "en" | "sk" | "cs", total: number) => notice({ code: "cannot_undo", files: ["a"], total }, translator(language));
+    expect(said("en", 1)).toBe("1 change cannot be undone, for example: a");
+    expect(said("en", 2)).toBe("2 changes cannot be undone, for example: a");
+    expect([1, 3, 5].map((total) => said("sk", total).split(",")[0])).toEqual(["1 zmena sa nedá vrátiť", "3 zmeny sa nedajú vrátiť", "5 zmien sa nedá vrátiť"]);
+    expect([1, 3, 5].map((total) => said("cs", total).split(",")[0])).toEqual(["1 změnu nelze vrátit", "3 změny nelze vrátit", "5 změn nelze vrátit"]);
   });
 });
 

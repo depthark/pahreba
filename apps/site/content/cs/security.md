@@ -1,7 +1,7 @@
 <!-- source-sha256: bfbcbdc4b1ea6e24 -->
 # Bezpečnost
 
-Vatra 0.1 je ve výstavbě. Zatím ji nepoužívejte s daty, na kterých vám záleží.
+Vatra 0.1 je ve vývoji. Zatím ji nepoužívejte s daty, na kterých vám záleží.
 
 ## Co Vatra slibuje
 

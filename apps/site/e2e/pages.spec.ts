@@ -34,6 +34,20 @@ for (const { lang, path } of paths) {
   });
 }
 
+test("text at 200 % makes no page scroll sideways", async ({ page }) => {
+  // The browser's own default size, not zoom, so that rem and media queries follow.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Page.enable");
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  const wide: string[] = [];
+  for (const { path } of paths) {
+    await page.goto(path);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (over > 0) wide.push(`${path} by ${over} px`);
+  }
+  expect(wide).toEqual([]);
+});
+
 /** Texts of the picture that are wider than their place. Runs in the page. */
 function crowded(): string[] {
   return [...document.querySelectorAll<SVGTextElement>(".picture text")].flatMap((text) => {

@@ -6,6 +6,10 @@ import { useApp, useSnapshot } from "../state/context.ts";
 
 export type Pending = { session: string; ask: number; question: Question; at: number };
 
+/** Questions answered from this window: their going away is no news to the person. */
+export const answeredHere = new Set<string>();
+export const pendingKey = (p: { session: string; ask: number }) => `${p.session}/${p.ask}`;
+
 const KNOWN: Effect["effect"][] = ["read", "search", "edit", "run", "fetch", "send", "unknown", "start_guest"];
 const ARM_MS = 500;
 
@@ -143,20 +147,35 @@ function Card({ pending, armed }: { pending: Pending; armed: boolean }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: these two are the reasons to forget
   useEffect(() => setNote(null), [status.kind, refused]);
 
-  // When the card goes away while focus is in it, focus stays in the list.
+  // When the card goes away while focus is in it, focus goes to the next question, or to the heading
+  // of the view when none is left. Looked up after React is done: more than one card may go.
   useLayoutEffect(() => {
     const node = ref.current;
     return () => {
-      if (node?.contains(document.activeElement)) node.parentElement?.focus();
+      const list = node?.parentElement;
+      if (!node || !list || !node.contains(document.activeElement)) return;
+      const at = [...list.querySelectorAll(":scope > .approval")].indexOf(node);
+      const pane = list.closest("[data-pane]");
+      queueMicrotask(() => {
+        if (!list.isConnected) return;
+        const cards = list.querySelectorAll<HTMLElement>(":scope > .approval [data-question]");
+        const heading = cards[Math.min(at, cards.length - 1)] ?? (pane ?? document).querySelector<HTMLElement>(pane ? "[data-heading]" : ".phone h1");
+        heading?.focus();
+      });
     };
   }, []);
 
   const answer = (value: "approved" | "refused") => {
     if (waiting) return;
-    setNote(client.send(session, { type: "answer", ask, answer: value }) ? "sent" : "failed");
+    const sent = client.send(session, { type: "answer", ask, answer: value });
+    if (sent) answeredHere.add(pendingKey(pending));
+    setNote(sent ? "sent" : "failed");
   };
+  // Two waiting questions have two "Refuse" buttons: a reader hears which is which.
   const button = (value: "approved" | "refused", label: string) => (
     <Button
+      aria-label={value === "refused" ? `${label}: ${oneLine(name)}` : undefined}
+      aria-describedby={value === "approved" ? titleId : undefined}
       look={value === "approved" ? "primary" : "plain"}
       aria-disabled={waiting}
       onClick={() => answer(value)}
@@ -169,7 +188,7 @@ function Card({ pending, armed }: { pending: Pending; armed: boolean }) {
 
   return (
     <section ref={ref} className="approval" aria-labelledby={titleId}>
-      <Heading id={titleId}>
+      <Heading id={titleId} data-question tabIndex={-1}>
         {t("ask.title")}: <Foreign text={name} />
       </Heading>
       <Button look="quiet" onClick={() => show({ kind: "session", session })}>
@@ -195,13 +214,13 @@ export function ApprovalStack({ session, className = "" }: { session?: string; c
   const { t } = useApp();
   const pending = usePending(session);
   const list = useRef<HTMLDivElement>(null);
-  const armed = useArmed(pending.map((p) => `${p.session}/${p.ask}`).join(), list);
+  const armed = useArmed(pending.map(pendingKey).join(), list);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields; this group receives focus
     <div ref={list} className={`stack ${pending.length ? "" : "stack-empty"} ${className}`} tabIndex={-1} role="group" aria-label={t("nav.approvals")}>
       {!session && pending.length === 0 && <p>{t("ask.none")}</p>}
       {pending.map((p) => (
-        <Card key={`${p.session}/${p.ask}`} pending={p} armed={armed} />
+        <Card key={pendingKey(p)} pending={p} armed={armed} />
       ))}
     </div>
   );

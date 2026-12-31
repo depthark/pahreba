@@ -9,7 +9,7 @@ import { readSettings, themes } from "./state/settings.ts";
 import { codeInAddress, pair, store, TOKEN } from "./state/pairing.ts";
 import { chord, type Command, commandFor, commands, reachesTerminal } from "./state/shortcuts.ts";
 import { Announcer, useSaid } from "./views/Announcer.tsx";
-import { usePending } from "./views/Approvals.tsx";
+import { answeredHere, pendingKey, usePending } from "./views/Approvals.tsx";
 import { ContentView, title } from "./views/Content.tsx";
 import { Enter } from "./views/Enter.tsx";
 import { type Action, Palette, ShortcutsDialog } from "./views/Palette.tsx";
@@ -28,7 +28,7 @@ export function App() {
   // `null` is the list, which only the phone shows as a screen of its own.
   const [screen, setScreen] = useState<Content | null>(null);
   const [polite, announce] = useSaid();
-  const [urgent, alarm] = useSaid();
+  const [urgent, alarm, silence] = useSaid();
   const t = useMemo(() => translator(settings.language), [settings.language]);
   const show = useCallback((content: Content) => (phone ? setScreen(content) : dispatch({ type: "show", content })), [phone]);
 
@@ -73,6 +73,7 @@ export function App() {
         settings={settings}
         setSettings={setSettings}
         alarm={alarm}
+        silence={silence}
       />
       <Announcer polite={polite} urgent={urgent} />
     </AppContext.Provider>
@@ -86,10 +87,11 @@ type ShellProps = {
   setScreen: (screen: Content | null) => void;
   settings: ReturnType<typeof readSettings>;
   setSettings: (change: (old: ReturnType<typeof readSettings>) => ReturnType<typeof readSettings>) => void;
-  alarm: (text: string) => void;
+  alarm: (text: string, key: string) => void;
+  silence: (key: string) => void;
 };
 
-function Shell({ layout, dispatch, screen, setScreen, settings, setSettings, alarm }: ShellProps) {
+function Shell({ layout, dispatch, screen, setScreen, settings, setSettings, alarm, silence }: ShellProps) {
   const app = useApp();
   const { client, t, phone, show, announce } = app;
   const { status, sessions } = useSnapshot(client);
@@ -109,16 +111,25 @@ function Shell({ layout, dispatch, screen, setScreen, settings, setSettings, ala
     if (status.kind === "not_paired") store.removeItem(TOKEN);
   }, [status.kind]);
 
-  const announced = useRef(new Set<string>());
+  // Open questions that were announced, with the session they belong to.
+  const announced = useRef(new Map<string, string>());
   useEffect(() => {
-    for (const p of pending) {
-      const key = `${p.session}/${p.ask}`;
-      if (announced.current.has(key)) continue;
-      announced.current.add(key);
-      const name = oneLine(client.getSnapshot().sessions.find((s) => s.id === p.session)?.name ?? p.session);
-      alarm(t("say.ask", { name, what: asked(p.question, t) }));
+    const nameOf = (session: string) => oneLine(client.getSnapshot().sessions.find((s) => s.id === session)?.name ?? session);
+    const open = new Set(pending.map(pendingKey));
+    for (const [key, session] of announced.current) {
+      if (open.has(key)) continue;
+      announced.current.delete(key);
+      silence(key);
+      // Leaving the app empties the list too; only a connected window has news.
+      if (!answeredHere.delete(key) && client.getSnapshot().status.kind === "open") announce(t("say.closed", { name: nameOf(session) }));
     }
-  }, [pending, client, t, alarm]);
+    for (const p of pending) {
+      const key = pendingKey(p);
+      if (announced.current.has(key)) continue;
+      announced.current.set(key, p.session);
+      alarm(t("say.ask", { name: nameOf(p.session), what: asked(p.question, t) }), key);
+    }
+  }, [pending, client, t, alarm, silence, announce]);
 
   useEffect(
     () =>

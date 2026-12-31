@@ -70,11 +70,13 @@
 
   .list > input { width: calc(100% - 1rem); margin: 0.5rem; }
   .list h2 { padding: 0.5rem 0.75rem 0.15rem; color: var(--dim); font-size: 0.8125rem; }
-  .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.5rem; width: 100%; text-align: left; padding: 0.35rem 0.75rem; border-left: 3px solid transparent; cursor: pointer; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; width: 100%; text-align: left; padding: 0.35rem 0.75rem; border-left: 3px solid transparent; cursor: pointer; }
   .row:hover { background: var(--raised); }
   .row[aria-current="true"] { border-left-color: var(--accent); background: var(--raised); }
-  .row-name { font-size: 0.875rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row-detail { grid-column: 1 / -1; color: var(--dim); font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Names and states wrap: at a large text size a cut name says nothing. */
+  .row-name { flex: 1 1 8rem; min-width: 0; font-size: 0.875rem; font-weight: 500; overflow-wrap: anywhere; }
+  .row .state { white-space: normal; }
+  .row-detail { flex-basis: 100%; min-width: 0; color: var(--dim); font-size: 0.75rem; overflow-wrap: anywhere; }
 
   .tabbar { display: flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0.5rem 0; border-bottom: 1px solid var(--line); background: var(--surface); }
   .tabbar [role="tablist"] { display: flex; min-width: 0; overflow-x: auto; align-self: flex-end; }
@@ -94,12 +96,13 @@
   .divider-column { height: 9px; margin-top: -5px; cursor: row-resize; }
   .divider:hover, .divider:focus-visible { background: color-mix(in srgb, var(--accent) 50%, transparent); }
 
-  .session { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .session { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
+  .session > :is(.meta, .banner, p) { flex-shrink: 0; }
   .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; padding: 0.35rem 0.75rem; font-size: 0.8125rem; color: var(--dim); border-bottom: 1px solid var(--line); }
   .meta .state { color: var(--text); }
   .meta .state-blocked { color: var(--accent); }
   .banner { padding: 0.35rem 0.75rem; font-size: 0.8125rem; font-weight: 600; border-left: 3px solid var(--accent); background: var(--surface); }
-  .history { flex: 1; min-height: 6rem; overflow: auto; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  .history { flex: 1 0 auto; height: 0; min-height: min(6rem, 45dvh); overflow: auto; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; }
   .history > * { flex-shrink: 0; max-width: 46rem; }
   .who { font-size: 0.75rem; font-weight: 700; color: var(--dim); }
   .said { border-left: 3px solid var(--line-strong); padding-left: 0.6rem; }
@@ -118,9 +121,16 @@
   .approval { border-top: 2px solid var(--accent); padding: 0.6rem 0.75rem 0.75rem; background: var(--surface); }
   .approval + .approval { margin-top: 0.5rem; }
   .approval :is(h2, h3) { font-size: 0.95rem; }
+  /* Focus is put here when a question closes; it must be seen. */
+  .approval :is(h2, h3):focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .approval > .btn-quiet { padding-inline: 0; color: var(--dim); text-decoration: underline; white-space: normal; text-align: left; }
   .facts { display: grid; grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr); gap: 0.2rem 0.75rem; font-size: 0.875rem; margin-top: 0.25rem; }
   .facts dt { color: var(--dim); }
+  /* Narrow for the size of the text: the answer goes under its question, not out of sight. */
+  @media (max-width: 22rem) {
+    .facts { grid-template-columns: minmax(0, 1fr); }
+    .facts dd { margin-bottom: 0.4rem; }
+  }
   .facts dd .foreign-block { background: var(--raised); border: 1px solid var(--line); border-radius: 0.25rem; padding: 0.35rem 0.5rem; }
   .preview figcaption { font-size: 0.75rem; font-weight: 700; }
 
@@ -138,7 +148,7 @@
   .diff td { padding: 0 0.4rem; vertical-align: top; }
   .diff td.number { width: 2.75rem; text-align: right; color: var(--text); font-family: var(--mono); user-select: none; }
   .diff td.sign { width: 1rem; font-family: var(--mono); font-weight: 700; }
-  .line { width: 100%; text-align: right; font: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .line { display: block; width: 100%; min-height: max(24px, 1.5rem); text-align: right; font: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
   .line-added { background: var(--added); }
   .line-removed { background: var(--removed); }
   .note-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0.4rem 0; font-family: var(--font); }
@@ -155,23 +165,35 @@
   .dialog[open] { display: flex; flex-direction: column; gap: 0.6rem; }
   .dialog::backdrop { background: rgb(0 0 0 / 0.5); }
   .options { overflow: auto; min-height: 0; }
-  .options [role="option"] { display: flex; justify-content: space-between; gap: 1rem; padding: 0.3rem 0.5rem; cursor: pointer; font-size: 0.875rem; }
+  .options [role="option"] { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; overflow-wrap: anywhere; padding: 0.3rem 0.5rem; cursor: pointer; font-size: 0.875rem; }
   .options [aria-selected="true"] { background: var(--surface); box-shadow: inset 3px 0 var(--accent); }
   .keys { overflow: auto; min-height: 0; font-size: 0.875rem; }
-  .keys li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.75rem; align-items: center; padding: 0.15rem 0; }
+  .keys li { display: flex; flex-wrap: wrap; gap: 0 0.75rem; align-items: center; justify-content: flex-end; padding: 0.15rem 0; }
+  .keys li > :first-child { flex: 1 1 12rem; min-width: 0; }
 
   /* Phone: one screen at a time and targets for a thumb. */
   .phone { display: flex; flex-direction: column; height: 100dvh; }
-  .phone > header { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--line); background: var(--surface); }
-  .phone > header h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .phone > header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--line); background: var(--surface); }
+  .phone > header h1 { min-width: 0; overflow-wrap: anywhere; }
   .phone > .connection { padding: 0.15rem 0.75rem; }
   .phone > main { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
-  .phone > nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25rem; padding: 0.35rem 0.35rem calc(0.35rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
+  .phone > nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
   .phone .btn, .phone .row, .phone input:not([type="checkbox"], [type="radio"]), .phone select, .phone summary, .phone .check { min-height: 2.75rem; }
-  .phone > nav .btn { white-space: normal; line-height: 1.2; padding-inline: 0.25rem; }
+  /* Four in a row, or two rows when the words are large. Spacing in px, so that it is the words that grow. */
+  .phone > nav .btn { flex: 1 1 4.5rem; max-width: 100%; min-height: max(44px, 2rem); white-space: normal; line-height: 1.2; padding: 2px; }
   .phone .answers .btn { flex: 1; }
-  .phone .session:has(.approval) .history { min-height: 0; flex: 0 1 auto; max-height: 25%; }
+  .phone .history { min-height: min(12rem, 45dvh); }
+  .phone .session:has(.approval) .history { height: auto; min-height: 0; flex: 0 1 auto; max-height: 25%; }
   .phone .session:has(.approval) .stack { flex: 1; max-height: none; }
   /* The decision needs the whole screen; the message box comes back after it. */
   .phone .session:has(.approval) .composer { display: none; }
+
+  /* Little height for the size of the text (large text, a phone on its side): the screen scrolls as a
+     whole and only the bar stays, so that no part is squeezed into a strip. */
+  @media (max-height: 30rem) {
+    html:has(.phone) { scroll-padding-bottom: 6rem; }
+    .phone { height: auto; min-height: 100dvh; }
+    .phone > main, .phone .session { flex: 1 0 auto; overflow: visible; }
+    .phone > nav { position: sticky; bottom: 0; z-index: 1; }
+  }
 }
