@@ -3090,6 +3090,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.27",
  "vatra-contracts",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

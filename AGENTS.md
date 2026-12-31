@@ -49,7 +49,7 @@ scripts/check-linux.sh; scripts/check-windows.sh   # other systems, in Docker
 ## Conventions
 
 - Small functions, no abstraction without a second user. Comments say why.
-- `unsafe` only in `vatra-sandbox`, in the system calls of `vatra-host`, in the processes of `vatra-terminal` and in terminal code of `vatra-cli`, each with a `SAFETY` comment.
+- `unsafe` only in `vatra-sandbox`, in the system calls of `vatra-host` (`sys.rs`, `sys_windows.rs`), in the processes of `vatra-terminal` and in terminal code of `vatra-cli`, each with a `SAFETY` comment.
 - No `unwrap`, `expect` or `panic!` outside tests.
 - Commits, code and documentation in English. Plain words, no long dashes. Texts for users are short
   and say what happened and what to do next.

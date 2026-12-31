@@ -17,6 +17,8 @@ mod server;
 mod store;
 #[cfg(unix)]
 mod sys;
+#[cfg(windows)]
+mod sys_windows;
 
 pub use client::{Connection, Sender, Watcher, connect, detach, find, remove, start, start_again, watch};
 pub use server::{Options, serve, serve_again};

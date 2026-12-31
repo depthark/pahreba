@@ -221,10 +221,7 @@ pub fn detach(command: &mut Command) {
     #[cfg(unix)]
     crate::sys::detach(command);
     #[cfg(windows)]
-    {
-        // DETACHED_PROCESS and CREATE_NEW_PROCESS_GROUP: no console, no Ctrl+C from ours.
-        std::os::windows::process::CommandExt::creation_flags(command, 0x0000_0008 | 0x0000_0200);
-    }
+    crate::sys_windows::detach(command);
 }
 
 /// The end of what a session wrote before it could say anything properly.

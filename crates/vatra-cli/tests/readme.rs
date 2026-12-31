@@ -1,9 +1,22 @@
 //! The commands in the README work as they are written there.
 #![allow(clippy::unwrap_used, clippy::panic, reason = "a failed step must fail the test")]
 
-use std::{fs, path::Path, process::Command};
+use std::{
+    fs,
+    path::Path,
+    process::{Command, Output},
+    sync::mpsc,
+    time::Duration,
+};
 
 use vatra_evals::fake_server::{FakeServer, Turn};
+
+/// The output of a command, or `None` when somebody still holds its output open after a minute.
+fn output(mut command: Command) -> Option<Output> {
+    let (done, wait) = mpsc::channel();
+    std::thread::spawn(move || done.send(command.output().unwrap()));
+    wait.recv_timeout(Duration::from_secs(60)).ok()
+}
 
 #[test]
 fn the_commands_in_the_readme_work() {
@@ -29,15 +42,15 @@ fn the_commands_in_the_readme_work() {
         for (index, part) in line.trim_start_matches("vatra ").split('"').enumerate() {
             if index % 2 == 1 { args.push(part) } else { args.extend(part.split_whitespace()) }
         }
-        let out = Command::new(env!("CARGO_BIN_EXE_vatra"))
+        let mut command = Command::new(env!("CARGO_BIN_EXE_vatra"));
+        command
             .args(["--port", &server.port.to_string()])
             .args(args)
             .current_dir(work.path())
             .env("HOME", home.path())
             .env("USERPROFILE", home.path())
-            .env("VATRA_LANG", "en")
-            .output()
-            .unwrap();
+            .env("VATRA_LANG", "en");
+        let out = output(command).unwrap_or_else(|| panic!("{line}: does not end"));
         let said = String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
         // Windows refuses commands, and the checkup says so.
         let known = cfg!(windows) && line.contains("doctor") && said.contains("commands cannot be isolated");
