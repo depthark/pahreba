@@ -6,7 +6,7 @@
 
 use std::{
     fs::{self, File},
-    io::Read,
+    io::{self, Read},
     path::{Component, Path, PathBuf},
 };
 
@@ -95,7 +95,7 @@ impl Root {
 
     /// Opens a resolved path. A link put in the way since then makes it fail.
     #[cfg(unix)]
-    fn open(&self, inside: &Path) -> Result<File, GatewayError> {
+    pub fn open(&self, inside: &Path) -> Result<File, GatewayError> {
         use rustix::fs::{Mode, OFlags, open, openat};
         // NONBLOCK, so that a pipe in the folder cannot hold us.
         let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC | OFlags::NONBLOCK;
@@ -109,7 +109,7 @@ impl Root {
 
     /// UNVERIFIED: without the step by step opening, a folder swapped for a link just now is followed.
     #[cfg(windows)]
-    fn open(&self, inside: &Path) -> Result<File, GatewayError> {
+    pub fn open(&self, inside: &Path) -> Result<File, GatewayError> {
         if !inside.components().all(|part| matches!(part, Component::Normal(_))) {
             return Err(GatewayError::NotAllowed);
         }
@@ -124,8 +124,7 @@ impl Root {
             return Err(GatewayError::Failed);
         }
         // A second name could be an innocent one for a secret file elsewhere.
-        #[cfg(unix)]
-        if std::os::unix::fs::MetadataExt::nlink(&meta) > 1 {
+        if names_of(&file).map_err(|_| GatewayError::Failed)? > 1 {
             return Err(GatewayError::SecretFile);
         }
         let mut bytes = Vec::new();
@@ -212,4 +211,12 @@ fn reply(shared: &Shared, query: Query) -> Result<Reply, GatewayError> {
 
 pub fn answer(shared: &Shared, query: Query) -> Reply {
     reply(shared, query).unwrap_or_else(|code| Reply::Failed { code, detail: code.to_string() })
+}
+
+/// How many names an open file has.
+pub fn names_of(file: &File) -> io::Result<u64> {
+    #[cfg(unix)]
+    return file.metadata().map(|meta| std::os::unix::fs::MetadataExt::nlink(&meta));
+    #[cfg(windows)]
+    return winapi_util::file::information(file).map(|info| info.number_of_links());
 }

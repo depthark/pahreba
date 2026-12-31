@@ -3055,6 +3055,7 @@ dependencies = [
  "vatra-contracts",
  "vatra-guard",
  "vatra-host",
+ "winapi-util",
 ]
 
 [[package]]

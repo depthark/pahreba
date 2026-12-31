@@ -21,7 +21,7 @@ use vatra_contracts::gateway::GatewayError;
 
 use crate::{
     devices::{private_folder, secret},
-    files::{Root, text_of},
+    files::{Root, names_of, text_of},
 };
 
 const MAX_DIFF: usize = 2 * 1024 * 1024;
@@ -287,11 +287,8 @@ impl Scope<'_> {
         match fs::symlink_metadata(&path) {
             // A link shows only where it leads, as text.
             Ok(meta) if meta.is_file() => {
-                #[cfg(unix)]
-                if std::os::unix::fs::MetadataExt::nlink(&meta) > 1 {
-                    return false;
-                }
-                self.root.resolve(name).is_ok()
+                self.root.open(Path::new(name)).is_ok_and(|file| names_of(&file).is_ok_and(|names| names == 1))
+                    && self.root.resolve(name).is_ok()
             }
             _ => vatra_guard::classify(name) != vatra_contracts::PathClass::Secret,
         }

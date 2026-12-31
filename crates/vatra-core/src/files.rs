@@ -75,17 +75,26 @@ pub(crate) fn same_file(file: &File, path: &Path) -> io::Result<bool> {
     Ok(open.dev() == named.dev() && open.ino() == named.ino())
 }
 
-/// std has no stable file identity here; the path check of the caller has to do.
-#[cfg(not(unix))]
-pub(crate) fn same_file(_file: &File, path: &Path) -> io::Result<bool> {
-    Ok(fs::symlink_metadata(path)?.is_file())
+#[cfg(windows)]
+pub(crate) fn same_file(file: &File, path: &Path) -> io::Result<bool> {
+    use winapi_util::file::information;
+    let (open, named) = (information(file)?, information(&open_nofollow(path)?)?);
+    Ok(open.volume_serial_number() == named.volume_serial_number() && open.file_index() == named.file_index())
 }
 
 /// What [`mode_of`] says about a file and a folder that Vatra makes.
 pub(crate) const NEW_FILE: u32 = if cfg!(unix) { 0o644 } else { 0 };
 pub(crate) const NEW_FOLDER: u32 = if cfg!(unix) { 0o755 } else { 0 };
 
-/// How many names a file has.
+/// How many names an open file has.
+pub(crate) fn names_of_open(file: &File) -> io::Result<u64> {
+    #[cfg(unix)]
+    return file.metadata().map(|meta| std::os::unix::fs::MetadataExt::nlink(&meta));
+    #[cfg(windows)]
+    return winapi_util::file::information(file).map(|info| info.number_of_links());
+}
+
+/// How many names the file at this path has.
 #[cfg(unix)]
 pub(crate) fn names_of(path: &Path) -> io::Result<u64> {
     use std::os::unix::fs::MetadataExt as _;
@@ -94,7 +103,7 @@ pub(crate) fn names_of(path: &Path) -> io::Result<u64> {
 
 #[cfg(windows)]
 pub(crate) fn names_of(path: &Path) -> io::Result<u64> {
-    winapi_util::file::information(&fs::File::open(path)?).map(|info| info.number_of_links())
+    names_of_open(&File::open(path)?)
 }
 
 #[cfg(unix)]

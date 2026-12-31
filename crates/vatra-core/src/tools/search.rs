@@ -11,7 +11,7 @@ use vatra_guard::{StopFlag, classify};
 
 use super::{foreign, parse};
 use crate::{
-    files::open_nofollow,
+    files::{names_of_open, open_nofollow},
     journal::{Intent, Scan, redact},
     tool::{Plan, Tool},
     workspace::Workspace,
@@ -141,11 +141,7 @@ fn shown(target: &Target, path: &Path) -> String {
 fn text_of(path: &Path) -> Option<String> {
     let file = open_nofollow(path).ok()?;
     let meta = file.metadata().ok()?;
-    #[cfg(unix)]
-    if std::os::unix::fs::MetadataExt::nlink(&meta) > 1 {
-        return None;
-    }
-    if meta.len() > MAX_FILE {
+    if names_of_open(&file).ok()? > 1 || meta.len() > MAX_FILE {
         return None;
     }
     let mut bytes = Vec::new();
