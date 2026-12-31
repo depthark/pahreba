@@ -194,7 +194,10 @@ fn each_right_refuses_what_it_may_not_do() {
     approver.attach("s1", None);
     approver.answer("s1", ask, Answer::Refused);
     assert_eq!(worker.tool("s1", "answer"), "answer Refused");
+    // A shell can do everything the person can, so typing into one needs the highest right.
     worker.to("s1", ToSession::Type { data: "aGk=".into() });
+    assert_eq!(worker.refused("s1"), Refusal::BadMessage);
+    approver.to("s1", ToSession::Type { data: "aGk=".into() });
     assert_eq!(worker.tool("s1", "typed"), "typed hi");
     assert!(matches!(worker.start("go", &work, "s2"), Reply::Started { .. }));
     worker.to("s1", ToSession::Stop);

@@ -61,6 +61,13 @@ vatra end notes
 `vatra attach` without a name shows the session that waits for your decision, or the newest one. With
 `vatra start --worktree` the work is done on a Git branch of its own, in a folder next to the project.
 
+### The app
+
+`vatra app` opens the same sessions in the browser: a list, approvals, changes and terminals. It listens
+only on this computer. It is part of the program when you build it with [Bun](https://bun.sh) first:
+`bun install && bun run build && cargo install --path crates/vatra-cli`. `vatra pair phone` connects a
+phone through your own encrypted network. No real phone has been tried yet.
+
 ## More
 
 - What 0.1 will do and how we prove it: [docs/crisp/0.1/1-brief.md](docs/crisp/0.1/1-brief.md)

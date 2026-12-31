@@ -323,7 +323,6 @@ no-live-session = Neběží žádná relace. Všechny relace: vatra sessions
 message-sent = Odesláno do: { $name }
 kind-guest = agent { $agent }
 kind-terminal = terminál
-terminal-not-here = tato relace je terminál a nelze ji zobrazit po řádcích
 worktree-failed = kopii projektu na vlastní větvi se nepodařilo vytvořit: { $text }
 you-said = Vy: { $text }
 ask-next = Další zpráva? Prázdný řádek odejde, relace pokračuje.
@@ -347,3 +346,34 @@ older-sessions = { $n ->
    *[other] { $n } starších skončených relací není zobrazeno.
 } Všechny: vatra sessions --all
 help-older = --all: i starší, které už skončily
+terminal-needs-terminal = terminálovou relaci lze zobrazit jen v terminálu na macOS nebo Linuxu
+terminal-how-to-leave = Odchod: Ctrl-B a potom D. Terminál pokračuje na pozadí.
+help-terminal = vatra terminal: shell, který pokračuje i po zavření okna
+
+## App and devices
+app-opened = Aplikace je otevřená v prohlížeči. Adresa, platí jednou: { $link }
+app-open-yourself = Otevřete tuto adresu v prohlížeči. Platí jednou a deset minut: { $link }
+app-closed = Aplikace je zavřená. Relace pokračují.
+app-failed = aplikaci se nepodařilo spustit nebo neodpověděla
+app-missing = tento program byl sestaven bez aplikace. Ve složce Vatry spusťte: bun install, bun run build a potom Vatru nainstalujte znovu
+pair-link = Otevřete tuto adresu na zařízení. Platí jednou a deset minut: { $link }
+pair-code = Kód pro zařízení. Platí jednou a deset minut: { $code }
+pair-proxy = Vatra je dostupná jen z tohoto počítače, na portu { $port }. Pro telefon nechte na tento port vést vlastní soukromou síť se šifrováním, například Tailscale Serve. Potom spusťte: vatra pair telefon --host nazev.tohoto.pocitace
+pair-may-approve = Toto zařízení smí odpovídat na otázky Strážce a používat terminály.
+pair-may-not-approve = Toto zařízení nesmí odpovídat na otázky Strážce.
+pair-bad-host = toto není název počítače: { $host }
+no-devices = Není připojeno žádné zařízení.
+device-line = { $name }: { $right }
+device-unknown = zařízení s názvem { $name } neexistuje. Všechna: vatra devices
+device-removed = Odstraněno a hned odpojeno: { $name }
+right-read = smí se jen dívat
+right-work = smí spouštět relace a psát jim
+right-approve = smí všechno, i odpovídat Strážci
+help-app = vatra app: otevře aplikaci v prohlížeči
+help-no-browser = --no-browser: jen vypíše adresu
+help-close = --close: ukončí aplikaci; relace pokračují
+help-pair = vatra pair název: připojí telefon nebo jiný počítač
+help-may = --may read, work nebo approve: co smí; bez volby work
+help-host = --host název: pod ním vede váš HTTPS proxy na tento počítač
+help-devices = vatra devices: seznam připojených zařízení
+help-device-remove = --remove název: odpojí zařízení

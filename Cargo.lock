@@ -2712,6 +2712,7 @@ dependencies = [
 name = "vatra-cli"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "clap",
  "fluent-bundle",
  "libc",
@@ -2724,10 +2725,12 @@ dependencies = [
  "vatra-contracts",
  "vatra-core",
  "vatra-evals",
+ "vatra-gateway",
  "vatra-guard",
  "vatra-host",
  "vatra-models",
  "vatra-sandbox",
+ "vatra-terminal",
  "windows-sys 0.61.2",
 ]
 

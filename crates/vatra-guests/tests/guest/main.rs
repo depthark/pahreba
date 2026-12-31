@@ -2,6 +2,7 @@
 //! started with `--fake-agent`.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stdout)]
+#![cfg_attr(not(unix), allow(dead_code, reason = "most of these tests need Unix"))]
 
 mod fake;
 mod rig;

@@ -1,13 +1,17 @@
 //! Showing a session in the terminal. Leaving it never stops the session.
 
 use std::{
-    sync::{Arc, mpsc},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+        mpsc,
+    },
     thread,
     time::{Duration, Instant},
 };
 
 use vatra_contracts::{
-    Answer, Approver, Exit, SessionEvent, SessionInfo, SessionKind, SessionState, UiEvent,
+    Answer, Approver, Exit, SessionEvent, SessionInfo, SessionState, UiEvent,
     session::{FromSession, GuestStep, Question, Refusal, ToSession, When},
 };
 use vatra_guard::StopFlag;
@@ -19,7 +23,7 @@ use crate::{
     lang::Arg,
     launch::sessions,
     safe::{safe, safe_json},
-    terminal::{self, Tty},
+    terminal::{self, TtyUntil},
 };
 
 const TICK: Duration = Duration::from_millis(100);
@@ -32,16 +36,53 @@ pub enum Until {
     Left,
 }
 
+/// What came from the session while this person was typing.
+#[derive(Default)]
+struct Seen {
+    /// The question answered last.
+    answered: AtomicU64,
+    /// Times that work began.
+    begun: AtomicU64,
+    over: AtomicBool,
+}
+
+impl Seen {
+    /// Something came that was not shown yet: new work, or the end.
+    fn more_than(&self, shown: u64) -> bool {
+        self.begun.load(Ordering::Acquire) > shown || self.over.load(Ordering::Acquire)
+    }
+
+    fn note(&self, message: &FromSession) {
+        let FromSession::Event { event, .. } = message else { return };
+        match **event {
+            SessionEvent::Answered { ask, .. } => self.answered.store(ask, Ordering::Release),
+            SessionEvent::State { state: SessionState::Working } => {
+                self.begun.fetch_add(1, Ordering::AcqRel);
+            }
+            _ => {}
+        }
+    }
+}
+
 struct Follower<'a> {
     app: &'a App,
     info: SessionInfo,
     sender: Sender,
     events: mpsc::Receiver<FromSession>,
+    seen: Arc<Seen>,
     until: Until,
     /// How the last work ended.
     exit: Exit,
     /// Messages sent from here, which need not be shown again.
     sent: usize,
+    /// Beginnings of work that were shown.
+    shown: u64,
+}
+
+enum Wrote {
+    Message,
+    Overtaken,
+    Nothing,
 }
 
 /// Shows a session. With `all` its whole history, else from the last message of the person.
@@ -59,16 +100,20 @@ pub fn follow(app: &App, info: SessionInfo, until: Until, all: bool) -> Exit {
     let sender = connection.sender();
     let (send, events) = mpsc::channel();
     // Reading blocks. The thread ends with this process or with the session.
+    let seen = Arc::new(Seen::default());
+    let noting = Arc::clone(&seen);
     thread::spawn(move || {
         while let Ok(Some(message)) = connection.recv() {
+            noting.note(&message);
             if send.send(message).is_err() {
                 return;
             }
         }
+        noting.over.store(true, Ordering::Release);
     });
     app.screen.lock().start_task(info.task.as_deref().unwrap_or(&info.id));
     let sent = usize::from(until == Until::Finished);
-    Follower { app, info, sender, events, until, exit: Exit::Done, sent }.run(all)
+    Follower { app, info, sender, events, seen, until, exit: Exit::Done, sent, shown: 0 }.run(all)
 }
 
 impl Follower<'_> {
@@ -87,13 +132,15 @@ impl Follower<'_> {
             if terminal::interrupted() {
                 return self.leave();
             }
-            if state == SessionState::Idle {
-                if self.until == Until::Finished {
-                    return self.exit;
-                }
+            if state == SessionState::Idle && self.until == Until::Finished {
+                return self.exit;
+            }
+            if state == SessionState::Idle && !self.seen.more_than(self.shown) {
                 match self.write() {
-                    true => state = SessionState::Working,
-                    false => return self.leave(),
+                    Wrote::Message => state = SessionState::Working,
+                    // Somebody else gave it work: show that.
+                    Wrote::Overtaken => {}
+                    Wrote::Nothing => return self.leave(),
                 }
             }
             match self.events.recv_timeout(TICK) {
@@ -105,7 +152,7 @@ impl Follower<'_> {
     }
 
     /// What was saved before we came. An old question that was answered is not asked again.
-    fn history(&self, all: bool) -> Vec<FromSession> {
+    fn history(&mut self, all: bool) -> Vec<FromSession> {
         let mut past = Vec::new();
         while let Ok(message) = self.events.recv() {
             match message {
@@ -119,7 +166,9 @@ impl Follower<'_> {
         };
         let said = past.iter().rposition(|m| matches!(event(m).as_deref(), Some(SessionEvent::Said { .. })));
         if !all && let Some(said) = said.filter(|at| *at > 0) {
-            past.drain(..said);
+            let working = |event: &SessionEvent| matches!(event, SessionEvent::State { state: SessionState::Working });
+            let begun = past.drain(..said).filter(|message| event(message).as_deref().is_some_and(working)).count();
+            self.shown += begun as u64;
             self.say_plain("session-earlier");
         }
         past
@@ -143,6 +192,7 @@ impl Follower<'_> {
         match event {
             SessionEvent::State { state: new } => {
                 *state = new;
+                self.shown += u64::from(new == SessionState::Working);
                 // A question of a process that died.
                 if new != SessionState::Blocked {
                     *open = None;
@@ -200,10 +250,12 @@ impl Follower<'_> {
             self.exit = Exit::AwaitingApproval;
             return false;
         }
+        let seen = Arc::clone(&self.seen);
+        let gone = move || seen.answered.load(Ordering::Acquire) == ask || seen.over.load(Ordering::Acquire);
         let mut approver = TerminalApprover {
             screen: self.app.screen.clone(),
             lang: Arc::clone(&self.app.lang),
-            keyboard: Some(Tty),
+            keyboard: Some(TtyUntil(gone.clone())),
             stop: StopFlag::default(),
             saved: None,
             bell: !self.app.options.plain,
@@ -215,22 +267,27 @@ impl Follower<'_> {
         if terminal::interrupted() || answer == Answer::Unavailable {
             return false;
         }
+        if gone() {
+            return true;
+        }
         self.send(&ToSession::Answer { ask, answer })
     }
 
-    /// Takes the next message of the person. `false` when there is none.
-    fn write(&mut self) -> bool {
+    /// Takes the next message of the person.
+    fn write(&mut self) -> Wrote {
         if !terminal::can_ask() {
-            return false;
+            return Wrote::Nothing;
         }
-        let mut keyboard = Tty;
+        let (seen, begun) = (Arc::clone(&self.seen), self.shown);
+        let mut keyboard = TtyUntil(move || seen.more_than(begun));
         keyboard.discard();
         self.say_plain("ask-next");
         let Some(text) = keyboard.read_line().map(|line| line.trim().to_owned()).filter(|line| !line.is_empty()) else {
-            return false;
+            return if keyboard.withdrawn() && !terminal::interrupted() { Wrote::Overtaken } else { Wrote::Nothing };
         };
         self.sent += 1;
-        self.send(&ToSession::Say { text, when: When::Now })
+        let sent = self.send(&ToSession::Say { text, when: When::Now });
+        if sent { Wrote::Message } else { Wrote::Nothing }
     }
 
     fn send(&self, message: &ToSession) -> bool {
@@ -270,9 +327,4 @@ impl Follower<'_> {
         let line = self.app.lang.t(key);
         self.app.screen.lock().say(&line);
     }
-}
-
-/// Can this kind be shown as lines?
-pub fn as_lines(info: &SessionInfo) -> bool {
-    info.kind != SessionKind::Terminal
 }

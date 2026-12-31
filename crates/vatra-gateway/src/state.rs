@@ -224,7 +224,14 @@ impl Gateway {
         let app = http::router(shared.clone()).into_make_service_with_connect_info::<SocketAddr>();
         let served = axum::serve(listener, app).with_graceful_shutdown(until).await;
         drop(stop);
-        drop(std::fs::remove_file(shared.folder.join(WINDOW_FILE)));
+        // A newer gateway may have written its own by now.
+        let file = shared.folder.join(WINDOW_FILE);
+        let window: Option<serde_json::Value> =
+            std::fs::read(&file).ok().and_then(|text| serde_json::from_slice(&text).ok());
+        let token = window.as_ref().and_then(|window| window.get("token")?.as_str());
+        if token.is_some_and(|token| digest(token) == shared.window_digest) {
+            drop(std::fs::remove_file(file));
+        }
         served.context("serve")
     }
 }
