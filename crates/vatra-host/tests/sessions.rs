@@ -473,6 +473,22 @@ fn a_session_that_died_goes_on_with_its_history() {
     assert_eq!(refusal(&mut connection), Refusal::NotOpen);
 }
 
+/// Its last state is written before its process is gone: a client that does not hang up holds it for a
+/// while. Whoever goes on at once must not be refused.
+#[test]
+fn a_session_goes_on_at_once_after_it_ended() {
+    let world = World::new();
+    world.session("s1", "say");
+    let lazy = connect(&world.folder, "s1", None).unwrap();
+    lazy.sender().send(&ToSession::Stop).unwrap();
+    wait_for("the end", || world.info("s1").filter(|info| !info.state.is_live()));
+    let mut command = world.command("s1", "s1", "say");
+    command.env("VATRA_TEST_AGAIN", "yes");
+    let info = start_again(&world.folder, "s1", command, LIMIT).unwrap();
+    assert!(info.state.is_live());
+    drop(lazy);
+}
+
 #[test]
 fn one_of_two_answers_wins_and_old_or_early_answers_do_not_count() {
     let world = World::new();
