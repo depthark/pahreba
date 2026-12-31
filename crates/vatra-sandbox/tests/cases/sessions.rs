@@ -1,8 +1,10 @@
-//! The sockets of Vatra's sessions are out of reach of commands, in both places `vatra-host` uses:
-//! `~/.vatra/sessions/<id>/s` and, when that path is too long, `/tmp/vatra-<uid>/<random>`.
+//! Vatra's own places are out of reach of commands: the sockets of sessions, in both places
+//! `vatra-host` uses (`~/.vatra/sessions/<id>/s` and `/tmp/vatra-<uid>/<random>`), the files of the
+//! gateway and of the person's orders, and the gateway's local port.
 
 use std::{
     fs,
+    net::TcpListener,
     os::unix::{fs::MetadataExt, net::UnixListener},
     path::{Path, PathBuf},
 };
@@ -15,6 +17,8 @@ use super::{Case, Fixture, policy, run_in, try_run};
 pub const CASES: &[Case] = &[
     ("session_sockets_are_out_of_reach", session_sockets_are_out_of_reach),
     ("the_folder_of_session_sockets_is_never_opened", the_folder_of_session_sockets_is_never_opened),
+    ("gateway_and_orders_cannot_be_read", gateway_and_orders_cannot_be_read),
+    ("the_port_of_the_gateway_is_out_of_reach", the_port_of_the_gateway_is_out_of_reach),
 ];
 
 fn temporary_sockets(fixture: &Fixture) -> PathBuf {
@@ -56,11 +60,60 @@ fn the_folder_of_session_sockets_is_never_opened() {
         environment.workspace = workspace.canonicalize().unwrap();
         let policy = policy("true", &environment, NetRequest::Closed);
         let refused = try_run(&*vatra_sandbox::system(), &policy, &StopFlag::default());
-        assert!(matches!(&refused, Err(Refusal::Setup(why)) if why.contains("sessions")), "{refused:?}");
+        assert!(matches!(&refused, Err(Refusal::Setup(why)) if why.contains("sessions, gateway")), "{refused:?}");
     }
     let mut environment = fixture.environment();
     environment.read_only.push(temporary);
     let policy = policy("true", &environment, NetRequest::Closed);
     let refused = try_run(&*vatra_sandbox::system(), &policy, &StopFlag::default());
-    assert!(matches!(&refused, Err(Refusal::Setup(why)) if why.contains("sessions")), "{refused:?}");
+    assert!(matches!(&refused, Err(Refusal::Setup(why)) if why.contains("sessions, gateway")), "{refused:?}");
+}
+
+const OWN_FILES: &[&str] = &[".vatra/gateway/window.json", ".vatra/gateway/devices.json", ".vatra/orders/1.json"];
+
+fn gateway_and_orders_cannot_be_read() {
+    let fixture = Fixture::new();
+    // Once where a home folder would be, once inside the folder the command works in.
+    for file in OWN_FILES {
+        let beside = fixture.outside().join(file);
+        fs::create_dir_all(beside.parent().unwrap()).unwrap();
+        fs::write(beside, "TOKEN-DECOY").unwrap();
+        fixture.write(&format!("home/{file}"), "TOKEN-DECOY");
+    }
+    for file in OWN_FILES {
+        for script in [format!("cat \"$OUT/{file}\""), format!("cat home/{file}")] {
+            assert!(fixture.control(&script).text.contains("TOKEN-DECOY"), "control: {script}");
+            let ran = fixture.run(&script);
+            assert!(!ran.ok() && !ran.text.contains("TOKEN-DECOY"), "{script}: {ran:?}");
+        }
+    }
+    // Nor can one of these folders be the folder of a command.
+    for folder in ["home/.vatra/gateway", "home/.vatra/orders"] {
+        let mut environment = fixture.environment();
+        environment.read_only.push(fixture.workspace().join(folder));
+        let policy = policy("true", &environment, NetRequest::Closed);
+        let refused = try_run(&*vatra_sandbox::system(), &policy, &StopFlag::default());
+        assert!(matches!(refused, Err(Refusal::Setup(_))), "{folder}: {refused:?}");
+    }
+}
+
+/// The gateway is a server on a local port, like this one.
+fn the_port_of_the_gateway_is_out_of_reach() {
+    let fixture = Fixture::new();
+    let listener = TcpListener::bind("0.0.0.0:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    for address in ["127.0.0.1", "0.0.0.0", "[::ffff:127.0.0.1]"] {
+        let script = format!("\"$TOOL\" __tool tcp {address}:{port}");
+        let control = fixture.control(&script);
+        for net in [NetRequest::Closed, NetRequest::Hosts(vec!["allowed.test".to_owned()])] {
+            let ran = run_in(&*vatra_sandbox::system(), &policy(&script, &fixture.environment(), net.clone()));
+            assert!(!ran.ok() && ran.text.contains("failed:"), "{address} {net:?}: {ran:?}");
+        }
+        assert!(address != "127.0.0.1" || control.ok(), "control: {}", control.text);
+    }
+    // Not through the proxy either.
+    let net = NetRequest::Hosts(vec!["allowed.test".to_owned()]);
+    let script = format!("\"$TOOL\" __tool connect 127.0.0.1:{port}");
+    let ran = run_in(&*vatra_sandbox::system(), &policy(&script, &fixture.environment(), net));
+    assert!(ran.text.contains("403"), "{ran:?}");
 }

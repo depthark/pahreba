@@ -12,7 +12,7 @@ isolation probe and returns `Running` (stdin, stdout, stop, wait; dropping stops
 | Working folder, scratch (`TMPDIR`) | read, write; `.git`, `.vatra` read only; secret files hidden |
 | Settings folders of the entry | read, write, their login files too. A missing one is skipped |
 | Program and `read_only` runtime folders | read and run only |
-| Rest of home, `~/.vatra`, session sockets, keychain | nothing |
+| Rest of home, `~/.vatra`, session sockets, the gateway and its port, keychain | nothing |
 | Network | our proxy, approved hosts on 443. No host: no network |
 | `HOME` | the real one if a settings folder was opened, else the scratch folder |
 
@@ -24,8 +24,9 @@ By name (the Guard): absolute, `..`, the home folder, a known place of secrets o
 one (`.ssh`, `.config`, `.local`, `Library`, ...), `.vatra`, `.git`, and places programs start from
 by themselves (`Library/LaunchAgents`, `.config/autostart`, `.local/bin`, ...). By real location (the
 sandbox): the same after links are resolved, anything outside home, and overlap with the working,
-scratch or runtime folders. Session sockets (`~/.vatra/sessions`, `/tmp/vatra-<uid>`) are never
-opened, to commands either.
+scratch or runtime folders. Session sockets (`~/.vatra/sessions`, `/tmp/vatra-<uid>`),
+`~/.vatra/gateway` and `~/.vatra/orders` are never opened, to commands either; the last two also
+count as secret files.
 
 ## What stays open
 

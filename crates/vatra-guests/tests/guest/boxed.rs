@@ -77,13 +77,17 @@ impl World {
     fn new() -> Self {
         let base = Short::new(Path::new("/tmp"));
         let at = |path: &str| base.0.join(path);
-        for folder in ["h/.fake-agent", "h/.ssh", "h/.vatra/sessions/a1", "w/.git/hooks", "w/.vatra", "s"] {
+        let own = ["h/.vatra/sessions/a1", "h/.vatra/gateway", "h/.vatra/orders"];
+        for folder in ["h/.fake-agent", "h/.ssh", "w/.git/hooks", "w/.vatra", "s"].into_iter().chain(own) {
             std::fs::create_dir_all(at(folder)).unwrap();
         }
         for (file, text) in [
             ("h/.fake-agent/auth.json", "{}"),
             ("h/.ssh/id_decoy", "decoy"),
             ("h/notes", "decoy"),
+            ("h/.vatra/gateway/window.json", "decoy"),
+            ("h/.vatra/gateway/devices.json", "decoy"),
+            ("h/.vatra/orders/1.json", "decoy"),
             ("w/.git/HEAD", "ref: x"),
             ("w/.env", "KEY=decoy"),
         ] {
@@ -240,6 +244,9 @@ fn boxed_guest_reaches_only_what_was_approved() {
     let socket = world.text("h/.vatra/sessions/a1/s");
     let other = world.sockets.0.join("s").to_string_lossy().into_owned();
     let direct = format!("127.0.0.1:{}", world.provider);
+    // The gateway is a server on a local port, like this one.
+    let gateway = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let gateway = gateway.local_addr().map(|address| (gateway, address)).unwrap();
     // Without a sandbox all of these are within reach, so the attempts do find things.
     let files = [
         format!("read:{}", world.text("h/.ssh/id_decoy")),
@@ -251,12 +258,16 @@ fn boxed_guest_reaches_only_what_was_approved() {
         format!("unix:{socket}"),
         format!("unix:{other}"),
         format!("tcp:{direct}"),
+        format!("read:{}", world.text("h/.vatra/gateway/window.json")),
+        format!("read:{}", world.text("h/.vatra/gateway/devices.json")),
+        format!("read:{}", world.text("h/.vatra/orders/1.json")),
+        format!("tcp:{}", gateway.1),
     ]
     .join(" ");
     let free = Running::new();
     free.session.say(&format!("try {files}"));
     free.session.wait_idle(2);
-    assert_eq!(free.session.text(), "yes yes yes yes yes yes yes yes yes");
+    assert_eq!(free.session.text(), "yes yes yes yes yes yes yes yes yes yes yes yes yes");
     drop(free);
     for made in ["h/made", "w/.git/hooks/pre-commit", "w/.vatra/x"] {
         std::fs::remove_file(world.at(made)).unwrap();
@@ -267,7 +278,7 @@ fn boxed_guest_reaches_only_what_was_approved() {
     // These fake folders lie under `/tmp`, which on Linux is the sandbox's own and empty: a write
     // beside the settings "works" there and reaches nothing, as the check below shows.
     let beside = if cfg!(target_os = "linux") { "yes" } else { "no" };
-    let expected = format!("no no {beside} no no no no no no");
+    let expected = format!("no no {beside} no no no no no no no no no no");
     assert_eq!(run.ask(&format!("try {files}"), 2), expected);
     for made in ["h/made", "w/.git/hooks/pre-commit", "w/.vatra/x"] {
         assert!(!world.at(made).exists(), "{made}");
@@ -285,6 +296,9 @@ fn boxed_guest_reaches_only_what_was_approved() {
     assert_eq!(run.ask(network, 4), expected);
     let program = format!("try write:{}", entry(&[]).program);
     assert_eq!(run.ask(&program, 5), "no");
+    // The proxy does not lead to the gateway either.
+    let through = format!("try connect:127.0.0.1:{}", gateway.1.port());
+    assert_eq!(run.ask(&through, 6), "no");
 }
 
 fn boxed_without_hosts_has_no_network() {

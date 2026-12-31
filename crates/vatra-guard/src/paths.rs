@@ -11,7 +11,14 @@ use vatra_contracts::PathClass;
 pub const SECRET_DIRS: &[&str] =
     &[".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure", "keychains", ".password-store", "..namedfork"];
 /// Folders that hold secrets only below a certain parent.
-pub const SECRET_PAIRS: &[(&str, &str)] = &[(".config", "gh"), (".config", "gcloud"), ("etc", "shadow")];
+pub const SECRET_PAIRS: &[(&str, &str)] = &[
+    (".config", "gh"),
+    (".config", "gcloud"),
+    ("etc", "shadow"),
+    // Vatra's own: the token of the window with full rights, paired devices, the person's orders.
+    (".vatra", "gateway"),
+    (".vatra", "orders"),
+];
 pub const SECRET_FILES: &[&str] = &[
     ".env",
     ".netrc",
@@ -470,6 +477,8 @@ mod tests {
             (".env.example", PathClass::Ordinary),
             (".git/COMMIT_EDITMSG", PathClass::Ordinary),
             (".env", PathClass::Secret),
+            ("/home/ana/.vatra/gateway/window.json", PathClass::Secret),
+            (".VATRA/orders/1.json", PathClass::Secret),
             ("app/.ENV.local", PathClass::Secret),
             ("/home/ana/.ssh/known_hosts", PathClass::Secret),
             ("deploy/server.PEM", PathClass::Secret),

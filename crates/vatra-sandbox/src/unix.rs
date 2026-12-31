@@ -331,12 +331,16 @@ fn holds_secrets(real: &Path, home: &Path) -> bool {
     })
 }
 
-/// Where the sockets of sessions live (`vatra-host`): below the home folder, and below `/tmp` when
-/// that path would be too long for a socket. No sandbox may see either, also not as files.
-fn session_folders(home: Option<&Path>) -> impl Iterator<Item = PathBuf> {
+/// Vatra's own places that no sandbox may see: the sockets of sessions (`vatra-host`), below the
+/// home folder and below `/tmp` when that path would be too long for a socket; the gateway with its
+/// tokens; the person's orders.
+fn own_folders(home: Option<&Path>) -> impl Iterator<Item = PathBuf> {
+    let real = |path: PathBuf| path.canonicalize().unwrap_or(path);
     let temporary = Path::new("/tmp").canonicalize().ok().map(|tmp| tmp.join(format!("vatra-{}", supervisor::user())));
-    let kept = home.map(|home| home.join(".vatra/sessions"));
-    temporary.into_iter().chain(kept).map(|path| path.canonicalize().unwrap_or(path))
+    // Resolved first, so that a `.vatra` that is a link counts also before a folder in it exists.
+    let kept = home.map(|home| real(home.join(".vatra")));
+    let kept = kept.into_iter().flat_map(|vatra| ["sessions", "gateway", "orders"].map(|name| vatra.join(name)));
+    temporary.into_iter().chain(kept).map(real)
 }
 
 /// A folder that may be opened to a command: not the whole disk, not the home folder or above it,
@@ -350,8 +354,8 @@ fn root(path: &Path, home: Option<&Path>) -> Result<PathBuf, Refusal> {
     if classify(&format!("{}/x", real.display())) == PathClass::Secret {
         return Err(Refusal::Setup(format!("{} is inside a folder of secrets", real.display())));
     }
-    if session_folders(home).any(|sessions| overlap(&real, &sessions)) {
-        return Err(Refusal::Setup(format!("{} holds the sockets of Vatra's sessions", real.display())));
+    if own_folders(home).any(|own| overlap(&real, &own)) {
+        return Err(Refusal::Setup(format!("{} holds Vatra's sessions, gateway or orders", real.display())));
     }
     Ok(real)
 }
