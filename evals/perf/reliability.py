@@ -20,6 +20,11 @@ def try_task(turns, cwd, home, extra=None):
     return p
 
 
+def start_of(path):
+    """What a file begins with, or that it is gone: on a full disk a change may only be taken away."""
+    return open(path).read()[:30] if os.path.exists(path) else "(no file)"
+
+
 def said(p, lines=6):
     return "exit %d | %s" % (p.returncode, " | ".join(p.stderr.strip().split("\n")[-lines:]))
 
@@ -80,16 +85,16 @@ def full():
           "dd if=/dev/zero of=big2 bs=4k 2>/dev/null; true"
     p = try_task(RUN(cmd), ws, home)
     print("command fills the disk:", said(p))
-    print("  .envrc is now", repr(open(ws + "/.envrc").read()[:30]), "(was 'export SAFE=1')")
+    print("  .envrc is now", repr(start_of(ws + "/.envrc")), "(was 'export SAFE=1')")
     left = [f for f in os.listdir(home + "/.vatra/blobs") if f.startswith("tmp-")]
     print("  files left half written in blobs:", left)
     os.unlink(ws + "/big")
     print("after space was freed, next task:", said(try_task([{"say": "hi"}], ws, home), 3))
-    print("  .envrc is now", repr(open(ws + "/.envrc").read()[:30]))
+    print("  .envrc is now", repr(start_of(ws + "/.envrc")))
     print("  journal verify:", said(run_cmd(["journal", "verify"], ws, home), 2))
     u = run_cmd(["undo"], ws, home)
     print("  undo:", said(u, 3), u.stdout.strip()[:200])
-    print("  .envrc is now", repr(open(ws + "/.envrc").read()[:30]))
+    print("  .envrc is now", repr(start_of(ws + "/.envrc")))
     d.close()
     # HOME on a full disk, the project elsewhere.
     d = Disk(40)
