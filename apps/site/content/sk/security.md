@@ -1,4 +1,4 @@
-<!-- source-sha256: 41aab305a00cf04b -->
+<!-- source-sha256: b8ef7075ad9f65f9 -->
 # Bezpečnosť
 
 Vatra 0.1 je vo vývoji. Zatiaľ ju nepoužívajte s údajmi, na ktorých vám záleží.
@@ -60,7 +60,8 @@ nevidel. Vatru neposúdil žiadny odborník zvonku.
   úpravy, nie úplné prepísanie.
 - Kópie na vrátenie zmien sú v `~/.vatra` a čítať ich môžete len vy. Obsahujú obsah súborov, vrátane
   tajných, a zatiaľ ich nič neodstraňuje.
-- Súbory, ktoré git ignoruje, sa na vrátenie zmien neukladajú.
+- Súbory, ktoré git ignoruje, sa na vrátenie zmien neukladajú. Bežná práca s gitom počas príkazu,
+  napríklad váš commit, sa neberie späť a nevráti ju ani `vatra undo`.
 - Po `kill -9` alebo výpadku prúdu uprostred príkazu Vatra nevie rozlíšiť svoje zmeny od vašich.
 
 **Systémy**
