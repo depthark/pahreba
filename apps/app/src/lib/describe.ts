@@ -16,6 +16,8 @@ export function where(effect: Effect): string {
       return oneLine(effect.url);
     case "send":
       return oneLine(effect.to);
+    case "start_guest":
+      return oneLine(`${effect.agent} (${effect.program})`);
     case "unknown":
       return oneLine(effect.tool);
     default:

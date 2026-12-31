@@ -3,4 +3,4 @@
 /**
  * Why a person has to decide.
  */
-export type Reason = "outside_workspace" | "starts_by_itself" | "not_reversible" | "network_access" | "address_not_from_user" | "sends_data";
+export type Reason = "outside_workspace" | "starts_by_itself" | "not_reversible" | "network_access" | "address_not_from_user" | "sends_data" | "starts_guest";
