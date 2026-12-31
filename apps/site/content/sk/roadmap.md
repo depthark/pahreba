@@ -1,9 +1,13 @@
-<!-- source-sha256: 504ab5a0d5cd4464 -->
+<!-- source-sha256: db29ca641739a3c1 -->
 # Plán
 
 Bez termínov. Vydanie sa zverejní až vtedy, keď ono aj tie pred ním prešli svojimi podmienkami. Stavať sa
 môže skôr: 30. decembra 2026 majiteľ požiadal, aby sa na ďalších vydaniach pracovalo hneď. Mapa funkcií
 s podrobnosťami je v [design/host-and-clients.md](design/host-and-clients.md) (po anglicky).
+
+Stav k 31. decembru 2026: hotové je celé 0.2 a 0.3 okrem API pre skripty, a zo 0.4 a 0.5 aplikácia
+v prehliadači, okno pre macOS, webová stránka a párovanie zariadení. Nič z toho ešte nie je vydané:
+podmienky nižšie zostávajú otvorené.
 
 | Vydanie | Čo človek dostane | Podmienka |
 |---|---|---|
