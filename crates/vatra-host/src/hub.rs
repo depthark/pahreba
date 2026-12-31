@@ -45,6 +45,8 @@ struct State {
     open: Option<(u64, Option<Answer>)>,
     pending: Option<Pending>,
     stopping: bool,
+    /// A client asked to stop while there was work or an open question.
+    cut_short: bool,
     /// The history could not be written; nothing more happens.
     broken: bool,
     /// Why nothing can be saved any more, for clients that come after it happened.
@@ -192,6 +194,7 @@ impl Hub {
             open: None,
             pending: None,
             stopping: false,
+            cut_short: false,
             broken: false,
             failure: None,
             ended: false,
@@ -329,7 +332,10 @@ impl Hub {
     }
 
     pub fn stop(&self) {
-        self.lock().stopping = true;
+        let mut state = self.lock();
+        state.cut_short |= matches!(state.info.state, SessionState::Working | SessionState::Blocked);
+        state.stopping = true;
+        drop(state);
         self.changed.notify_all();
     }
 
@@ -337,6 +343,8 @@ impl Hub {
     pub fn finish(&self, exit: Exit) -> Exit {
         let mut state = self.lock();
         state.flush();
+        // Work that the person cut short did not fail, however its last step ended.
+        let exit = if state.cut_short && exit != Exit::Done { Exit::Interrupted } else { exit };
         if !state.broken {
             let fine = exit == Exit::Done || (state.stopping && exit == Exit::Interrupted);
             let end = if fine { SessionState::Done } else { SessionState::Error };

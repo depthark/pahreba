@@ -136,8 +136,27 @@ pub fn answer(lang: &Lang, error: &clap::Error, args: &[String]) -> (String, Exi
     let arg =
         if kind == ErrorKind::InvalidSubcommand { safe(&context(ContextKind::InvalidSubcommand), false) } else { arg };
     let text = lang.with(key, &[("arg", Arg::Text(&arg)), ("value", Arg::Text(&value)), ("other", Arg::Text(&other))]);
-    let line = lang.with("error", &[("text", Arg::Text(&text))]);
-    (format!("{line}\n{}", lang.t("usage-more")), Exit::Usage)
+    let mut lines = vec![lang.with("error", &[("text", Arg::Text(&text))])];
+    if kind == ErrorKind::UnknownArgument
+        && let Some(task) = unquoted_task(&context(ContextKind::InvalidArg), args)
+    {
+        lines.push(lang.with("usage-quotes", &[("task", Arg::Text(&task))]));
+    }
+    lines.push(lang.t("usage-more"));
+    (lines.join("\n"), Exit::Usage)
+}
+
+/// The words of a task whose quotes were forgotten, when they can be shown inside quotes as typed.
+fn unquoted_task(unknown: &str, args: &[String]) -> Option<String> {
+    let at = args.iter().position(|arg| arg == unknown).filter(|_| !unknown.starts_with('-'))?;
+    let first = at.checked_sub(1)?;
+    let word = |arg: &String| !arg.starts_with('-') && !arg.contains(|c: char| c.is_control() || "\"$`\\!".contains(c));
+    let is_command = COMMANDS.iter().any(|(name, _)| args.get(first).is_some_and(|arg| arg == name));
+    if is_command || !args.get(first).is_some_and(word) {
+        return None;
+    }
+    let words: Vec<&str> = args[first..].iter().take_while(|arg| word(arg)).map(String::as_str).collect();
+    (words.len() > 1).then(|| safe(&words.join(" "), false))
 }
 
 #[cfg(test)]

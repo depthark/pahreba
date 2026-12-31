@@ -131,3 +131,13 @@ fn the_way_out_stays_on_the_screen() {
     second.wait_for("one-5", 1);
     after_the_clearing(&second);
 }
+
+/// A shell that nobody can see is not started.
+#[test]
+fn without_a_terminal_no_shell_is_left_behind() {
+    let setup = Setup::new();
+    let out = setup.vatra(&["terminal"]).stdin(std::process::Stdio::null()).output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let listed = setup.vatra(&["sessions"]).output().unwrap();
+    assert!(listed.stdout.is_empty(), "{}", String::from_utf8_lossy(&listed.stdout));
+}

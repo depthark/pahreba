@@ -180,18 +180,25 @@ pub fn list(app: &App, every: bool) -> Exit {
     Exit::Done
 }
 
+/// One session in a list. What goes without saying is left out: Vatra's own kind, this folder.
 fn line(app: &App, info: &SessionInfo) -> String {
     let lang = &app.lang;
-    let kind = match &info.kind {
-        SessionKind::Task => "Vatra".to_owned(),
-        SessionKind::Guest { agent, .. } => lang.about("kind-guest", "agent", agent),
-        SessionKind::Terminal => lang.t("kind-terminal"),
-    };
-    let (name, folder) = (safe(&info.name, false), safe(&info.folder, false));
-    let state = lang.t(state_key(info.state));
-    let values = [("name", &name), ("state", &state), ("kind", &kind), ("folder", &folder)];
-    let args: Vec<(&str, Arg<'_>)> = values.iter().map(|(name, value)| (*name, Arg::Text(value))).collect();
-    lang.with("session-line", &args)
+    let name = safe(&info.name, false);
+    // A session that the person cut short did not fail.
+    let halted = info.state == SessionState::Done && info.exit == Some(Exit::Interrupted);
+    let state = lang.t(if halted { "session-halted" } else { state_key(info.state) });
+    let mut line = lang.with("session-line", &[("name", Arg::Text(&name)), ("state", Arg::Text(&state))]);
+    match &info.kind {
+        SessionKind::Task => {}
+        SessionKind::Guest { agent, .. } => line = format!("{line}, {}", lang.about("kind-guest", "agent", agent)),
+        SessionKind::Terminal => line = format!("{line}, {}", lang.t("kind-terminal")),
+    }
+    line.push('.');
+    let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    if real(Path::new(&info.folder)) != real(&here()) {
+        line = format!("{line} {}", lang.about("session-folder", "folder", &info.folder));
+    }
+    line
 }
 
 fn state_key(state: SessionState) -> &'static str {
@@ -248,8 +255,20 @@ pub fn attach(app: &App, name: Option<&str>, all: bool) -> Exit {
         Ok(info) => info,
         Err(message) => return failed(app, &message),
     };
+    others_wait(app, &info.id);
     crate::terminal::reset_interrupt();
     if info.kind == SessionKind::Terminal { show_terminal(app, &info) } else { follow(app, info, Until::Left, all) }
+}
+
+/// Only one session is shown: that others wait for a decision too would stay unseen.
+fn others_wait(app: &App, shown: &str) {
+    let Some(mut all) = sessions(app).ok().and_then(|folder| vatra_host::list(&folder).ok()) else { return };
+    all.retain(|info| info.state == SessionState::Blocked && info.id != shown);
+    if let Some(next) = all.first() {
+        let handle = safe(&handle(next), false);
+        let values = [("n", Arg::Number(all.len() as u64)), ("handle", Arg::Text(&handle))];
+        app.screen.lock().say(&app.lang.with("others-wait", &values));
+    }
 }
 
 fn show_terminal(app: &App, info: &SessionInfo) -> Exit {
@@ -290,6 +309,10 @@ pub fn guest(app: &App, guest: Guest) -> Exit {
 
 /// Starts a shell in a session and shows it.
 pub fn terminal(app: &App, name: Option<String>) -> Exit {
+    // Asked before the shell exists: it would go on with nobody able to see it.
+    if !crate::terminal::can_ask() || !crate::terminal::shows_output() {
+        return failed(app, &app.lang.t("terminal-needs-terminal"));
+    }
     let (cols, rows) = crate::terminal::size().unwrap_or((80, 24));
     let mut order = Order::new(app, Start::Terminal { cols, rows }, here());
     order.name = name;
@@ -308,7 +331,8 @@ pub fn say(app: &App, name: &str, text: &str, later: bool) -> Exit {
         Ok(info) => info,
         Err(message) => return failed(app, &message),
     };
-    let sent = if info.state.is_live() {
+    let woke = !info.state.is_live();
+    let sent = if !woke {
         let when = if later { When::Later } else { When::Now };
         sessions(app).and_then(|folder| {
             vatra_host::connect(&folder, &info.id, Some(u64::MAX))
@@ -326,7 +350,8 @@ pub fn say(app: &App, name: &str, text: &str, later: bool) -> Exit {
     };
     match sent {
         Ok(()) => {
-            app.screen.lock().say(&app.lang.about("message-sent", "name", &info.name));
+            let key = if woke { "message-woke" } else { "message-sent" };
+            app.screen.lock().say(&app.lang.about(key, "name", &info.name));
             Exit::Done
         }
         Err(message) => failed(app, &message),
@@ -339,6 +364,10 @@ pub fn end(app: &App, name: &str, remove: bool) -> Exit {
         Ok(info) => info,
         Err(message) => return failed(app, &message),
     };
+    if !remove && !info.state.is_live() {
+        app.screen.lock().say(&app.lang.about("session-ended", "name", &info.name));
+        return Exit::Done;
+    }
     let done = sessions(app).and_then(|folder| {
         let fail = |error: vatra_host::Error| said(app, &error.to_string());
         if info.state.is_live() {
@@ -349,7 +378,13 @@ pub fn end(app: &App, name: &str, remove: bool) -> Exit {
     match done {
         Ok(()) => {
             let key = if remove { "session-removed" } else { "session-stopped" };
-            app.screen.lock().say(&app.lang.about(key, "name", &info.name));
+            let mut screen = app.screen.lock();
+            screen.say(&app.lang.about(key, "name", &info.name));
+            if let Some(branch) = info.branch.as_deref().filter(|_| remove) {
+                let (folder, branch) = (safe(&info.folder, false), safe(branch, false));
+                let values = [("folder", Arg::Text(&folder)), ("branch", Arg::Text(&branch))];
+                screen.say(&app.lang.with("session-kept", &values));
+            }
             Exit::Done
         }
         Err(message) => failed(app, &message),
