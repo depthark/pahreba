@@ -423,3 +423,51 @@ no-prompts = Zatím nemáte žádné šablony. Napište ji do souboru { $folder 
 prompt-own = vaše šablona
 prompt-skill = vaše dovednost
 prompt-project = dovednost tohoto projektu
+
+## History and scripts
+help-wait = --wait: počká na konec práce a vypíše odpověď
+help-search = vatra search "text": najde řádky v historii všech relací
+help-search-name = --name slovo: jen v této relaci
+help-export = vatra export jméno: rozhovor jako Markdown
+help-branch = vatra branch jméno: zkopíruje rozhovor do nové relace
+help-back = --back číslo: bez vašich posledních zpráv a toho, co po nich bylo
+search-hit = { $name }, { $who }: { $text }
+search-none = Nic se nenašlo.
+search-more = { $n ->
+    [one] Našel se ještě { $n } řádek. Hledejte přesnější slova.
+    [few] Našly se ještě { $n } řádky. Hledejte přesnější slova.
+   *[other] Našlo se ještě { $n } řádků. Hledejte přesnější slova.
+}
+who-you = vy
+who-vatra = Vatra
+who-guest = host { $agent }
+export-title = Rozhovor
+export-you = Vy
+export-answer = Odpověď
+export-guest = Odpověď agenta { $agent } (jiný program)
+export-steps = Kroky
+export-guest-steps = Kroky agenta { $agent } (jiný program)
+export-question = Otázka od Vatry
+export-guest-question = Otázka od agenta { $agent } (jiný program)
+export-note = Poznámka od Vatry
+export-answered-yes = Odpovězeno: ano.
+export-answered-no = Odpovězeno: ne.
+export-unanswered = Bez odpovědi.
+export-no-screen = Terminál si historii obrazovky neukládá.
+branch-made = Nová relace: { $name }. Je to kopie relace { $from }.
+branch-files = Soubory se nevracejí zpět: zůstávají tak, jak jsou teď.
+branch-go-on = Pokračovat: vatra say { $handle } "zpráva"
+branch-only-vatra = Zkopírovat jde jen relaci vlastního agenta Vatry. Jiný agent si rozhovor nechává pro sebe.
+branch-no-terminal = Terminál nemá rozhovor, který by šel zkopírovat.
+branch-nothing = V relaci { $name } zatím není co kopírovat.
+branch-too-far = { $n ->
+    [one] Vaše zpráva je tu jen { $n }. Za --back dejte menší číslo.
+    [few] Vaše zprávy jsou tu jen { $n }. Za --back dejte menší číslo.
+   *[other] Vašich zpráv je tu jen { $n }. Za --back dejte menší číslo.
+}
+branch-unclear = Z historie není jasné, kde ta zpráva začíná, proto se nic nezkopírovalo.
+wait-session = Relace: { $name }
+wait-decision = Práce čeká na vaše rozhodnutí. Odpovědět: vatra attach { $handle }
+wait-over = Relace skončila dřív, než byla práce hotová.
+wait-no-terminal = --wait nefunguje s relací terminálu.
+branch-copy-of = Toto je kopie relace { $from }.

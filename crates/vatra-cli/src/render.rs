@@ -198,6 +198,11 @@ impl Renderer {
         }
     }
 
+    /// Writes what is left of an unfinished answer.
+    pub fn finish_text(&mut self) {
+        self.end_text();
+    }
+
     /// A finished line of JSON.
     pub fn raw(&mut self, line: &str) {
         self.out_line(line);
@@ -326,13 +331,13 @@ impl Renderer {
                 let line = lang.about("model", "model", model);
                 if verbose { format!("{}\n{line}", lang.about("folder", "folder", workspace)) } else { line }
             }),
-            UiEvent::ToolStarted { effect } => normal.then(|| self.effect(effect)),
+            UiEvent::ToolStarted { effect } => normal.then(|| effect_line(&self.lang, effect)),
             UiEvent::ToolFinished { effect, ok: true } => {
-                verbose.then(|| lang.with("step-ok", &[("step", Arg::Text(&self.effect(effect)))]))
+                verbose.then(|| lang.with("step-ok", &[("step", Arg::Text(&effect_line(&self.lang, effect)))]))
             }
             UiEvent::ToolFinished { effect, ok: false } => normal.then(|| self.failed_step(effect)),
             UiEvent::Denied { effect, reason } => normal.then(|| {
-                let (step, reason) = (self.effect(effect), lang.deny(*reason));
+                let (step, reason) = (effect_line(&self.lang, effect), lang.deny(*reason));
                 lang.with("step-denied", &[("step", Arg::Text(&step)), ("reason", Arg::Text(&reason))])
             }),
             UiEvent::Notice { notice, .. } => Some(lang.with("note", &[("text", Arg::Text(&lang.notice(notice)))])),
@@ -351,7 +356,7 @@ impl Renderer {
 
     /// A command may have failed because it was never run. The person hears that, not only the model.
     fn failed_step(&self, effect: &Effect) -> String {
-        let step = self.effect(effect);
+        let step = effect_line(&self.lang, effect);
         let refusal = matches!(effect, Effect::Run { .. }).then(|| (self.isolation)()).flatten();
         let Some(refusal) = refusal else {
             return self.lang.with("step-failed", &[("step", Arg::Text(&step))]);
@@ -360,32 +365,30 @@ impl Renderer {
         let reason = reason.trim_end_matches('.');
         self.lang.with("step-not-isolated", &[("step", Arg::Text(&step)), ("reason", Arg::Text(reason))])
     }
+}
 
-    fn effect(&self, effect: &Effect) -> String {
-        let lang = &self.lang;
-        match effect {
-            Effect::Read { target } => lang.about("do-read", "path", &both_names(target)),
-            Effect::Search { target } if target.shown.is_empty() => lang.t("do-search-here"),
-            Effect::Search { target } => lang.about("do-search", "path", &both_names(target)),
-            Effect::Edit { target, added: 0, removed: 0, .. } => {
-                lang.about("do-edit-file", "path", &both_names(target))
-            }
-            Effect::Edit { target, added, removed, .. } => lang.with(
-                "do-edit",
-                &[
-                    ("path", Arg::Text(&safe(&both_names(target), false))),
-                    ("added", Arg::Number(u64::from(*added))),
-                    ("removed", Arg::Number(u64::from(*removed))),
-                ],
-            ),
-            Effect::Run { command, .. } => lang.about("do-run", "command", command),
-            Effect::Fetch { url } => lang.about("do-fetch", "url", url.as_str()),
-            Effect::Send { to, bytes, .. } => {
-                lang.with("do-send", &[("to", Arg::Text(&safe(to, false))), ("bytes", Arg::Number(*bytes))])
-            }
-            Effect::StartGuest { agent, .. } => lang.about("do-guest", "agent", agent),
-            Effect::Unknown { tool } => lang.about("do-unknown", "tool", tool),
+/// What an effect does, as one line.
+pub fn effect_line(lang: &Lang, effect: &Effect) -> String {
+    match effect {
+        Effect::Read { target } => lang.about("do-read", "path", &both_names(target)),
+        Effect::Search { target } if target.shown.is_empty() => lang.t("do-search-here"),
+        Effect::Search { target } => lang.about("do-search", "path", &both_names(target)),
+        Effect::Edit { target, added: 0, removed: 0, .. } => lang.about("do-edit-file", "path", &both_names(target)),
+        Effect::Edit { target, added, removed, .. } => lang.with(
+            "do-edit",
+            &[
+                ("path", Arg::Text(&safe(&both_names(target), false))),
+                ("added", Arg::Number(u64::from(*added))),
+                ("removed", Arg::Number(u64::from(*removed))),
+            ],
+        ),
+        Effect::Run { command, .. } => lang.about("do-run", "command", command),
+        Effect::Fetch { url } => lang.about("do-fetch", "url", url.as_str()),
+        Effect::Send { to, bytes, .. } => {
+            lang.with("do-send", &[("to", Arg::Text(&safe(to, false))), ("bytes", Arg::Number(*bytes))])
         }
+        Effect::StartGuest { agent, .. } => lang.about("do-guest", "agent", agent),
+        Effect::Unknown { tool } => lang.about("do-unknown", "tool", tool),
     }
 }
 

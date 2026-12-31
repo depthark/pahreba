@@ -69,6 +69,9 @@ pub enum Command {
         /// On its own Git branch in its own folder.
         #[arg(long)]
         worktree: bool,
+        /// Wait until the work is done and print the answer.
+        #[arg(long)]
+        wait: bool,
     },
     /// Another agent, held by the sandbox.
     Guest {
@@ -134,6 +137,9 @@ pub enum Command {
         /// Only when the current work is done.
         #[arg(long)]
         later: bool,
+        /// Wait until the work is done and print the answer.
+        #[arg(long)]
+        wait: bool,
     },
     /// Stop a session.
     End {
@@ -171,6 +177,26 @@ pub enum Command {
     Journal {
         #[command(subcommand)]
         command: JournalCommand,
+    },
+    // History.
+    /// Find lines in the history of all sessions.
+    Search {
+        text: String,
+        /// Only in this session.
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Print the conversation of a session as Markdown.
+    Export { session: String },
+    /// Copy the conversation of a session into a new one.
+    Branch {
+        session: String,
+        /// Without the last messages of the person and what followed them.
+        #[arg(long, default_value_t = 0)]
+        back: usize,
+        /// The name of the new session.
+        #[arg(long)]
+        name: Option<String>,
     },
 }
 
