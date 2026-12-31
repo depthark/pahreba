@@ -10,6 +10,7 @@ use std::{
 };
 
 use vatra_contracts::{DenyReason, Effect, Envelope, Exit, Failure, Target, UiEvent};
+use vatra_guard::Refusal;
 
 use crate::{
     lang::{Arg, Lang},
@@ -29,6 +30,9 @@ pub enum Level {
 
 /// The sentence about a busy folder, or `None` when no session holds it.
 pub type Holder = Box<dyn Fn() -> Option<String> + Send>;
+
+/// `None` when commands can be isolated.
+pub type Isolation = fn() -> Option<Refusal>;
 
 pub struct Streams {
     pub out: Box<dyn Write + Send>,
@@ -54,6 +58,8 @@ pub struct Renderer {
     width: fn() -> usize,
     /// Says which session holds the folder, when one does.
     holder: Option<Holder>,
+    /// Why commands cannot be isolated here, asked when one of them fails.
+    isolation: Isolation,
     /// The model has said something in this task.
     answered: bool,
     /// A refusal was announced at the question, and its event is still to come.
@@ -93,6 +99,7 @@ impl Renderer {
             out_is_file: false,
             width: || 80,
             holder: None,
+            isolation: || None,
             answered: true,
             unsaid_denial: false,
             refused: false,
@@ -106,6 +113,10 @@ impl Renderer {
 
     pub fn set_holder(&mut self, holder: Holder) {
         self.holder = Some(holder);
+    }
+
+    pub fn set_isolation(&mut self, isolation: Isolation) {
+        self.isolation = isolation;
     }
 
     /// Who holds the folder, said in place of the general advice.
@@ -319,9 +330,7 @@ impl Renderer {
             UiEvent::ToolFinished { effect, ok: true } => {
                 verbose.then(|| lang.with("step-ok", &[("step", Arg::Text(&self.effect(effect)))]))
             }
-            UiEvent::ToolFinished { effect, ok: false } => {
-                normal.then(|| lang.with("step-failed", &[("step", Arg::Text(&self.effect(effect)))]))
-            }
+            UiEvent::ToolFinished { effect, ok: false } => normal.then(|| self.failed_step(effect)),
             UiEvent::Denied { effect, reason } => normal.then(|| {
                 let (step, reason) = (self.effect(effect), lang.deny(*reason));
                 lang.with("step-denied", &[("step", Arg::Text(&step)), ("reason", Arg::Text(&reason))])
@@ -338,6 +347,18 @@ impl Renderer {
                 Exit::Error | Exit::AwaitingApproval | Exit::Usage => None,
             },
         }
+    }
+
+    /// A command may have failed because it was never run. The person hears that, not only the model.
+    fn failed_step(&self, effect: &Effect) -> String {
+        let step = self.effect(effect);
+        let refusal = matches!(effect, Effect::Run { .. }).then(|| (self.isolation)()).flatten();
+        let Some(refusal) = refusal else {
+            return self.lang.with("step-failed", &[("step", Arg::Text(&step))]);
+        };
+        let reason = self.lang.refusal(&refusal);
+        let reason = reason.trim_end_matches('.');
+        self.lang.with("step-not-isolated", &[("step", Arg::Text(&step)), ("reason", Arg::Text(reason))])
     }
 
     fn effect(&self, effect: &Effect) -> String {
@@ -504,6 +525,36 @@ pub mod tests {
             assert!(line["type"].is_string());
         }
         assert_eq!(lines[0]["model"], "m\u{1b}[2J");
+    }
+
+    #[test]
+    fn a_command_that_could_not_be_isolated_says_why() {
+        let run = Effect::Run {
+            command: "echo hi".into(),
+            cwd: serde_json::from_value(serde_json::json!({
+                "root": "workspace", "path": "/w", "shown": "", "asked": null, "links": 1
+            }))
+            .unwrap(),
+            net: vatra_contracts::NetRequest::Closed,
+            undoable: true,
+        };
+        let failed = UiEvent::ToolFinished { effect: run, ok: false };
+        let (screen, _, err) = screen(Code::En, Level::Normal, false, false);
+        screen.lock().show(&failed);
+        assert_eq!(err.text(), "Failed: Run echo hi\n");
+        screen.lock().set_isolation(|| Some(Refusal::MissingHelper("bwrap".into())));
+        screen.lock().show(&failed);
+        screen.lock().show(&UiEvent::ToolFinished { effect: read("a"), ok: false });
+        let text = err.text();
+        let lines: Vec<&str> = text.lines().skip(1).collect();
+        assert_eq!(
+            lines,
+            [
+                "Failed: Run echo hi. Reason: the program bwrap is missing. It is needed to isolate commands. \
+                 Run: vatra doctor",
+                "Failed: Read a"
+            ]
+        );
     }
 
     #[test]

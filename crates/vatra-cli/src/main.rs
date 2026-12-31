@@ -66,6 +66,7 @@ impl App {
         let screen = Screen::new(streams, Arc::clone(&lang), level, options.json);
         screen.lock().set_out_is_file(out_is_file);
         screen.lock().set_width(terminal::width);
+        screen.lock().set_isolation(|| vatra_sandbox::system().probe().err());
         let user = env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
         let home = user.filter(|user| !user.is_empty()).map(|user| PathBuf::from(user).join(".vatra"));
         Self { options, lang, screen, home }

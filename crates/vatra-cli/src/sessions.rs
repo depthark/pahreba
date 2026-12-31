@@ -273,6 +273,7 @@ pub struct Guest {
 /// Starts another agent and shows it.
 pub fn guest(app: &App, guest: Guest) -> Exit {
     let ready = session_guest::entry(app, &guest.agent).and_then(|entry| {
+        session_guest::installed(app, &entry, &here(), guest.sandbox)?;
         if guest.hosts.is_empty() { Ok(()) } else { session_guest::remember(app, entry, guest.hosts) }
     });
     if let Err(message) = ready {
