@@ -23,33 +23,28 @@ impl Sentences {
     pub fn push(&mut self, text: &str, now: Instant) -> Vec<String> {
         self.buffer.push_str(text);
         let mut out = Vec::new();
-        while let Some(end) = self.buffer.find('\n') {
-            let line: String = self.buffer.drain(..=end).collect();
-            self.line(&line, &mut out);
+        // The buffer is shortened once at the end: taking each piece off its front would move the
+        // rest every time, and one delta can hold a whole answer.
+        let buffer = std::mem::take(&mut self.buffer);
+        let mut rest = buffer.as_str();
+        while let Some((line, after)) = rest.split_once('\n') {
+            self.line(line, &mut out);
+            rest = after;
         }
-        if !self.in_code && !self.buffer.trim_start().starts_with("```") {
-            // All but the last segment are sentences; the last one may still grow.
-            loop {
-                // The number of a list item is not a sentence of its own.
-                let mut first = 0;
-                for segment in self.buffer.split_sentence_bounds() {
-                    first += segment.len();
-                    if !is_number(segment) {
-                        break;
-                    }
-                }
-                if first == self.buffer.len() {
-                    break;
-                }
-                let sentence: String = self.buffer.drain(..first).collect();
-                self.piece(&sentence, &mut out);
-            }
+        let sentences = !self.in_code && !rest.trim_start().starts_with("```");
+        loop {
+            let long = is_long(rest);
+            let sentence = sentences.then(|| first_sentence(rest)).flatten();
+            let length = match sentence {
+                Some(length) if !is_long(&rest[..length]) => length,
+                _ if long => cut_point(rest),
+                _ => break,
+            };
+            let (head, after) = rest.split_at(length);
+            self.piece(head, &mut out);
+            rest = after;
         }
-        while self.buffer.chars().count() > MAX_CHARS {
-            let cut = cut_point(&self.buffer);
-            let head: String = self.buffer.drain(..cut).collect();
-            self.piece(&head, &mut out);
-        }
+        self.buffer = rest.to_owned();
         self.since = if self.buffer.is_empty() { None } else { self.since.or(Some(now)) };
         out
     }
@@ -85,13 +80,13 @@ impl Sentences {
 
     fn line(&mut self, line: &str, out: &mut Vec<String>) {
         let fence = line.trim_start().starts_with("```");
-        let mut rest = line.trim_end_matches('\n').to_owned();
-        while rest.chars().count() > MAX_CHARS {
-            let cut = cut_point(&rest);
-            let head: String = rest.drain(..cut).collect();
-            self.piece(&head, out);
+        let mut rest = line;
+        while is_long(rest) {
+            let (head, after) = rest.split_at(cut_point(rest));
+            self.piece(head, out);
+            rest = after;
         }
-        self.piece(&rest, out);
+        self.piece(rest, out);
         self.in_code ^= fence;
     }
 
@@ -105,6 +100,38 @@ impl Sentences {
         if !tidy.is_empty() {
             out.push(tidy);
         }
+    }
+}
+
+/// More than [`MAX_CHARS`] characters, found without counting all of a long text.
+fn is_long(text: &str) -> bool {
+    // A character takes at most four bytes.
+    text.len() > 4 * MAX_CHARS || text.char_indices().nth(MAX_CHARS).is_some()
+}
+
+/// The length of the first sentence that is followed by more text; the last one may still grow.
+///
+/// Only the start of the text is looked at, and no more of it than needed, because this is asked
+/// once for every sentence. A boundary is sure when a letter follows it in the part looked at: the
+/// rules never look further than the next letter.
+fn first_sentence(text: &str) -> Option<usize> {
+    let mut size = 64;
+    loop {
+        let end = text.char_indices().nth(size).map_or(text.len(), |(at, _)| at);
+        let window = &text[..end];
+        let mut length = 0;
+        // The number of a list item is not a sentence of its own.
+        for segment in window.split_sentence_bounds() {
+            length += segment.len();
+            if !is_number(segment) {
+                break;
+            }
+        }
+        let last = end == text.len() || size >= 2 * MAX_CHARS;
+        if last || window[length..].chars().any(char::is_alphabetic) {
+            return (length < window.len()).then_some(length);
+        }
+        size *= 4;
     }
 }
 
@@ -231,5 +258,22 @@ mod tests {
         let start = Instant::now();
         assert!(sentences.push("12. Book", start).is_empty());
         assert!(sentences.overdue(start + WAIT).iter().all(|piece| piece != "12."));
+    }
+
+    /// One delta can hold a whole answer. Taking the pieces off its front one by one must not move
+    /// the rest each time: with 4 MB that took minutes in a test build.
+    #[test]
+    fn a_huge_delta_is_split_in_linear_time() {
+        for unit in ["Short one. ", "a line\n", "word ", "x"] {
+            let text = unit.repeat(4_000_000 / unit.len());
+            let start = Instant::now();
+            let (mut pieces, rest) = feed(&[&text]);
+            pieces.extend(rest);
+            assert!(start.elapsed() < Duration::from_secs(20), "{unit:?}: {:?}", start.elapsed());
+            assert!(pieces.iter().all(|piece| piece.chars().count() <= MAX_CHARS), "{unit:?}");
+            let kept: usize = pieces.iter().map(|piece| piece.split_whitespace().map(str::len).sum::<usize>()).sum();
+            let sent: usize = text.split_whitespace().map(str::len).sum();
+            assert_eq!(kept, sent, "{unit:?}");
+        }
     }
 }
