@@ -1,9 +1,13 @@
 //! Where the `vatra` program is: next to this one (as in a bundle), then on the `PATH`.
 
 use std::{
-    ffi::OsStr,
+    ffi::{OsStr, OsString},
     path::{Path, PathBuf},
+    process::{Command, Stdio},
+    time::Duration,
 };
+
+use crate::link::finish;
 
 pub const NAME: &str = if cfg!(windows) { "vatra.exe" } else { "vatra" };
 
@@ -13,6 +17,29 @@ pub const NAME: &str = if cfg!(windows) { "vatra.exe" } else { "vatra" };
 pub fn find(own_folder: Option<&Path>, path: Option<&OsStr>) -> Option<PathBuf> {
     let listed = path.into_iter().flat_map(std::env::split_paths).filter(|folder| folder.is_absolute());
     own_folder.map(Path::to_owned).into_iter().chain(listed).map(|folder| folder.join(NAME)).find(|file| runs(file))
+}
+
+/// The `PATH` that macOS gives to a program started from the Finder or the Dock.
+const BARE: &str = "/usr/bin:/bin:/usr/sbin:/sbin";
+const LIMIT: Duration = Duration::from_secs(5);
+
+/// The `PATH` for `vatra` and its sessions. From the Finder it is the bare one, without the tools of the
+/// person, so their shell is asked for its own, as other editors do.
+#[must_use]
+pub fn person_path(own: Option<OsString>, shell: Option<&OsStr>) -> Option<OsString> {
+    if own.as_deref() != Some(OsStr::new(BARE)) {
+        return own;
+    }
+    let asked = shell.map(Path::new).filter(|shell| shell.is_absolute()).and_then(|shell| {
+        let mut command = Command::new(shell);
+        command.args(["-ilc", r#"printf '\n@@%s@@\n' "$PATH""#]);
+        command.env("PATH", BARE).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+        let (said, _) = finish(command.spawn().ok()?, LIMIT).ok()?;
+        // Start-up files may print anything around it.
+        let path = said.rsplit_once("@@")?.0.rsplit_once("@@")?.1;
+        (path.contains('/') && !path.contains('\n')).then(|| OsString::from(path))
+    });
+    asked.or(own)
 }
 
 fn runs(file: &Path) -> bool {
@@ -53,6 +80,25 @@ mod tests {
         let beside = program(&own, 0o755);
         assert_eq!(find(Some(&own), Some(&path)), Some(beside));
         assert_eq!(find(None, Some(&path)), Some(listed));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_shell_is_asked_only_from_the_finder() {
+        let temp = tempfile::tempdir().unwrap();
+        let shell = temp.path().join("shell");
+        let write = |text: &str| {
+            fs::write(&shell, format!("#!/bin/sh\n{text}\n")).unwrap();
+            fs::set_permissions(&shell, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        };
+        let bare = || Some(OsString::from(BARE));
+        write("echo welcome; PATH=/tools/bin:$PATH; eval \"$2\"");
+        let full = OsString::from(format!("/tools/bin:{BARE}"));
+        assert_eq!(person_path(bare(), Some(shell.as_os_str())), Some(full));
+        assert_eq!(person_path(Some("/own".into()), Some(shell.as_os_str())), Some("/own".into()));
+        write("echo broken");
+        assert_eq!(person_path(bare(), Some(shell.as_os_str())), bare());
+        assert_eq!(person_path(bare(), None), bare());
     }
 
     #[test]

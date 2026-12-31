@@ -55,7 +55,8 @@ const run = promisify(execFile);
 const vatra = async (...args: string[]) => (await run(join(vatraFolder, "vatra"), args, { cwd: work, env, timeout: 30_000 })).stdout;
 
 type Line = { step: string; value: any };
-const lines = (): Line[] => (existsSync(report) ? readFileSync(report, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
+// The last line may still be written.
+const lines = (): Line[] => (existsSync(report) ? readFileSync(report, "utf8").split("\n").slice(0, -1).filter(Boolean).map((l) => JSON.parse(l)) : []);
 
 async function step(name: string, limit = 90_000): Promise<any> {
   const start = Date.now();

@@ -74,7 +74,7 @@ may post a notification. Debug builds have a self-check for it (`src/check.rs`),
 
 ## Known limits
 
-- A program started from the Finder has a short `PATH`. A `vatra` installed elsewhere is not found
-  unless it lies next to the window program, and new sessions inherit that short `PATH`.
+- Started from the Finder, the window asks the person's shell for its `PATH` (5 seconds at most). When the
+  shell does not answer, `vatra` and the tools of sessions are looked for in the system folders only.
 - The gateway takes a new port at each start, so the app's saved layout and settings start over then.
 - Each start of the window pairs one more device with the running gateway; the gateway takes 64.

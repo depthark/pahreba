@@ -241,10 +241,13 @@ pub fn connect(app: &AppHandle) {
     thread::spawn(move || {
         go(&app, page::STARTING);
         let own = std::env::current_exe().ok();
-        let found = program::find(own.as_deref().and_then(|file| file.parent()), std::env::var_os("PATH").as_deref());
+        let path = program::person_path(std::env::var_os("PATH"), std::env::var_os("SHELL").as_deref());
+        let found = program::find(own.as_deref().and_then(|file| file.parent()), path.as_deref());
         let answer = match found {
             None => Err(Problem::Missing),
-            Some(program) => link::ask(&program, lang.tag(), home().as_deref()).map_err(Problem::Failed),
+            Some(program) => {
+                link::ask(&program, lang.tag(), home().as_deref(), path.as_deref()).map_err(Problem::Failed)
+            }
         };
         let next = {
             let shell = app.state::<Shell>();

@@ -4,6 +4,7 @@
 //! error.
 
 use std::{
+    ffi::OsStr,
     io::Read,
     path::Path,
     process::{Child, Command, Stdio},
@@ -43,19 +44,22 @@ pub fn parse(answer: &str, success: bool) -> Result<Url, Failure> {
 }
 
 /// Runs the program. `lang` is `en`, `sk` or `cs`.
-pub fn ask(program: &Path, lang: &str, home: Option<&Path>) -> Result<Url, Failure> {
+pub fn ask(program: &Path, lang: &str, home: Option<&Path>, path: Option<&OsStr>) -> Result<Url, Failure> {
     let mut command = Command::new(program);
     command.args(["app", "--no-browser", "--json", "--lang", lang]);
     command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     if let Some(home) = home {
         command.current_dir(home);
     }
+    if let Some(path) = path {
+        command.env("PATH", path);
+    }
     let child = command.spawn().map_err(|_| Failure::NoAnswer)?;
     let (answer, success) = finish(child, LIMIT)?;
     parse(&answer, success)
 }
 
-fn finish(mut child: Child, limit: Duration) -> Result<(String, bool), Failure> {
+pub(crate) fn finish(mut child: Child, limit: Duration) -> Result<(String, bool), Failure> {
     let out = child.stdout.take().ok_or(Failure::NoAnswer)?;
     let reader = thread::spawn(move || {
         let mut answer = Vec::new();
@@ -115,6 +119,6 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_program_that_cannot_run_gives_no_answer() {
-        assert_eq!(ask(Path::new("/nonexistent/vatra"), "en", None), Err(Failure::NoAnswer));
+        assert_eq!(ask(Path::new("/nonexistent/vatra"), "en", None, None), Err(Failure::NoAnswer));
     }
 }
