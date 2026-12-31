@@ -14,10 +14,10 @@ jobs=[]
 for l in open(sys.argv[1]+'/json'):
     d=json.loads(l)
     if d.get('reason')=='compiler-artifact' and d.get('executable') and d['profile']['test']:
-        jobs.append((d['target']['name'],d['executable'],os.path.dirname(d['manifest_path'])))
+        folder=os.path.dirname(d['manifest_path']); jobs.append((d['target']['name'],d['executable'],folder))
 env=dict(os.environ)
 def run(j):
-    e=dict(env,CARGO_MANIFEST_DIR=j[2]); r=subprocess.run([j[1]],cwd=j[2],capture_output=True,text=True,env=e); return j[0],r
+    e=dict(env,CARGO_MANIFEST_DIR=j[2],CARGO_PKG_NAME=os.path.basename(j[2])); r=subprocess.run([j[1]],cwd=j[2],capture_output=True,text=True,env=e); return j[0],r
 bad=0
 with ThreadPoolExecutor(4) as p:
     for name,r in p.map(run,jobs):
