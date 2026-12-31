@@ -14,7 +14,7 @@ bun run site:check     # boundaries, types, lint, tests, build, axe in Chrome: t
 
 | On the site | From |
 |---|---|
-| Warning, measurements, install, background sessions | sections of `README.md` |
+| Warning, measurements, install, background sessions, the app | sections of `README.md` |
 | Security page, limits on the home page | `SECURITY.md` |
 | Roadmap | `docs/roadmap.md` |
 | Commands, reasons of the Guard, approval words, session states | `crates/vatra-cli/locales/*.ftl` and `help.rs` |

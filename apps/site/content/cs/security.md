@@ -1,4 +1,4 @@
-<!-- source-sha256: d83a290e6bf86486 -->
+<!-- source-sha256: b0b8b1040f2cfe19 -->
 # Bezpečnost
 
 Vatra 0.1 je ve výstavbě. Zatím ji nepoužívejte s daty, na kterých vám záleží.
@@ -40,6 +40,13 @@ neviděl. Vatru neposoudil žádný odborník zvenčí.
 - Každá relace naslouchá na místním socketu, který smí otevřít jen váš uživatel. Příkazy v izolaci se k
   němu nedostanou. Jakýkoli jiný program, který běží jako vy, ano: může relaci číst a odpovídat na její
   otázky.
+- Aplikace naslouchá na portu tohoto počítače a pouští dovnitř jen zařízení s tokenem. Token běžící
+  aplikace je v `~/.vatra/gateway`, číst ho smíte jen vy, takže ho může použít každý program, který běží
+  jako vy.
+- Spárované zařízení smí relace číst a psát do nich. Na otázky Strážce smí odpovídat a terminály
+  používat jen s `--may approve`, protože shell umí všechno, co vy. Takto spárujte jen zařízení,
+  kterému byste podali svou klávesnici. Vatra nemá vlastní šifrování: přineste si ho, například
+  Tailscale, a port nikdy neotevírejte do sítě.
 - Historie relací zůstává v `~/.vatra/sessions`, dokud ji neodstraníte příkazem `vatra end --remove`.
   Tajemství, která Vatra pozná, se do ní neukládají.
 - Jiné programy téhož uživatele mohou měnit soubory Vatry. Deník najde poškození a naivní úpravy, ne

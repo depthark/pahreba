@@ -32,7 +32,7 @@ function approvalWords(lang: Lang, d: DocStrings): string {
   return `<table><caption>${d.wordsCaption}</caption><thead><tr><th scope="col">${d.word}</th><th scope="col">${d.when}</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
-export function docs(lang: Lang, background: string, warning: string): string {
+export function docs(lang: Lang, background: string, app: string, warning: string): string {
   const s = strings[lang];
   const d = docStrings[lang];
   const states = ["session-idle", "session-working", "session-blocked", "session-done", "session-error", "session-lost"];
@@ -40,6 +40,7 @@ export function docs(lang: Lang, background: string, warning: string): string {
   const sections = [
     ["commands", d.commands, commandReference(lang, d)],
     ["background", d.background, `${background}<h3>${d.states}</h3><p>${d.statesNote}</p>${list(states.map((key) => escapeHtml(message(all, key))))}`],
+    ["app", d.app, app],
     ["models", d.models, d.modelsBody],
     ["undo", d.undo, d.undoBody],
     ["journal", d.journal, d.journalBody],

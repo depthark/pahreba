@@ -9,6 +9,7 @@ export const pieces = {
   measured: () => section(read("README.md"), "## What has been measured"),
   install: () => section(read("README.md"), "## Try it").split("\n### ")[0]?.trim() ?? "",
   background: () => section(read("README.md"), "### Work in the background"),
+  app: () => section(read("README.md"), "### The app"),
   security: () => read("SECURITY.md").trim(),
   roadmap: () => read("docs/roadmap.md").trim(),
 };

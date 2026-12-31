@@ -99,4 +99,4 @@ function roadmap(lang: Lang): string {
   return page(lang, "roadmap", `${s.roadmap}: Vatra`, `<article class="prose"><h1>${s.roadmap}</h1>${main}</article>`);
 }
 
-export const render: Record<PageName, (lang: Lang) => string> = { home, docs: (lang) => docs(lang, piece(lang, "background", "docs"), piece(lang, "warning", "docs")), security, roadmap };
+export const render: Record<PageName, (lang: Lang) => string> = { home, docs: (lang) => docs(lang, piece(lang, "background", "docs"), piece(lang, "app", "docs"), piece(lang, "warning", "docs")), security, roadmap };

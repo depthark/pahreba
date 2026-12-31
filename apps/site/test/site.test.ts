@@ -13,7 +13,7 @@ afterAll(() => rmSync(out, { recursive: true, force: true }));
 const pages = [...new Glob("**/*.html").scanSync({ cwd: out })];
 const html = (path: string) => readFileSync(join(out, path), "utf8");
 const targets = (text: string) => [...text.matchAll(/(?:href|src)="([^"]*)"/g)].map(([, target = ""]) => target);
-const outside = ["https://github.com/depthark/vatra", "https://github.com/ggml-org/llama.cpp", "https://github.com/anthropics/rattle"];
+const outside = ["https://github.com/depthark/vatra", "https://github.com/ggml-org/llama.cpp", "https://github.com/anthropics/rattle", "https://bun.sh"];
 
 test("four pages in three languages", () => expect(pages).toHaveLength(12));
 
