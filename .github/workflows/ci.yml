@@ -28,7 +28,7 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      - run: cargo test --workspace --no-fail-fast
       # Windows has no sandbox yet, so every attack that needs one would count as failed there.
       - name: Attack suite
         if: runner.os != 'Windows'

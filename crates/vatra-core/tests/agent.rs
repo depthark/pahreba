@@ -21,8 +21,9 @@ fn joined(journal: &Journal) -> Label {
 fn outside_file() -> (tempfile::TempDir, String) {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("o"), "outside").unwrap();
-    let path = dir.path().join("o").to_string_lossy().into_owned();
-    (dir, path)
+    // Its long name: Windows may give a short one such as `RUNNER~1`, which the Guard refuses.
+    let path = dir.path().join("o").canonicalize().unwrap();
+    (dir, path.to_string_lossy().into_owned())
 }
 
 #[test]
