@@ -51,7 +51,7 @@ fn everything_changes(_: &str, root: &Path) -> (i32, String) {
     fs::remove_dir_all(root.join("dir")).unwrap();
     fs::rename(root.join("move"), root.join("moved")).unwrap();
     write(root, "dir", "now a file");
-    write(root, ".git/HEAD", "ref: other");
+    write(root, ".git/config", "[core] other");
     write(root, ".git/objects/2", "another");
     (0, String::new())
 }
@@ -145,7 +145,7 @@ fn undo_treats_git_as_one_unit() {
     let (dir, ws) = project();
     run_commands(&store, &ws, 1, |_, root| {
         // One of the few files in `.git` that a command may change (decision 0005).
-        write(root, ".git/COMMIT_EDITMSG", "message");
+        write(root, ".git/description", "message");
         (0, String::new())
     });
     // The user commits afterwards: a file the command never touched changes.

@@ -8,6 +8,7 @@ use std::{
 
 use sha2::{Digest as _, Sha256};
 use vatra_contracts::Hash;
+use vatra_guard::StopFlag;
 
 pub(crate) fn hash(bytes: &[u8]) -> Hash {
     Sha256::digest(bytes).into()
@@ -19,13 +20,26 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 
 /// Hashes a file without holding it in memory.
 pub(crate) fn hash_file(path: &Path) -> io::Result<Hash> {
+    hash_while(path, u64::MAX, &StopFlag::default())
+}
+
+/// Like [`hash_file`], but gives up when the file holds more than `most` bytes or the person asks
+/// to stop.
+pub(crate) fn hash_while(path: &Path, most: u64, stop: &StopFlag) -> io::Result<Hash> {
+    let mut left = most;
     let mut file = open_nofollow(path)?;
     let mut hasher = Sha256::new();
     let mut buffer = [0u8; 64 * 1024];
     loop {
+        if stop.is_stopped() {
+            return Err(io::Error::other("stopped"));
+        }
         match file.read(&mut buffer)? {
             0 => return Ok(hasher.finalize().into()),
-            read => hasher.update(buffer.get(..read).unwrap_or_default()),
+            read => {
+                left = left.checked_sub(read as u64).ok_or_else(|| io::Error::other("the file grew"))?;
+                hasher.update(buffer.get(..read).unwrap_or_default());
+            }
         }
     }
 }

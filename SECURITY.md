@@ -62,7 +62,8 @@ cargo build --workspace
   a full rewrite.
 - Copies for undo are kept in `~/.vatra`, readable only by you. They hold the contents of files, secret
   ones included, and nothing removes them yet.
-- Files that git ignores are not saved for undo.
+- Files that git ignores are not saved for undo. Ordinary git work during a command, such as your own
+  commit, is neither taken back nor undone.
 - After `kill -9` or a power cut in the middle of a command, Vatra cannot tell its changes from yours.
 
 **Systems**

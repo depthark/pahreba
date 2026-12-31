@@ -1,11 +1,13 @@
 //! Carrying out the tool calls of one answer: plan, Guard, journal, save, act, check.
 
+use std::path::Path;
+
 use serde_json::Value;
 use vatra_contracts::{
     Answer, Block, DenyReason, Effect, Failure, Grade, Label, Message, Notice, Preview, Record, Role, Target,
     ToolOutput, UiEvent,
 };
-use vatra_guard::{Context, Verdict, decide, runs_later, user_urls};
+use vatra_guard::{Context, StopFlag, Verdict, decide, runs_later, user_urls};
 
 use crate::{
     agent::{Agent, Call, Next, Task, fact},
@@ -152,7 +154,7 @@ impl Agent<'_> {
                 let output = tool.execute(intent, payload, self.workspace);
                 self.workspace.files_changed();
                 if let Some(snapshot) = snapshot {
-                    check(state, &snapshot)?;
+                    check(state, &snapshot, &self.stop)?;
                 }
                 withdraw(state, &effect, seq, output.is_error)?;
                 output
@@ -358,13 +360,14 @@ fn withdraw(state: &mut Task<'_>, effect: &Effect, seq: u64, failed: bool) -> Re
 }
 
 /// After a command: take back what it was not allowed to change and keep the rest for undo.
-fn check(state: &mut Task<'_>, snapshot: &Snapshot) -> Result<(), Failure> {
+fn check(state: &mut Task<'_>, snapshot: &Snapshot, stop: &StopFlag) -> Result<(), Failure> {
     let folder = state.journal.folder();
     let quarantine = folder.as_ref().map(|f| f.join("quarantine").join(snapshot.intent_seq.to_string()));
-    let (done, set) = snapshot::settle(folder.as_deref(), snapshot, &state.journal.blobs, quarantine.as_deref());
+    let (done, set) = snapshot::settle(folder.as_deref(), snapshot, &state.journal.blobs, quarantine.as_deref(), stop);
     // Said before anything is written down: a full disk must not hide what happened.
     if !done.reverted.is_empty() {
-        let kept_in = quarantine.map(|q| q.display().to_string());
+        // Named only when something is there: on a full disk nothing may have been kept.
+        let kept_in = quarantine.filter(|q| holds_a_file(q)).map(|q| q.display().to_string());
         state.notice(Notice::Reverted { files: done.reverted, kept_in });
     }
     if !done.stuck.is_empty() {
@@ -375,6 +378,12 @@ fn check(state: &mut Task<'_>, snapshot: &Snapshot) -> Result<(), Failure> {
         return Err("some forbidden changes could not be taken back".to_owned().into());
     }
     Ok(())
+}
+
+fn holds_a_file(folder: &Path) -> bool {
+    std::fs::read_dir(folder).is_ok_and(|entries| {
+        entries.flatten().any(|entry| !entry.file_type().is_ok_and(|kind| kind.is_dir()) || holds_a_file(&entry.path()))
+    })
 }
 
 /// After an interruption: nothing is reverted, because the person may have made the changes.
