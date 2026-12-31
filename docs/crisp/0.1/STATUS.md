@@ -89,7 +89,7 @@ with memory, a clean session may no longer fetch any address without asking.
 | Notes of the project (`AGENTS.md`, decision 0016) | works; `vatra-core/tests/agent.rs` |
 | Prompts and skills: `vatra "/name"`, `vatra prompts` (decision 0017) | works; `vatra-cli/tests/prompts.rs` |
 | Search, export and branches of a conversation, `--wait` for scripts (`docs/scripts.md`) | works; `vatra-cli/tests/history.rs`, `scripts.rs`, `vatra-core/tests/branch.rs` |
-| MCP servers: `vatra mcp add`, `--mcp NAME` (decision 0018) | works with a server of our own; `vatra-cli/tests/mcp.rs`, `vatra-mcp/tests`. No real server was tried. No keys for servers; refused on Windows; `vatra approve` does not start them |
+| MCP servers: `vatra mcp add`, `--mcp NAME` (decision 0018) | works; `vatra-cli/tests/mcp.rs`, `vatra-mcp/tests`. By hand on macOS with the reference servers `server-everything` and `server-memory` and Qwen3.5 4B, whose exam result was raised to grade A by hand for this. No keys for servers; refused on Windows; `vatra approve` does not start them |
 | Sub-agents | not started |
 | Other computers, extensions, schedules, QR code for pairing | not started |
 

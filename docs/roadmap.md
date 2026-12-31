@@ -27,4 +27,5 @@ a person has run the tests there.
 | Idea | Wait until | Then |
 |---|---|---|
 | [Rattle](https://github.com/anthropics/rattle), a language with proofs, for the rules of the Guard | It runs on macOS, Linux and Windows on both processor types, and is maintained | Prove that a secret or foreign context can never be allowed to send. See [decision 0015](decisions/0015-rattle-later.md) |
+| Sub-agents: a helper with its own conversation that only reads and returns a summary | Somebody needs more than several sessions at once (`--worktree`, `--wait`), which work today | The core has to hold two conversations in one task and join their labels; the helper asks for nothing and changes nothing |
 | Channels (mail, chat) from ZeroClaw | 0.5 | Adapters only |

@@ -1,4 +1,4 @@
-<!-- source-sha256: 6bfd3f53557198f3 -->
+<!-- source-sha256: 59d827262b12cf66 -->
 # Plán
 
 Bez termínů. Vydání se zveřejní až tehdy, když ono i ta před ním prošla svými podmínkami. Stavět se může
@@ -28,4 +28,5 @@ testy spustilo CI nebo člověk.
 | Nápad | Čeká, než | Potom |
 |---|---|---|
 | [Rattle](https://github.com/anthropics/rattle), jazyk s důkazy, pro pravidla Strážce | Poběží na macOS, Linuxu a Windows na obou typech procesorů a bude udržovaný | Dokázat, že tajný ani cizí kontext nikdy nedostane povolení odesílat. Viz [rozhodnutí 0015](decisions/0015-rattle-later.md) |
+| Podagenti: pomocník s vlastním rozhovorem, který jen čte a vrátí shrnutí | Někomu nestačí více relací najednou (`--worktree`, `--wait`), které fungují už dnes | Jádro musí v jedné úloze držet dva rozhovory a spojit jejich značky; pomocník o nic nežádá a nic nemění |
 | Kanály (pošta, chat) ze ZeroClaw | 0.5 | Jen adaptéry |

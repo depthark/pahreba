@@ -94,8 +94,8 @@ tried only with a scripted agent, not yet with a real one.
 `vatra mcp add NAME -- PROGRAM` remembers a server of the
 [Model Context Protocol](https://modelcontextprotocol.io), and `vatra --mcp NAME "task"` uses it. The sandbox
 holds it, it does not see your project, and it reaches only the hosts you name with `--host`. You approve its start and
-every call. The model needs grade A in `vatra models --exam`; the small model above got B. This was tried only
-with a server of our own, and it does not work on Windows.
+every call. The model needs grade A in `vatra models --exam`; the small model above got B. We tried
+it on macOS with the reference servers `server-everything` and `server-memory`. It does not work on Windows.
 
 ### The app
 
