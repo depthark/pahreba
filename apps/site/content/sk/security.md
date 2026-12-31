@@ -1,4 +1,4 @@
-<!-- source-sha256: b8ef7075ad9f65f9 -->
+<!-- source-sha256: 51cf598b6edd5f03 -->
 # Bezpečnosť
 
 Vatra 0.1 je vo vývoji. Zatiaľ ju nepoužívajte s údajmi, na ktorých vám záleží.
@@ -31,6 +31,9 @@ nevidel. Vatru neposúdil žiadny odborník zvonku.
   drží už len izolácia: priečinok, jeho vlastné nastavenia a prihlásenie a servery, ktoré ste videli
   v otázke. Na tie servery môže poslať všetko, čo prečíta. Môže aj zmeniť svoje nastavenia, ktoré neskôr
   platia aj mimo Vatry. S voľbou `--no-sandbox` ho nedrží nič.
+- MCP server (`--mcp`) je program niekoho iného. Strážca sa opýta pred jeho spustením aj pred každým volaním
+  a ukáže, čo sa posiela. Drží ho izolácia: má prázdny priečinok a iba tie servery a priečinky, ktoré ste mu
+  dali. Čo vo volaní schválite, si môže nechať alebo poslať ďalej, a jeho odpoveď môže model zavádzať.
 - Poskytovateľ v cloude vidí všetko, čo agent číta. Vatra to povie na začiatku úlohy.
 - Tajomstvá sa rozpoznávajú podľa názvu súboru a podľa vzoru. Slabé heslo, tajomstvo v base64 alebo
   rozdelené na kúsky sa nerozpozná.

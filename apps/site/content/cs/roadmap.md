@@ -1,15 +1,14 @@
-<!-- source-sha256: 2fb9f947b50457ca -->
+<!-- source-sha256: 6bfd3f53557198f3 -->
 # Plán
 
 Bez termínů. Vydání se zveřejní až tehdy, když ono i ta před ním prošla svými podmínkami. Stavět se může
 dřív: 30. prosince 2026 majitel požádal, aby se na dalších vydáních pracovalo hned. Mapa funkcí s
 podrobnostmi je v [design/host-and-clients.md](design/host-and-clients.md) (anglicky).
 
-Stav k 31. prosinci 2026: z 0.2 a 0.3 jsou hotové relace, vlastní kopie projektu, terminály a hostující
-agenti, z 0.4 a 0.5 aplikace v prohlížeči, okno pro macOS, webová stránka a párování zařízení. Z 0.2 a 0.3
-ještě chybějí MCP servery pro vlastního agenta Vatry,
-hledání v historii, větvení a export rozhovoru, podagenti a API pro skripty. Nic z toho ještě není vydané:
-podmínky níže zůstávají otevřené.
+Stav k 31. prosinci 2026: z 0.2 a 0.3 jsou hotové relace, vlastní kopie projektu, terminály, hostující agenti,
+šablony a dovednosti, MCP servery, hledání, export, větvení rozhovoru a `--wait` pro skripty; z 0.4 a 0.5
+aplikace v prohlížeči, okno pro macOS, webová stránka a párování zařízení. Z 0.2 a 0.3 ještě chybějí podagenti
+a klíče pro MCP servery, které je potřebují. Nic z toho ještě není vydané: podmínky níže zůstávají otevřené.
 
 | Vydání | Co člověk dostane | Podmínka |
 |---|---|---|

@@ -41,6 +41,9 @@ pub struct Options {
     pub plain: bool,
     #[arg(long, global = true, value_enum)]
     pub lang: Option<Code>,
+    /// An MCP server that was added with `vatra mcp add`, for this task.
+    #[arg(long = "mcp", value_name = "NAME")]
+    pub mcp: Vec<String>,
 }
 
 /// What a paired device may do.
@@ -72,6 +75,14 @@ pub enum Command {
         /// Wait until the work is done and print the answer.
         #[arg(long)]
         wait: bool,
+        /// An MCP server for this task.
+        #[arg(long = "mcp", value_name = "NAME")]
+        mcp: Vec<String>,
+    },
+    /// MCP servers that tasks can use.
+    Mcp {
+        #[command(subcommand)]
+        command: McpCommand,
     },
     /// Another agent, held by the sandbox.
     Guest {
@@ -197,6 +208,26 @@ pub enum Command {
         /// The name of the new session.
         #[arg(long)]
         name: Option<String>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum McpCommand {
+    /// Add a server: its name, then `--` and the program with its arguments.
+    Add {
+        name: String,
+        /// A host the server may reach.
+        #[arg(long = "host")]
+        hosts: Vec<String>,
+        /// A folder below your home that the server may read and write.
+        #[arg(long = "settings")]
+        settings: Vec<String>,
+        #[arg(last = true, required = true)]
+        command: Vec<String>,
+    },
+    List,
+    Remove {
+        name: String,
     },
 }
 

@@ -18,7 +18,7 @@ pub(crate) const MAX_LINE: usize = 4 * 1024 * 1024;
 const MAX_ENDLESS: usize = 4 * MAX_LINE;
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Read1 {
+pub enum Read1 {
     Line(Vec<u8>),
     /// A line over the limit; it is dropped.
     TooLong,
@@ -68,7 +68,7 @@ enum Held {
 }
 
 /// A running agent. Dropping it kills everything it started.
-pub(crate) struct Process {
+pub struct Process {
     held: Held,
     input: Option<SyncSender<String>>,
 }
@@ -103,7 +103,10 @@ impl Process {
     }
 
     /// The same two pipes of an agent that already runs in the sandbox.
-    pub(crate) fn sandboxed<T: Send + 'static>(
+    ///
+    /// # Errors
+    /// When its pipes were already taken.
+    pub fn sandboxed<T: Send + 'static>(
         mut running: Running,
         events: SyncSender<T>,
         wrap: impl Fn(Read1) -> T + Send + 'static,
@@ -118,7 +121,13 @@ impl Process {
 
     /// `false` when the agent does not take its input any more.
     pub(crate) fn send(&self, message: &serde_json::Value) -> bool {
-        self.input.as_ref().is_some_and(|input| input.try_send(format!("{message}\n")).is_ok())
+        self.send_line(message.to_string())
+    }
+
+    /// Sends one message that is already written out, without a line break in it.
+    #[must_use]
+    pub fn send_line(&self, line: String) -> bool {
+        self.input.as_ref().is_some_and(|input| input.try_send(line + "\n").is_ok())
     }
 
     /// Closes the input, gives the agent time to end and kills what is left of it. `Some(true)`:

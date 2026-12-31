@@ -28,12 +28,15 @@ pub(crate) fn text_cut(raw: &str, max: usize) -> (String, bool) {
     (out, false)
 }
 
-pub(crate) fn text(raw: &str, max: usize) -> String {
+/// Foreign text made harmless and cut to `max` bytes.
+#[must_use]
+pub fn text(raw: &str, max: usize) -> String {
     text_cut(raw, max).0
 }
 
 /// For titles and names: one line.
-pub(crate) fn line(raw: &str, max: usize) -> String {
+#[must_use]
+pub fn line(raw: &str, max: usize) -> String {
     text(&raw.replace(['\n', '\r', '\t'], " "), max)
 }
 

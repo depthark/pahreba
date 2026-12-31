@@ -13,7 +13,7 @@ const KEY: &str = "sk-ant-TEST-0000-SECRETKEY-42";
 
 fn tools() -> Vec<ToolSpec> {
     let schema = json!({ "type": "object", "properties": { "path": { "type": "string" } } });
-    vec![ToolSpec { name: "read", description: "Reads a file.", schema }]
+    vec![ToolSpec { name: "read".into(), description: "Reads a file.".into(), schema }]
 }
 
 fn message(role: Role, blocks: Vec<Block>) -> Message {

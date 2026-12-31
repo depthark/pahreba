@@ -1,13 +1,13 @@
 import { Client } from "@vatra/client";
 import { Button, oneLine } from "@vatra/ui";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { languageNames, languages, translator, type Language } from "./i18n/index.ts";
+import { type Language, languageNames, languages, translator } from "./i18n/index.ts";
 import { asked, sentence } from "./lib/describe.ts";
-import { type App as AppValue, AppContext, useApp, useMedia, useSnapshot, useStored } from "./state/context.ts";
-import { type Action as LayoutAction, type Content, reduce, restore } from "./state/layout.ts";
-import { readSettings, themes } from "./state/settings.ts";
+import { AppContext, type App as AppValue, useApp, useMedia, useSnapshot, useStored } from "./state/context.ts";
+import { type Content, type Action as LayoutAction, reduce, restore } from "./state/layout.ts";
 import { codeInAddress, pair, store, TOKEN } from "./state/pairing.ts";
-import { chord, type Command, commandFor, commands, reachesTerminal } from "./state/shortcuts.ts";
+import { readSettings, themes } from "./state/settings.ts";
+import { type Command, chord, commandFor, commands, reachesTerminal } from "./state/shortcuts.ts";
 import { Announcer, useSaid } from "./views/Announcer.tsx";
 import { answeredHere, pendingKey, usePending } from "./views/Approvals.tsx";
 import { ContentView, title } from "./views/Content.tsx";

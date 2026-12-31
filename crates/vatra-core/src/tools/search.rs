@@ -36,8 +36,8 @@ struct Args {
 impl Tool for Search {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
-            name: "search",
-            description: "Find lines that contain a text. Ignored files and files with secrets are skipped.",
+            name: "search".into(),
+            description: "Find lines that contain a text. Ignored files and files with secrets are skipped.".into(),
             schema: json!({
                 "type": "object",
                 "properties": {

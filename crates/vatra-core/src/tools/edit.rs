@@ -36,9 +36,10 @@ pub(crate) fn temporary_name(seq: u64) -> String {
 impl Tool for Edit {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
-            name: "edit",
+            name: "edit".into(),
             description: "Change a file: give a text that occurs exactly once and its replacement. To create a \
-                          file, give only path and new.",
+                          file, give only path and new."
+                .into(),
             schema: json!({
                 "type": "object",
                 "properties": {

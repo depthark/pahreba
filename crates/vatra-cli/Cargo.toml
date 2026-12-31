@@ -14,6 +14,7 @@ workspace = true
 vatra-contracts.workspace = true
 vatra-guard.workspace = true
 vatra-guests.workspace = true
+vatra-mcp.workspace = true
 vatra-core.workspace = true
 vatra-models.workspace = true
 vatra-sandbox.workspace = true
@@ -42,3 +43,8 @@ path = "src/main.rs"
 
 [dev-dependencies]
 vatra-evals = { path = "../vatra-evals" }
+
+# The test program is also the fake MCP server, so it cannot use the default harness.
+[[test]]
+name = "mcp"
+harness = false

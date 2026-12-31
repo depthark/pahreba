@@ -1,12 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { ApprovalRequest, Effect } from "@vatra/protocol";
-import { seeds, sendQuestion, runQuestion } from "../../../packages/client/fake/seed.ts";
-import { diff } from "../../../packages/client/fake/seed.ts";
+import { diff, runQuestion, seeds, sendQuestion } from "../../../packages/client/fake/seed.ts";
 import { languages, translator } from "../src/i18n/index.ts";
-import { allowKey, notice, where } from "../src/lib/describe.ts";
+import { allowKey, mcpServer, notice, where } from "../src/lib/describe.ts";
 import { parseDiff } from "../src/lib/diff.ts";
 import { timeline } from "../src/lib/timeline.ts";
-import { initial, leaves, place, reduce, restore, type Action, type Layout } from "../src/state/layout.ts";
+import { type Action, initial, type Layout, leaves, place, reduce, restore } from "../src/state/layout.ts";
 import { chord, defaults, reachesTerminal } from "../src/state/shortcuts.ts";
 
 const run = (...actions: Action[]) => actions.reduce(reduce, initial());
@@ -130,5 +129,9 @@ describe("reading", () => {
     const request: ApprovalRequest = { effect, reason: "starts_guest", tainted: false, reversible: false };
     expect(allowKey({ from: "guard", request, preview: { removed: "", added: "" } })).toBe("ask.do.start_guest");
     expect(where(effect)).not.toContain("\u001b");
+    const server: Effect = { ...effect, agent: "mcp:notes" };
+    expect(allowKey({ from: "guard", request: { ...request, effect: server }, preview: { removed: "", added: "" } })).toBe("ask.do.start_mcp");
+    expect(mcpServer(server)).toBe("notes");
+    expect(mcpServer(effect)).toBeNull();
   });
 });

@@ -71,6 +71,10 @@ vatra end notes
 `vatra attach` without a name shows the session that waits for your decision, or the newest one. With
 `vatra start --worktree` the work is done on a Git branch of its own, in a folder next to the project.
 
+`vatra search "text"` looks through all conversations, `vatra export notes` prints one as Markdown and
+`vatra branch notes --back 1` goes on from an earlier point in a copy. With `--wait` a script gets the
+answer and an exit code: [docs/scripts.md](docs/scripts.md).
+
 `vatra terminal` opens a shell that goes on when its window is closed. **Ctrl-B, then D** leaves it and
 `vatra attach` brings it back. It is your own shell, without the sandbox.
 
@@ -84,6 +88,14 @@ agent yourself, and for three of them an adapter:
 [`pi-acp`](https://github.com/svkozak/pi-acp). The sandbox shows it only the folder, its own settings and the hosts you
 approve at the start; **the promise above does not hold for it**, because it decides by itself. This was
 tried only with a scripted agent, not yet with a real one.
+
+### MCP servers
+
+`vatra mcp add NAME -- PROGRAM` remembers a server of the
+[Model Context Protocol](https://modelcontextprotocol.io), and `vatra --mcp NAME "task"` uses it. The sandbox
+holds it, it does not see your project, and it reaches only the hosts you name with `--host`. You approve its start and
+every call. The model needs grade A in `vatra models --exam`; the small model above got B. This was tried only
+with a server of our own, and it does not work on Windows.
 
 ### The app
 

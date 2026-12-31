@@ -1,7 +1,7 @@
 import { Button, Dialog } from "@vatra/ui";
 import { useEffect, useId, useState } from "react";
 import { useApp } from "../state/context.ts";
-import { chord, type Command, commandFor, commands, defaults, show, type Shortcuts } from "../state/shortcuts.ts";
+import { type Command, chord, commandFor, commands, defaults, type Shortcuts, show } from "../state/shortcuts.ts";
 
 /** Nothing here answers an approval: those buttons are pressed where the facts are shown. */
 export type Action = { id: string; label: string; keys: string; run: () => void };

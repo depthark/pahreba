@@ -41,6 +41,9 @@ pub struct Order {
     pub lang: String,
     /// The session that is over and goes on.
     pub again: Option<SessionInfo>,
+    /// MCP servers of the task.
+    #[serde(default)]
+    pub mcp: Vec<String>,
     branch: Option<String>,
 }
 
@@ -55,6 +58,7 @@ impl Order {
             port: app.options.port,
             lang: app.lang.code().tag().to_owned(),
             again: None,
+            mcp: Vec::new(),
             branch: None,
         }
     }
@@ -70,6 +74,8 @@ impl Order {
             *model = had("--model");
         }
         order.port = order.port.or_else(|| had("--port")?.parse().ok());
+        let words = info.resume.as_deref().unwrap_or_default();
+        order.mcp = words.windows(2).filter(|pair| pair[0] == "--mcp").map(|pair| pair[1].clone()).collect();
         if let SessionKind::Guest { sandboxed, .. } = info.kind {
             order.sandbox = sandboxed;
         }
@@ -84,7 +90,8 @@ impl Order {
         let Start::Task { model, .. } = &self.what else { return self.again.as_ref()?.resume.clone() };
         let model = model.iter().flat_map(|model| ["--model".to_owned(), model.clone()]);
         let port = self.port.iter().flat_map(|port| ["--port".to_owned(), port.to_string()]);
-        Some(model.chain(port).collect())
+        let mcp = self.mcp.iter().flat_map(|name| ["--mcp".to_owned(), name.clone()]);
+        Some(model.chain(port).chain(mcp).collect())
     }
 }
 
@@ -241,7 +248,8 @@ fn body(app: App, order: &Order) -> (SessionKind, Result<Box<dyn Body>, String>)
             let first = Some(text.clone()).filter(|text| !text.is_empty());
             let body = choice.map(|choice| {
                 let (folder, task) = (order.folder.clone(), order.again.as_ref().and_then(|info| info.task.clone()));
-                Box::new(TaskBody { app, folder, choice, first, task }) as Box<dyn Body>
+                let mcp = order.mcp.clone();
+                Box::new(TaskBody { app, folder, choice, first, task, mcp }) as Box<dyn Body>
             });
             (SessionKind::Task, body)
         }

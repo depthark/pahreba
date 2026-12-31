@@ -40,9 +40,10 @@ impl Run {
 impl Tool for Run {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
-            name: "run",
+            name: "run".into(),
             description: "Run a shell command in the current folder. It has no network unless hosts are named \
-                          and the user agrees.",
+                          and the user agrees."
+                .into(),
             schema: json!({
                 "type": "object",
                 "properties": {

@@ -26,7 +26,14 @@ export function where(effect: Effect): string {
   }
 }
 
+/** The name of an MCP server, when that is what a start is about. */
+export function mcpServer(effect: Effect): string | null {
+  return effect.effect === "start_guest" && effect.agent.startsWith("mcp:") ? oneLine(effect.agent.slice(4)) : null;
+}
+
 export function sentence(effect: Effect, t: Translate): string {
+  const server = mcpServer(effect);
+  if (server !== null) return t("effect.start_mcp", { what: server });
   const counts: Record<string, number> = effect.effect === "edit" ? { added: effect.added, removed: effect.removed } : effect.effect === "send" ? { bytes: effect.bytes } : {};
   return t(`effect.${effect.effect}`, { ...counts, what: effect.effect === "start_guest" ? oneLine(effect.agent) : where(effect) });
 }
@@ -40,6 +47,7 @@ export function allowKey(question: Question): Key {
   if (question.from === "guest") return "ask.do.guest";
   const { effect, reversible } = question.request;
   if (reversible) return "ask.allow";
+  if (mcpServer(effect) !== null) return "ask.do.start_mcp";
   return effect.effect === "read" || effect.effect === "search" ? "ask.allow" : `ask.do.${effect.effect}`;
 }
 

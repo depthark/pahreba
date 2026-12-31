@@ -38,6 +38,11 @@ pub struct GuestBody {
     pub sandbox: bool,
 }
 
+/// The person's variables that a program in the sandbox of guests gets.
+pub fn plain_variables() -> Vec<(String, String)> {
+    PLAIN.iter().filter_map(|name| Some(((*name).to_owned(), env::var(name).ok()?))).collect()
+}
+
 /// The agent's own id of the conversation of a session that is over.
 pub fn conversation(info: &SessionInfo) -> Option<String> {
     let mut words = info.resume.as_deref()?.iter();
@@ -178,8 +183,7 @@ impl GuestBody {
             Verdict::Allow(permit) => Some(permit),
         };
         let Some(permit) = permit else { return Ok(None) };
-        let mut variables: Vec<(String, String)> =
-            PLAIN.iter().filter_map(|name| Some(((*name).to_owned(), env::var(name).ok()?))).collect();
+        let mut variables = plain_variables();
         variables.push(("PATH".to_owned(), path.to_owned()));
         let environment = GuestEnvironment {
             home,

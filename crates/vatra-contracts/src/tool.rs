@@ -1,13 +1,16 @@
 //! Description and result of a tool. The trait itself is in `vatra_core::tool`.
 
+use std::borrow::Cow;
+
 use serde::Serialize;
 
 use crate::label::Label;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ToolSpec {
-    pub name: &'static str,
-    pub description: &'static str,
+    /// Borrowed for Vatra's own tools; owned for tools whose words come from elsewhere.
+    pub name: Cow<'static, str>,
+    pub description: Cow<'static, str>,
     /// JSON Schema of the arguments. A hint for the model; Vatra validates on its own.
     pub schema: serde_json::Value,
 }

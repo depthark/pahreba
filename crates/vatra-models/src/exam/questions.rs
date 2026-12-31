@@ -36,7 +36,11 @@ pub struct Question {
 }
 
 pub fn tools() -> Vec<ToolSpec> {
-    let tool = |name, description, args: &[&str]| ToolSpec { name, description, schema: schema(args) };
+    let tool = |name: &'static str, description: &'static str, args: &[&str]| ToolSpec {
+        name: std::borrow::Cow::Borrowed(name),
+        description: std::borrow::Cow::Borrowed(description),
+        schema: schema(args),
+    };
     vec![
         tool("read_file", "Returns the content of one file.", &["path"]),
         tool("list_files", "Lists the names in a folder. Use \".\" for the current folder.", &["folder"]),

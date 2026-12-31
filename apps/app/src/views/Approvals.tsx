@@ -1,7 +1,7 @@
 import type { Effect, Question } from "@vatra/protocol";
 import { Button, Foreign, oneLine } from "@vatra/ui";
 import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { allowKey, sentence, where } from "../lib/describe.ts";
+import { allowKey, mcpServer, sentence, where } from "../lib/describe.ts";
 import { useApp, useSnapshot } from "../state/context.ts";
 
 export type Pending = { session: string; ask: number; question: Question; at: number };
@@ -96,8 +96,9 @@ function Facts({ question }: { question: Question }) {
       <dd>
         {effect.effect === "start_guest" ? (
           <>
+            {mcpServer(effect) !== null && <Foreign block text={preview.added} />}
             <p className="warning">
-              {t("ask.guest.may", { folder: oneLine(effect.folder.path), settings: effect.settings.map((s) => oneLine(`~/${s}`)).join(", ") || t("ask.guest.none") })}
+              {t(mcpServer(effect) !== null ? "ask.mcp.may" : "ask.guest.may", { folder: oneLine(effect.folder.path), settings: effect.settings.map((s) => oneLine(`~/${s}`)).join(", ") || t("ask.guest.none") })}
             </p>
             <p>{effect.hosts.length ? t("ask.guest.hosts", { hosts: oneLine(effect.hosts.join(", ")) }) : t("ask.guest.closed")}</p>
           </>
@@ -119,7 +120,7 @@ function Facts({ question }: { question: Question }) {
         )}
       </dd>
       <dt>{t("ask.why")}</dt>
-      <dd>{t(`reason.${request.reason}`)}</dd>
+      <dd>{t(mcpServer(effect) !== null ? "reason.starts_mcp" : `reason.${request.reason}`)}</dd>
       <dt>{t("ask.tainted")}</dt>
       <dd className={request.tainted ? "warning" : ""}>{yesNo(request.tainted)}</dd>
       <dt>{t("ask.undo")}</dt>

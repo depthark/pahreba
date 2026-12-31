@@ -2,7 +2,7 @@
 
 Read this first when you continue the work in a new session. Update it after every step.
 
-Updated: 2026-12-31, 05:25
+Updated: 2026-12-31, 05:50
 
 ## Where we are
 
@@ -10,7 +10,7 @@ Updated: 2026-12-31, 05:25
 |---|---|
 | Wave 1: research (6 reports in `research/`) | done |
 | Brief with measurable criteria (`1-brief.md`) | done |
-| Decisions 0001 to 0017 (`docs/decisions/`) | done |
+| Decisions 0001 to 0018 (`docs/decisions/`) | done |
 | Contracts (`vatra-contracts`, files marked `CONTRACT`) | done |
 | Thin slice: `vatra "summarize notes.md"` with a blocked injection | done, tests in `vatra-cli/tests/slice.rs` and `vatra-evals/tests/slice.rs` |
 | Wave 2: core, guard, sandbox, models, cli, evals | done, merged and connected; see "Measured" |
@@ -88,7 +88,9 @@ with memory, a clean session may no longer fetch any address without asking.
 | Website (`apps/site`) | built and checked with `bun run site:check`; publishing needs the owner |
 | Notes of the project (`AGENTS.md`, decision 0016) | works; `vatra-core/tests/agent.rs` |
 | Prompts and skills: `vatra "/name"`, `vatra prompts` (decision 0017) | works; `vatra-cli/tests/prompts.rs` |
-| MCP servers, branches and export of a conversation, sub-agents, search in history, API for scripts | not started |
+| Search, export and branches of a conversation, `--wait` for scripts (`docs/scripts.md`) | works; `vatra-cli/tests/history.rs`, `scripts.rs`, `vatra-core/tests/branch.rs` |
+| MCP servers: `vatra mcp add`, `--mcp NAME` (decision 0018) | works with a server of our own; `vatra-cli/tests/mcp.rs`, `vatra-mcp/tests`. No real server was tried. No keys for servers; refused on Windows; `vatra approve` does not start them |
+| Sub-agents | not started |
 | Other computers, extensions, schedules, QR code for pairing | not started |
 
 Local checks for other systems: `scripts/check-linux.sh` (tests) and `scripts/check-windows.sh` (compiles and

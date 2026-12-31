@@ -35,6 +35,9 @@ cargo build --workspace
   sandbox holds it: the folder, its own settings and login, and the hosts that were shown. It can send what
   it reads to those hosts, and change its own settings, which also run outside Vatra later. With
   `--no-sandbox` nothing holds it.
+- An MCP server (`--mcp`) is a program by somebody else. The Guard asks before it starts and before every call,
+  and shows what is sent. The sandbox holds it: an empty folder, and only the hosts and folders you gave it. It
+  can keep or pass on what you approve in a call, and its answer can try to mislead the model.
 - A cloud provider sees everything the agent reads. Vatra says so at the start of a task.
 - Secrets are recognised by file name and by pattern. A weak password, a secret in base64 or one split
   into pieces is not recognised.
