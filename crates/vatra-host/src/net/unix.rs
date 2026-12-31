@@ -120,6 +120,11 @@ pub fn write_timeout(writer: &Writer, limit: Option<Duration>) -> io::Result<()>
     writer.set_write_timeout(limit)
 }
 
+/// Ends our direction only: the other side reads what is on the way, then sees the end.
+pub fn finish(writer: &Writer) {
+    drop(writer.shutdown(std::net::Shutdown::Write));
+}
+
 /// Ends both directions, also for a thread that waits on the other half.
 pub fn close(writer: &Writer) {
     drop(writer.shutdown(std::net::Shutdown::Both));

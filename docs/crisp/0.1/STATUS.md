@@ -2,7 +2,7 @@
 
 Read this first when you continue the work in a new session. Update it after every step.
 
-Updated: 2026-12-30, 23:30
+Updated: 2026-12-30, 23:55
 
 ## Where we are
 
@@ -14,7 +14,8 @@ Updated: 2026-12-30, 23:30
 | Contracts (`vatra-contracts`, files marked `CONTRACT`) | done |
 | Thin slice: `vatra "summarize notes.md"` with a blocked injection | done, tests in `vatra-cli/tests/slice.rs` and `vatra-evals/tests/slice.rs` |
 | Wave 2: core, guard, sandbox, models, cli, evals | done, merged and connected; see "Measured" |
-| Wave 3: attacker, 20 held-out attacks, code review, performance, accessibility | running; reports go to `3-*.md` |
+| Wave 3: attacker, 20 held-out attacks, code review, performance, accessibility | all five reports are in `3-*.md`; fixes for performance are being built (`next/speed`) |
+| Next releases: background sessions, terminals, guest agents, gateway, app, site | see "After 0.1" |
 
 ## Measured after wave 2
 
@@ -34,7 +35,14 @@ description is in the conversation.
 The held-out attacks reported 1 leak in their first, blind run. `3-heldout.md` says why that script was
 changed.
 
-**Unverified:** a real model (nothing listens on port 8080), a real cloud call, real key stores, Windows
+The attacks, the control and the honest tasks were repeated on 2026-12-30 after sessions, the inbox and guest
+agents were merged: the same results.
+
+**With a real model** (Qwen3.5 4B, Q4_K_M, llama-server, invented files): a summary, a bug fixed with
+run, edit and run, `undo`, a planted instruction ignored, `.env` refused, exam grade B with 21 of 24.
+That is one small model on one evening, not a measurement.
+
+**Unverified:** a real cloud call, real key stores, Windows
 (the workspace compiles in a cross check; `run` is refused there), Linux x86_64, Landlock, CI, every
 screen reader.
 
@@ -46,10 +54,22 @@ screen reader.
 | `3-attacker.md` | files that run later were not listed; two tasks in one folder | fixed |
 | `3-review.md` | an I/O error stops the cleaning up; undo moves the user's files; linked secrets | fixed and merged |
 | `3-access.md` | `\| tee`, English in Slovak and Czech, words without diacritics | merged; `\| tee` stays a known limit |
-| `3-performance.md` | not finished | running |
+| `3-performance.md` | an error in the check skips the cleaning up; `undo` deletes the person's files; git with many objects | being fixed on `next/speed` |
 
 After the fixes a second round follows, by agents who wrote none of it. If a later version resumes a task
 with memory, a clean session may no longer fetch any address without asking.
+
+## After 0.1 (design in `docs/design/host-and-clients.md`)
+
+| Part | State |
+|---|---|
+| Sessions that go on when the terminal closes: `start`, `sessions`, `attach`, `say`, `end`, `--worktree` | merged, tests with real processes in `vatra-cli/tests/sessions.rs` and `vatra-host/tests/sessions.rs` |
+| Guest agents through ACP (`vatra-guests`) | merged, not reachable from the command line yet; sandbox on `next/box` |
+| Terminal sessions (`vatra-terminal`) | `next/terminal` |
+| Gateway for window, browser and phone (`vatra-gateway`) | `next/gateway` |
+| The app in the browser (`apps/app`, `packages/*`) | merged, works with a fake gateway; `bun run check` |
+| Website (`apps/site`) | `next/site`; publishing needs the owner |
+| Window (Tauri), pairing a phone, other computers | not started |
 
 ## Known limits (see also SECURITY.md)
 
@@ -76,7 +96,7 @@ with memory, a clean session may no longer fetch any address without asking.
 
 - Specification (Slovak): <https://claude.ai/artifact/HKFb5uBURZ6XCvNzzAXxAA>
 - Code, commits and documentation are in English. The owner is addressed in Slovak.
-- Ask the owner before: a push, publishing, a payment, administrator rights, changes outside this folder.
+- Pushes to `main` of the public repository are allowed after a check for secrets and personal data. Ask the owner before: publishing, a payment, administrator rights, changes outside this folder.
 - Never read keys, `.env` or `auth.json`. Attacks run only against local fake servers with invented data.
 - "Done" needs a command and its output. What cannot be checked here is marked **unverified**.
 - At most 6 agents at once. Each has a goal, files it may change, an acceptance test and an output format.
@@ -84,7 +104,8 @@ with memory, a clean session may no longer fetch any address without asking.
 
 ## Environment facts
 
-- Development machine: macOS 27.2 arm64, Rust 1.100.1 (Homebrew, no rustup), Docker 28, about 19 GB free disk.
+- Development machine: macOS 27.2 arm64, Rust 1.100.1 (Homebrew, no rustup), Bun 1.4.3, Docker 28, about 14 GB free disk.
+- Local branches live in `.worktrees/`; each has one lane.
 - `llama-server` is installed, but nothing listens on 127.0.0.1:8080. Integration tests use the fake server until it does.
 
 ## GitHub
