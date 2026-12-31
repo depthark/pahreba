@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- A dark tile of its own, so the fire reads on light and dark backgrounds. -->
+  <rect x="3" y="3" width="58" height="58" rx="14" fill="#1d1a22"/>
+  <path d="M32 8C36 18 47 23 47 36C47 45 40 50 32 50C24 50 17 45 17 36C17 27 24 24 25 16C29 19 30 22 30 24C33 20 33 14 32 8Z" fill="#f2661f"/>
+  <path d="M32 28C35 34 40 36 40 42C40 47 36 50 32 50C28 50 24 47 24 42C24 36 30 34 32 28Z" fill="#ffd34a"/>
+  <rect x="14" y="50" width="36" height="7" rx="3.5" fill="#a9785a"/>
+</svg>
