@@ -81,6 +81,22 @@ pub(crate) fn same_file(_file: &File, path: &Path) -> io::Result<bool> {
     Ok(fs::symlink_metadata(path)?.is_file())
 }
 
+/// What [`mode_of`] says about a file and a folder that Vatra makes.
+pub(crate) const NEW_FILE: u32 = if cfg!(unix) { 0o644 } else { 0 };
+pub(crate) const NEW_FOLDER: u32 = if cfg!(unix) { 0o755 } else { 0 };
+
+/// How many names a file has.
+#[cfg(unix)]
+pub(crate) fn names_of(path: &Path) -> io::Result<u64> {
+    use std::os::unix::fs::MetadataExt as _;
+    fs::symlink_metadata(path).map(|meta| meta.nlink())
+}
+
+#[cfg(windows)]
+pub(crate) fn names_of(path: &Path) -> io::Result<u64> {
+    winapi_util::file::information(&fs::File::open(path)?).map(|info| info.number_of_links())
+}
+
 #[cfg(unix)]
 pub(crate) fn mode_of(meta: &fs::Metadata) -> u32 {
     use std::os::unix::fs::PermissionsExt as _;

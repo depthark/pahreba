@@ -250,8 +250,10 @@ pub fn start(folder: &Path, id: &str, command: Command, limit: Duration) -> Resu
 /// Like [`start`], for a session that is over. The command must call [`crate::serve_again`].
 pub fn start_again(folder: &Path, id: &str, command: Command, limit: Duration) -> Result<SessionInfo, Error> {
     let dir = store::session_dir(folder, id)?;
-    let before = store::load(&dir).ok_or_else(|| Error::NoSession(id.to_owned()))?;
-    wait_until_gone(&dir, &before)?;
+    let load = || store::load(&dir).ok_or_else(|| Error::NoSession(id.to_owned()));
+    wait_until_gone(&dir, &load()?)?;
+    // Read only now: the last process may write to the very end, and that is not the answer of the new one.
+    let before = load()?;
     // What the last process said when it started is no news.
     drop(std::fs::remove_file(dir.join(store::EARLY_LOG)));
     launch(folder, id, command, limit, Some(before.changed_ms))

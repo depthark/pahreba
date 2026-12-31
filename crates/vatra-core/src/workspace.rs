@@ -12,7 +12,7 @@ use std::{
 use vatra_contracts::{PathClass, Root, Target};
 use vatra_guard::{StopFlag, classify};
 
-use crate::files::{open_nofollow, same_file};
+use crate::files::{names_of, open_nofollow, same_file};
 
 #[derive(Clone, Debug)]
 pub struct Workspace {
@@ -196,16 +196,8 @@ fn lexical(path: &Path) -> PathBuf {
 }
 
 /// Folders always have several links, so only files are counted.
-#[cfg(unix)]
 fn link_count(path: &Path) -> io::Result<u64> {
-    use std::os::unix::fs::MetadataExt;
-    let meta = path.metadata()?;
-    Ok(if meta.is_file() { meta.nlink() } else { 1 })
-}
-
-#[cfg(not(unix))]
-fn link_count(path: &Path) -> io::Result<u64> {
-    path.metadata().map(|_| 1)
+    if path.metadata()?.is_file() { names_of(path) } else { Ok(1) }
 }
 
 #[cfg(all(test, unix))]

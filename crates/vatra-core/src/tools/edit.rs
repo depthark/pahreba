@@ -7,7 +7,7 @@ use vatra_guard::classify;
 
 use super::{parse, read::MAX_BYTES};
 use crate::{
-    files::{hash, hex, mode_of, sync_folder, write_new},
+    files::{NEW_FILE, NEW_FOLDER, hash, hex, mode_of, sync_folder, write_new},
     journal::Intent,
     tool::{Plan, Tool},
     workspace::Workspace,
@@ -169,7 +169,7 @@ fn apply(workspace: &Workspace, target: &Target, before: Option<Hash>, payload: 
         }
         None => {
             create_folders(workspace.root(), parent)?;
-            0o644
+            NEW_FILE
         }
     };
     let temporary = parent.join(temporary_name(seq));
@@ -196,7 +196,7 @@ fn create_folders(root: &Path, folder: &Path) -> Result<(), String> {
             Ok(meta) if meta.is_dir() => {}
             Ok(_) => return Err("a part of the path is not a folder".to_owned()),
             Err(_) => fs::create_dir(&path)
-                .and_then(|()| crate::files::set_mode(&path, 0o755))
+                .and_then(|()| crate::files::set_mode(&path, NEW_FOLDER))
                 .map_err(|error| error.to_string())?,
         }
     }

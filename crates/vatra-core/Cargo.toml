@@ -24,6 +24,10 @@ tokio.workspace = true
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+# Safe calls for the number of hard links. `ignore` brings it anyway.
+winapi-util.workspace = true
+
 [dev-dependencies]
 rusqlite.workspace = true
 tempfile.workspace = true

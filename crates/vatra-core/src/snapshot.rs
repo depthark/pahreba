@@ -16,7 +16,7 @@ use vatra_guard::{StopFlag, classify};
 
 use crate::{
     blobs::Blobs,
-    files::{clear_locks, hash, hash_while, mode_of, open_nofollow, set_mode, write_new},
+    files::{clear_locks, hash, hash_while, mode_of, names_of, open_nofollow, set_mode, write_new},
 };
 
 #[derive(Clone, Copy)]
@@ -460,7 +460,7 @@ fn is_git_work(root: &Path, before: &Tree, now: &Tree, change: &Change) -> bool 
     match &change.after {
         Some(Kind::Folder { .. }) => true,
         Some(Kind::File { mode, .. }) => {
-            !top_folder && !executable(*mode) && links(&root.join(&change.path)).is_ok_and(|links| links == 1)
+            !top_folder && !executable(*mode) && names_of(&root.join(&change.path)).is_ok_and(|links| links == 1)
         }
         // Something was taken out. Not when a folder on the way became something else, or one of
         // the main folders is gone: then what was in it has to come back.
@@ -479,19 +479,6 @@ fn is_git_work(root: &Path, before: &Tree, now: &Tree, change: &Change) -> bool 
 /// Elsewhere the mode only says read-only.
 fn executable(mode: u32) -> bool {
     cfg!(unix) && mode & 0o111 != 0
-}
-
-/// How many names the file has.
-#[cfg(unix)]
-fn links(path: &Path) -> io::Result<u64> {
-    use std::os::unix::fs::MetadataExt as _;
-    fs::symlink_metadata(path).map(|meta| meta.nlink())
-}
-
-/// std has no stable count here.
-#[cfg(not(unix))]
-fn links(path: &Path) -> io::Result<u64> {
-    fs::symlink_metadata(path).map(|_| 1)
 }
 
 /// Git folders that are another folder now than before the command.
@@ -934,7 +921,7 @@ fn destroy(path: &Path) -> io::Result<()> {
 /// Empties a file. Not one with a second name, whose content is still wanted there.
 fn cut(path: &Path) -> io::Result<()> {
     insist(path, || {
-        if links(path)? != 1 || !fs::symlink_metadata(path)?.is_file() {
+        if names_of(path)? != 1 || !fs::symlink_metadata(path)?.is_file() {
             return Err(io::Error::other("this file cannot be emptied"));
         }
         fs::OpenOptions::new().write(true).open(path)?.set_len(0)?;

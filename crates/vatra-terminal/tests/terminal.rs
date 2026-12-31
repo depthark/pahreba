@@ -253,7 +253,9 @@ fn full_screen_program(script: &str, on_screen: &str, quit: &str) {
     let mut running =
         start(shell(&format!("i=0; while [ $i -lt 40 ]; do i=$((i+1)); echo before $i; done; {script}; echo after")));
     let until = Instant::now() + LIMIT;
-    while !running.handle.text(TextRange::Screen).contains(on_screen) {
+    // The lines before it may hold the same text, so its own screen has to be there too.
+    let own_screen = || String::from_utf8_lossy(&running.screen_bytes()).contains("\x1b[?1049h");
+    while !own_screen() || !running.handle.text(TextRange::Screen).contains(on_screen) {
         assert!(Instant::now() < until, "{on_screen:?} not in {:?}", running.handle.text(TextRange::Screen));
         std::thread::sleep(Duration::from_millis(10));
     }
@@ -263,7 +265,7 @@ fn full_screen_program(script: &str, on_screen: &str, quit: &str) {
         bytes = running.session.seen.lock().unwrap().bytes;
         std::thread::sleep(Duration::from_millis(300));
     }
-    assert!(String::from_utf8_lossy(&running.screen_bytes()).contains("\x1b[?1049h"));
+    assert!(own_screen());
     assert_same_when_redrawn(&running);
     running.type_text(quit);
     assert_eq!(running.finish(), Exit::Done);

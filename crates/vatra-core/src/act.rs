@@ -12,7 +12,7 @@ use vatra_guard::{Context, StopFlag, Verdict, decide, runs_later, user_urls};
 use crate::{
     agent::{Agent, Call, Next, Task, fact},
     chain,
-    files::{hash, hash_file, mode_of},
+    files::{NEW_FILE, NEW_FOLDER, hash, hash_file, mode_of},
     journal::{Entry, Intent},
     snapshot::{self, Change, ChangeSet, Kind, Snapshot},
     tool::Tool,
@@ -229,10 +229,10 @@ impl Agent<'_> {
                 for part in name.split('/').take(name.split('/').count().saturating_sub(1)) {
                     folder = if folder.is_empty() { part.to_owned() } else { format!("{folder}/{part}") };
                     if !self.workspace.root().join(&folder).exists() {
-                        changes.push(change(folder.clone(), None, Some(Kind::Folder { mode: 0o755 })));
+                        changes.push(change(folder.clone(), None, Some(Kind::Folder { mode: NEW_FOLDER })));
                     }
                 }
-                (None, 0o644)
+                (None, NEW_FILE)
             }
         };
         changes.push(change(target.shown.clone(), old, Some(Kind::File { mode, hash: Some(after) })));

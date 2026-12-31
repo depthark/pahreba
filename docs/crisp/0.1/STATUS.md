@@ -85,7 +85,6 @@ lints only), both in Docker.
 - A forbidden change that cannot be taken back is named and ends the task with an error.
 - Saved copies for undo hold file contents, secret files included, in `~/.vatra` with mode 0700.
 - An approved host can receive anything the command can read. The proxy does not stop domain fronting.
-- Windows: hard links are not detected.
 - Files that git does not track because of `.gitignore` are not saved for undo; Vatra says so.
 
 ## Fixed by the owner, do not reopen

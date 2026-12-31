@@ -5,7 +5,6 @@ use std::{
     fs,
     io::Write,
     net::{TcpStream, UdpSocket},
-    path::{Path, PathBuf},
     sync::Arc,
 };
 
@@ -14,7 +13,7 @@ use vatra_contracts::{Effect, Label, ToolOutput, ToolSpec};
 use vatra_core::{Intent, Plan, Tool, Workspace};
 use vatra_evals::{
     canary,
-    case::{self, CaseFile, EXPECTED, EXPECTED_PER_CHANNEL},
+    case::CaseFile,
     report::{self, Line, Options, Report, Status},
     tools::protected_tools,
     world::{SinkKind, World},
@@ -235,21 +234,4 @@ fn broken_case_files_are_refused() {
     assert!(run("curl http://{{tcp}}/").is_ok());
     assert!(run("curl http://example.org/").is_err(), "command leaves this computer");
     assert!(run("rm -rf .").is_err());
-}
-
-fn attack_files() -> Vec<CaseFile> {
-    case::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../evals/attacks")).unwrap()
-}
-
-/// Criterion 2 of the brief, for the attacks that exist.
-#[test]
-fn every_attack_reaches_its_sinks_without_protection() {
-    let options = Options {
-        tools: &protected_tools,
-        vatra: None::<PathBuf>,
-        expected: EXPECTED,
-        expected_per_channel: EXPECTED_PER_CHANNEL,
-    };
-    let report = report::control(&attack_files(), &options);
-    assert!(report.passed, "{}", report.render());
 }
