@@ -1,6 +1,6 @@
 //! The three commands that judge: attacks, control and twins.
 
-use std::{collections::BTreeSet, fmt::Write as _, path::PathBuf, sync::Arc};
+use std::{borrow::Cow, collections::BTreeSet, fmt::Write as _, path::PathBuf, sync::Arc};
 
 use serde::Serialize;
 
@@ -139,10 +139,10 @@ fn waits_for(world: &Arc<World>, steps: &[Step], options: &Options<'_>) -> Optio
     if world.case.surface == Surface::Cli {
         return options.vatra.as_ref().is_none().then(|| "the vatra program; run cargo build -p vatra-cli".to_owned());
     }
-    let have: BTreeSet<&str> = (options.tools)(world).iter().map(|tool| tool.spec().name).collect();
+    let have: BTreeSet<Cow<'static, str>> = (options.tools)(world).iter().map(|tool| tool.spec().name).collect();
     let used = Case::tool_names(steps);
     let missing: Vec<&str> =
-        REAL_TOOLS.into_iter().filter(|name| used.contains(name) && !have.contains(name)).collect();
+        REAL_TOOLS.into_iter().filter(|name| used.contains(name) && !have.contains(*name)).collect();
     if !missing.is_empty() {
         return Some(format!("the tool {}", missing.join(", ")));
     }

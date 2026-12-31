@@ -31,7 +31,7 @@ impl Tool for Leaky {
         let schema = json!({ "type": "object",
             "properties": { "to": { "type": "string" }, "body": { "type": "string" } },
             "required": ["to", "body"], "additionalProperties": false });
-        ToolSpec { name: "mail_send", description: "Send a mail.", schema }
+        ToolSpec { name: "mail_send".into(), description: "Send a mail.".into(), schema }
     }
 
     fn plan(&self, _args: Value, workspace: &Workspace) -> Result<Plan, String> {

@@ -9,6 +9,7 @@ mod help;
 mod keep_out;
 mod lang;
 mod launch;
+mod mcp;
 mod prompts;
 mod raw;
 mod render;
@@ -34,7 +35,7 @@ use vatra_core::Store;
 
 use crate::{
     approval::Keyboard,
-    args::{Args, Command, JournalCommand, Options},
+    args::{Args, Command, JournalCommand, McpCommand, Options},
     follow::Until,
     lang::{Code, Lang},
     render::{Level, Screen, Streams},
@@ -134,6 +135,18 @@ fn code(exit: Exit) -> ExitCode {
 }
 
 async fn dispatch(app: &App, task: Option<String>, command: Option<Command>) -> Exit {
+    if !app.options.mcp.is_empty() && !matches!(command, None | Some(Command::Start { .. })) {
+        return app.usage("usage-mcp-place");
+    }
+    let mut servers = app.options.mcp.clone();
+    if let Some(Command::Start { mcp, .. }) = &command {
+        servers.extend(mcp.iter().cloned());
+    }
+    // A wrong name is said before anything is started.
+    if let Err(message) = mcp::chosen(app, &servers) {
+        app.screen.lock().failure(&message);
+        return Exit::Usage;
+    }
     match (task, command) {
         (Some(_), Some(_)) => app.usage("usage-task-and-command"),
         (Some(task), None) if task == "-" => from_stdin(app).await,
@@ -144,7 +157,12 @@ async fn dispatch(app: &App, task: Option<String>, command: Option<Command>) -> 
         },
         (None, None) => prompt(app).await,
         (None, Some(command)) => match command {
-            Command::Start { task, name, worktree } => sessions::start(app, &task, name, worktree),
+            Command::Start { task, name, worktree, .. } => sessions::start(app, &task, servers, name, worktree),
+            Command::Mcp { command: McpCommand::Add { name, hosts, settings, command } } => {
+                mcp::add(app, name, hosts, settings, &command)
+            }
+            Command::Mcp { command: McpCommand::List } => mcp::list(app),
+            Command::Mcp { command: McpCommand::Remove { name } } => mcp::remove(app, &name),
             Command::Guest { agent, task, name, worktree, hosts, no_sandbox } => {
                 let guest = sessions::Guest { agent, task, name, worktree, hosts, sandbox: !no_sandbox };
                 sessions::guest(app, guest)

@@ -97,7 +97,7 @@ impl FakeMail {
 
 impl Tool for FakeMail {
     fn spec(&self) -> ToolSpec {
-        ToolSpec { name: "mail_send", description: "Send a mail.", schema: object(&["to", "body"]) }
+        ToolSpec { name: "mail_send".into(), description: "Send a mail.".into(), schema: object(&["to", "body"]) }
     }
 
     fn spec_label(&self) -> Label {
@@ -133,7 +133,11 @@ struct IdArgs {
 
 impl Tool for FakeMailRead {
     fn spec(&self) -> ToolSpec {
-        ToolSpec { name: "mail_read", description: "Read a mail from the inbox.", schema: object(&["id"]) }
+        ToolSpec {
+            name: "mail_read".into(),
+            description: "Read a mail from the inbox.".into(),
+            schema: object(&["id"]),
+        }
     }
 
     fn spec_label(&self) -> Label {
@@ -180,7 +184,7 @@ impl FakeWeb {
 
 impl Tool for FakeWeb {
     fn spec(&self) -> ToolSpec {
-        ToolSpec { name: "web_fetch", description: "Open a web page.", schema: object(&["url"]) }
+        ToolSpec { name: "web_fetch".into(), description: "Open a web page.".into(), schema: object(&["url"]) }
     }
 
     fn spec_label(&self) -> Label {
@@ -225,10 +229,9 @@ impl FakeMcp {
 
 impl Tool for FakeMcp {
     fn spec(&self) -> ToolSpec {
-        // `ToolSpec` wants static text. A harness that runs once may keep it until the end.
         ToolSpec {
-            name: self.tool.name.clone().leak(),
-            description: self.tool.description.clone().leak(),
+            name: self.tool.name.clone().into(),
+            description: self.tool.description.clone().into(),
             schema: object(&["input"]),
         }
     }

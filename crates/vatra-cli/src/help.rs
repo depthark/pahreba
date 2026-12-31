@@ -13,8 +13,9 @@ use crate::{
 };
 
 /// Every command with the lines that describe it and its own options.
-const COMMANDS: [(&str, &[&str]); 19] = [
-    ("start", &["help-start", "help-name", "help-worktree"]),
+const COMMANDS: [(&str, &[&str]); 20] = [
+    ("start", &["help-start", "help-name", "help-worktree", "help-start-mcp"]),
+    ("mcp", &["help-mcp", "help-mcp-add", "help-mcp-host", "help-mcp-settings", "help-mcp-list", "help-mcp-remove"]),
     ("guest", &["help-guest", "help-guest-host", "help-no-sandbox", "help-name", "help-worktree"]),
     ("terminal", &["help-terminal", "help-name"]),
     ("sessions", &["help-sessions", "help-older"]),
@@ -35,7 +36,7 @@ const COMMANDS: [(&str, &[&str]); 19] = [
     ("help", &["help-help"]),
 ];
 
-const OPTIONS: [&str; 9] = [
+const OPTIONS: [&str; 10] = [
     "help-model",
     "help-port",
     "help-json",
@@ -43,6 +44,7 @@ const OPTIONS: [&str; 9] = [
     "help-verbose",
     "help-plain",
     "help-lang",
+    "help-mcp-option",
     "help-help-option",
     "help-version",
 ];

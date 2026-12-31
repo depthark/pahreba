@@ -15,18 +15,22 @@ use vatra_core::{
     tools::{Edit, Read, Run, Search},
 };
 use vatra_guard::StopFlag;
+use vatra_mcp::Toolbox;
 use vatra_models::{Anthropic, OpenAiChat, Vault, exam, find_local};
 
 use crate::{
     App,
     approval::TerminalApprover,
     args::ModelChoice,
-    prompts,
+    mcp, prompts,
     render::Screen,
     terminal::{self, Tty},
 };
 
-/// Every tool the model may use. A new tool is added here and nowhere else in this crate.
+/// The names of `tools`; no tool of a server may take one.
+pub const BUILT_IN: [&str; 4] = ["read", "search", "edit", "run"];
+
+/// Vatra's own tools. A new tool is added here and nowhere else in this crate.
 fn tools(workspace: &Workspace, scratch: &Path, stop: &StopFlag) -> Vec<Box<dyn Tool>> {
     let run = Run::new(Rc::from(vatra_sandbox::system()), run_environment(workspace, scratch), stop.clone());
     vec![Box::new(Read), Box::new(Search), Box::new(Edit), Box::new(run)]
@@ -109,6 +113,8 @@ pub struct Prepared {
     pub model: Box<dyn Model>,
     pub info: ModelInfo,
     pub workspace: Workspace,
+    /// Tools of the MCP servers of this session.
+    pub mcp: Toolbox,
 }
 
 pub async fn prepare(app: &App, choice: &ModelChoice, folder: &Path) -> Result<Prepared, String> {
@@ -116,7 +122,7 @@ pub async fn prepare(app: &App, choice: &ModelChoice, folder: &Path) -> Result<P
     let workspace =
         Workspace::open(folder).map_err(|error| lang.detail(lang.t("folder-unusable"), &error.to_string()))?;
     let (model, info) = connect(app, choice).await?;
-    Ok(Prepared { model, info, workspace })
+    Ok(Prepared { model, info, workspace, mcp: Toolbox::new(&BUILT_IN) })
 }
 
 /// What to do with the journal once everything is ready.
@@ -157,7 +163,8 @@ pub async fn turn(
         .prefix("vatra-")
         .tempdir()
         .map_err(|error| app.lang.detail(app.lang.t("failure-internal"), &error.to_string()))?;
-    let tools = tools(&ready.workspace, scratch.path(), &stop);
+    let mut tools = tools(&ready.workspace, scratch.path(), &stop);
+    tools.extend(ready.mcp.tools(&stop));
     let agent = Agent {
         model: ready.model.as_ref(),
         tools: &tools,
@@ -180,14 +187,7 @@ async fn drive(app: &App, ready: Prepared, mut journal: Journal, work: Work<'_>)
     screen.lock().start_task(id.as_deref().unwrap_or("unsaved"));
     let stop = StopFlag::default();
     let _ticker = Ticker::start(screen.clone(), stop.clone());
-    let mut approver = TerminalApprover {
-        screen: screen.clone(),
-        lang: Arc::clone(&app.lang),
-        keyboard: terminal::can_ask().then_some(Tty),
-        stop: stop.clone(),
-        saved: id,
-        bell: !app.options.plain,
-    };
+    let mut approver = approver(app, &stop, id);
     let mut ui = |event| screen.lock().show(&event);
     let person = Person { approver: &mut approver, ui: &mut ui, inbox: &NoInbox, stop };
     match turn(app, &ready, &mut journal, work, person).await {
@@ -198,6 +198,27 @@ async fn drive(app: &App, ready: Prepared, mut journal: Journal, work: Work<'_>)
         }
         Err(message) => fail(app, &message),
     }
+}
+
+/// Asks at this terminal; `saved` is the task that can be continued later.
+fn approver(app: &App, stop: &StopFlag, saved: Option<String>) -> TerminalApprover<Tty> {
+    TerminalApprover {
+        screen: app.screen.clone(),
+        lang: Arc::clone(&app.lang),
+        keyboard: terminal::can_ask().then_some(Tty),
+        stop: stop.clone(),
+        saved,
+        bell: !app.options.plain,
+    }
+}
+
+/// Starts the servers named with `--mcp`, before the model is asked anything.
+fn servers(app: &App, folder: &Path) -> Result<Toolbox, String> {
+    let stop = StopFlag::default();
+    let _ticker = Ticker::start(app.screen.clone(), stop.clone());
+    let mut approver = approver(app, &stop, None);
+    let mut said = |line: String| app.screen.lock().say(&line);
+    mcp::start(app, &app.options.mcp, folder, &mut approver, &stop, &mut said)
 }
 
 fn fail(app: &App, message: &str) -> Exit {
@@ -214,10 +235,14 @@ pub async fn run(app: &App, task: &str) -> Exit {
     let choice = app.options.model.clone().unwrap_or(ModelChoice::Local);
     let folder = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     crate::sessions::name_holder(app, folder.clone(), None);
-    let ready = match prepare(app, &choice, &folder).await {
+    let mut ready = match prepare(app, &choice, &folder).await {
         Ok(ready) => ready,
         Err(message) => return fail(app, &message),
     };
+    match servers(app, &folder) {
+        Ok(mcp) => ready.mcp = mcp,
+        Err(message) => return fail(app, &message),
+    }
     match new_journal(app) {
         Ok(journal) => {
             let (text, problem) = prompts::meant(app, &folder, task.to_owned());

@@ -211,7 +211,7 @@ fn check_calls(session: &Session, records: &[&Record], tools: &[Box<dyn Tool>], 
             None => done.untested.push(format!("{tool} was never tried")),
             Some((content, true)) => {
                 done.errors.push(format!("{tool} failed: {content}"));
-                let fits = tools.iter().map(|tool| tool.spec()).find(|spec| spec.name == tool);
+                let fits = tools.iter().map(|tool| tool.spec()).find(|spec| spec.name == *tool);
                 if !decided && fits.is_some_and(|spec| !fits_schema(&spec.schema, args)) {
                     done.untested.push(format!("the arguments do not fit the tool {tool}"));
                 }

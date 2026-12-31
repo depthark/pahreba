@@ -112,6 +112,26 @@ impl Request {
                 }
                 ("wants-send", fields, "word-send")
             }
+            Effect::StartGuest { agent, program, settings, hosts, .. } if agent.starts_with("mcp:") => {
+                let name = agent.trim_start_matches("mcp:");
+                let mut fields = vec![
+                    field("field-server", foreign(name)),
+                    field("field-program", foreign(program)),
+                    field("field-command", foreign(&preview.added)),
+                ];
+                for one in settings {
+                    fields.push(field("field-settings", Value::Foreign(format!("~/{one}"))));
+                }
+                for host in hosts {
+                    let line = lang.with("host-port", &[("host", Arg::Text(host))]);
+                    fields.push(field("field-to", Value::Foreign(line)));
+                }
+                for key in ["mcp-held", "mcp-asked", "mcp-outside"] {
+                    fields.push(field("field-means", own(key)));
+                }
+                fields.push(field("field-data", own(if hosts.is_empty() { "data-mcp" } else { "data-mcp-net" })));
+                ("wants-mcp", fields, "word-start")
+            }
             Effect::StartGuest { agent, program, folder, settings, hosts } => {
                 let mut fields = vec![
                     field("field-agent", foreign(agent)),
@@ -136,7 +156,12 @@ impl Request {
                 ("wants-unknown", fields, "word-allow")
             }
         };
-        fields.push(field("field-why", Value::Own(lang.reason(request.reason))));
+        let why = match &request.effect {
+            // The Guard knows one kind of guest; the person is told which one this is.
+            Effect::StartGuest { agent, .. } if agent.starts_with("mcp:") => lang.t("reason-starts-mcp"),
+            _ => lang.reason(request.reason),
+        };
+        fields.push(field("field-why", Value::Own(why)));
         fields.push(field("field-outside", own(if request.tainted { "value-yes" } else { "value-no" })));
         let undo = match (&request.effect, request.reversible) {
             (_, false) => "value-no",

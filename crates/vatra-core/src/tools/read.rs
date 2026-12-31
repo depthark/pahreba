@@ -30,8 +30,8 @@ struct Args {
 impl Tool for Read {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
-            name: "read",
-            description: "Read a text file. The first line of the answer holds the hash that edit needs.",
+            name: "read".into(),
+            description: "Read a text file. The first line of the answer holds the hash that edit needs.".into(),
             schema: json!({
                 "type": "object",
                 "properties": {

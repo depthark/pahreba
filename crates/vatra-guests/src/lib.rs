@@ -24,4 +24,6 @@ mod process;
 mod updates;
 
 pub use agents::{AgentEntry, find_program, known_agent, known_agents};
+pub use clean::{line as clean_line, text as clean_text};
 pub use guest::{Guest, GuestError, GuestOptions, Timings};
+pub use process::{Process, Read1};

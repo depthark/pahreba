@@ -18,12 +18,13 @@ use vatra_contracts::{
 };
 use vatra_core::Inbox;
 use vatra_guard::StopFlag;
+use vatra_mcp::Toolbox;
 
 use crate::{
     App,
     args::ModelChoice,
     keep_out::Lines,
-    prompts,
+    mcp, prompts,
     task::{self, Person, Prepared, Work},
 };
 
@@ -39,6 +40,8 @@ pub struct TaskBody {
     pub first: Option<String>,
     /// A task in the journal to go on with.
     pub task: Option<String>,
+    /// MCP servers, started once for the whole session.
+    pub mcp: Vec<String>,
 }
 
 impl Body for TaskBody {
@@ -53,10 +56,14 @@ impl Body for TaskBody {
 
 impl TaskBody {
     async fn talk(mut self, session: Arc<dyn Session>) -> Exit {
-        let ready = match task::prepare(&self.app, &self.choice, &self.folder).await {
+        let mut ready = match task::prepare(&self.app, &self.choice, &self.folder).await {
             Ok(ready) => ready,
             Err(message) => return failed(session.as_ref(), &message),
         };
+        match self.servers(&session) {
+            Ok(mcp) => ready.mcp = mcp,
+            Err(message) => return failed(session.as_ref(), &message),
+        }
         session.update(&mut |info| info.model = Some(ready.info.id.clone()));
         let mut next = self.first.take();
         let mut task = self.task.take();
@@ -75,6 +82,15 @@ impl TaskBody {
                 return last;
             }
         }
+    }
+
+    /// Starts the servers before the model is asked anything. They end with the session.
+    fn servers(&self, session: &Arc<dyn Session>) -> Result<Toolbox, String> {
+        let stop = StopFlag::default();
+        let _watch = Watch::start(Arc::clone(session), stop.clone());
+        let mut approver = SessionApprover(session.as_ref());
+        let mut said = |text| session.emit(SessionEvent::Vatra { text, error: false });
+        mcp::start(&self.app, &self.mcp, &self.folder, &mut approver, &stop, &mut said)
     }
 
     /// One piece of work: a message and everything the agent does about it. `None` continues what was

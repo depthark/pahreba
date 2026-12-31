@@ -2982,6 +2982,7 @@ dependencies = [
  "vatra-guard",
  "vatra-guests",
  "vatra-host",
+ "vatra-mcp",
  "vatra-models",
  "vatra-sandbox",
  "vatra-terminal",
@@ -3091,6 +3092,21 @@ dependencies = [
  "thiserror 2.0.27",
  "vatra-contracts",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "vatra-mcp"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "vatra-contracts",
+ "vatra-core",
+ "vatra-guard",
+ "vatra-guests",
 ]
 
 [[package]]

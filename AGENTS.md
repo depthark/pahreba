@@ -16,6 +16,7 @@ leak data during a run. Read `docs/crisp/0.1/STATUS.md` for the current state an
 | `vatra-host` | Session process, history, sockets, client side of them | contracts |
 | `vatra-terminal` | Real terminals and their screen, a `Body` | contracts |
 | `vatra-guests` | Other agents through ACP, a `Body` | contracts, guard, sandbox |
+| `vatra-mcp` | MCP servers that the person added: protocol, their tools, their start in the sandbox | contracts, guard, core, guests |
 | `vatra-gateway` | One local address for window, phone and browser; holds no work | contracts, guard, host |
 | `vatra-cli` | The `vatra` program, approvals, languages | all but evals (tests may use it) |
 | `vatra-evals` | Attacks, benign twins, fake servers, measurements | all but cli |

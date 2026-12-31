@@ -38,7 +38,9 @@ fn here() -> PathBuf {
 
 pub fn task_order(app: &App, text: &str) -> Order {
     let model = app.options.model.as_ref().map(ModelChoice::to_string);
-    Order::new(app, Start::Task { text: text.to_owned(), model }, here())
+    let mut order = Order::new(app, Start::Task { text: text.to_owned(), model }, here());
+    order.mcp.clone_from(&app.options.mcp);
+    order
 }
 
 /// How a command names a session: by its name when that is safe to paste into a shell, else by its id.
@@ -126,12 +128,12 @@ fn never_began(app: &App, info: &SessionInfo) -> Exit {
 }
 
 /// Starts work and leaves it alone.
-pub fn start(app: &App, text: &str, name: Option<String>, worktree: bool) -> Exit {
+pub fn start(app: &App, text: &str, mcp: Vec<String>, name: Option<String>, worktree: bool) -> Exit {
     if text.trim().is_empty() {
         return app.usage("empty-task");
     }
     let mut order = task_order(app, text.trim());
-    (order.name, order.worktree) = (name, worktree);
+    (order.name, order.worktree, order.mcp) = (name, worktree, mcp);
     match launch(app, order) {
         Ok(info) if held_off(app, &info) => never_began(app, &info),
         Ok(info) => started(app, &info),
