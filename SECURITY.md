@@ -57,7 +57,7 @@ cargo build --workspace
   the system. A web link opens only after a dialog. WebKit may open an empty connection to the address of a
   clicked link before the window refuses it.
 - The history of sessions stays in `~/.vatra/sessions` until you remove it with `vatra end --remove`.
-  Secrets that Vatra recognises are left out of it.
+  Secrets that Vatra recognises are left out of it. What a terminal showed is not saved.
 - Other programs of the same user can change Vatra's files. The journal finds damage and naive edits, not
   a full rewrite.
 - Copies for undo are kept in `~/.vatra`, readable only by you. They hold the contents of files, secret
@@ -68,7 +68,9 @@ cargo build --workspace
 **Systems**
 - Windows has no sandbox yet. Vatra refuses to run commands there.
 - On macOS the sandbox uses `sandbox-exec`, which Apple calls deprecated.
-- On Linux Vatra needs `bubblewrap`. Without a working sandbox it refuses to run commands.
+- On Linux Vatra needs `bubblewrap`. Without a working sandbox it refuses to run commands. Ubuntu 24.04
+  and most containers do not let ordinary programs make namespaces; `vatra doctor` shows it. Allow it for
+  `bwrap` alone, with an AppArmor profile, not for the whole system.
 
 ## Report a problem
 

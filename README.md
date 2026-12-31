@@ -25,14 +25,15 @@ yet, so Vatra refuses to run commands there.
 
 ## Try it
 
-You need Rust 1.95 or newer, a [llama.cpp](https://github.com/ggml-org/llama.cpp) server with a model that
-can call tools, and on Linux the package `bubblewrap`.
+You need Rust 1.95 or newer, [llama.cpp](https://github.com/ggml-org/llama.cpp) (on macOS
+`brew install llama.cpp`) and on Linux the package `bubblewrap`. The model has to be able to call tools.
+We tried Qwen3.5 4B; the last line downloads it on the first start, 2.7 GB, and keeps running.
 
 ```bash
 git clone https://github.com/depthark/vatra
 cd vatra
 cargo install --path crates/vatra-cli
-llama-server -m model.gguf
+llama-server -hf unsloth/Qwen3.5-4B-GGUF:Q4_K_M --no-mmproj --jinja -c 16384 -np 1 --reasoning-budget 0
 ```
 
 Then, in a second terminal, in the folder you want to work in:
@@ -44,7 +45,8 @@ vatra tasks
 vatra journal verify
 ```
 
-`vatra undo` takes the last change back. `vatra --help` lists the rest.
+`vatra undo` takes the last change back, also what you changed yourself in the same files while a command
+was running. `vatra --help` lists the rest. If the shell does not find `vatra`, add `~/.cargo/bin` to `PATH`.
 
 ### Work in the background
 
@@ -68,7 +70,10 @@ vatra end notes
 
 `vatra guest claude "fix the test"` runs another agent in the same list: `claude`, `codex`, `pi`,
 `opencode` or `gemini`, through the [Agent Client Protocol](https://agentclientprotocol.com). Install the
-agent and its adapter yourself. The sandbox shows it only the folder, its own settings and the hosts you
+agent yourself, and for three of them an adapter:
+[`claude-agent-acp`](https://github.com/agentclientprotocol/claude-agent-acp),
+[`codex-acp`](https://github.com/agentclientprotocol/codex-acp) or
+[`pi-acp`](https://github.com/svkozak/pi-acp). The sandbox shows it only the folder, its own settings and the hosts you
 approve at the start; **the promise above does not hold for it**, because it decides by itself. This was
 tried only with a scripted agent, not yet with a real one.
 
