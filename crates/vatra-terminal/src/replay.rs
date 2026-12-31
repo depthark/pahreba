@@ -14,14 +14,46 @@ use alacritty_terminal::{
 
 use crate::{text::with_primary, vt::Vt};
 
+/// Places where a client may write a line of its own above the screen. Terminals skip over an OSC
+/// they do not know. `ABOVE`: a line here pushes the screen down by one, which its empty last line
+/// allows. `WITHIN`: the screen is full, so the line takes the place of the oldest one, which moves
+/// up into the scrollback. `SPARE` stands before the empty last line, which is then left out.
+const ABOVE: &[u8] = b"\x1b]7999;above\x1b\\";
+const WITHIN: &[u8] = b"\x1b]7999;within\x1b\\";
+const SPARE: &[u8] = b"\x1b]7999;spare\x1b\\\r\n";
+
+/// `screen`, the data of a `SessionEvent::Screen`, with `line` shown above the terminal. `line` is
+/// plain text of the caller, and `height` the rows that it takes.
+#[must_use]
+pub fn with_line(screen: &[u8], line: &str, height: usize) -> Vec<u8> {
+    let find = |within: &[u8], mark: &[u8]| within.windows(mark.len()).position(|part| part == mark);
+    let line = format!("{line}\r\n").into_bytes();
+    let (at, pushed) = match (find(screen, ABOVE), find(screen, WITHIN)) {
+        (Some(at), _) => (at, true),
+        (None, Some(at)) => (at, false),
+        (None, None) => (0, false),
+    };
+    let mut out = screen.to_vec();
+    out.splice(at..at, line);
+    if pushed {
+        if let Some(at) = find(&out, SPARE) {
+            out.drain(at..at + SPARE.len());
+        }
+        // The cursor was placed by its line in the session, which is now lower here.
+        let _ = std::io::Write::write_fmt(&mut out, format_args!("\x1b[{}B", height.max(1)));
+    }
+    out
+}
+
 /// What a new, empty terminal of the same size has to be sent to look and behave like this one.
-/// The title is left out.
+/// The title is left out. Empty rows at the end are not sent when nothing has scrolled away, so that
+/// a screen reader does not read them one by one.
 pub(crate) fn replay(vt: &mut Vt) -> Vec<u8> {
     let alternate = vt.term.mode().contains(TermMode::ALT_SCREEN);
     let mut out = String::new();
     let primary = with_primary(&mut vt.term, |grid| {
         let first = -i32::try_from(grid.history_size()).unwrap_or(i32::MAX);
-        rows(&mut out, grid, first);
+        rows(&mut out, grid, first, !alternate);
         if alternate {
             saved_cursor(&mut out, grid);
             place(&mut out, grid, &grid.cursor, Reach::default());
@@ -34,7 +66,7 @@ pub(crate) fn replay(vt: &mut Vt) -> Vec<u8> {
         out.push_str("\x1b[?1049h");
         charsets(&mut out, &Cursor::default());
         out.push_str("\x1b[0m\x1b[H\x1b[2J");
-        rows(&mut out, vt.term.grid(), 0);
+        rows(&mut out, vt.term.grid(), 0, true);
     }
     // The saved cursor first: it is an absolute position. The scroll region only after the text,
     // which it would stop from scrolling.
@@ -73,12 +105,26 @@ fn region(out: &mut String, vt: &Vt) -> Reach {
 }
 
 /// Draws rows one under the other. A wrapped row is filled to its end and the next character makes
-/// the receiving terminal wrap, so that it knows the two belong together.
-fn rows(out: &mut String, grid: &Grid<Cell>, first: i32) {
+/// the receiving terminal wrap, so that it knows the two belong together. In the part that is seen
+/// (`seen`) the places for a client's own line are marked.
+fn rows(out: &mut String, grid: &Grid<Cell>, first: i32, seen: bool) {
     let last = i32::try_from(grid.screen_lines()).unwrap_or(i32::MAX) - 1;
     let columns = grid.columns();
+    let cursor = grid.cursor.point.line.0.clamp(0, last);
+    let empty = |index: i32| {
+        let continues = index > first && grid[Line(index - 1)][Column(columns - 1)].flags.contains(Flags::WRAPLINE);
+        !continues && (0..columns).all(|column| is_blank(&grid[Line(index)][Column(column)]))
+    };
+    let history = first < 0;
+    let spare = cursor < last && empty(last);
+    let stop = if history { last } else { (cursor + 1..=last).rev().find(|&index| !empty(index)).unwrap_or(cursor) };
+    let mut unmarked = seen;
     let mut wrapped = false;
-    for index in first..=last {
+    for index in first..=stop {
+        if unmarked && spare && index == 0 {
+            push_mark(out, ABOVE);
+            unmarked = false;
+        }
         let row = &grid[Line(index)];
         let wraps = index < last && row[Column(columns - 1)].flags.contains(Flags::WRAPLINE);
         let mut end =
@@ -110,12 +156,24 @@ fn rows(out: &mut String, grid: &Grid<Cell>, first: i32) {
             if wrapped && end < columns {
                 out.push_str("\x1b[K");
             }
-            if index < last {
-                out.push_str("\r\n");
+            if index < stop {
+                if seen && spare && history && index + 1 == last {
+                    push_mark(out, SPARE);
+                } else {
+                    out.push_str("\r\n");
+                }
+                if unmarked && index >= 0 {
+                    push_mark(out, WITHIN);
+                    unmarked = false;
+                }
             }
         }
         wrapped = wraps;
     }
+}
+
+fn push_mark(out: &mut String, mark: &[u8]) {
+    out.push_str(&String::from_utf8_lossy(mark));
 }
 
 /// What to print for a cell, if anything. Halves of a wide character that lost their other half

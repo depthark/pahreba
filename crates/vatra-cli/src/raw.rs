@@ -16,10 +16,12 @@ use vatra_contracts::{
     session::{FromSession, ToSession},
 };
 use vatra_host::{Connection, Sender};
+use vatra_terminal::with_line;
 
 use crate::{
     App,
     safe::safe,
+    sentences::width_of,
     terminal::{self, RawMode},
 };
 
@@ -68,7 +70,7 @@ pub fn follow(app: &App, info: &SessionInfo, connection: Connection) -> Exit {
         app.screen.lock().failure(&app.lang.t("terminal-needs-terminal"));
         return Exit::Error;
     }
-    say(&app.lang.t("terminal-how-to-leave"));
+    let note = app.lang.t("terminal-how-to-leave");
     let sender = connection.sender();
     let size = terminal::size().unwrap_or((80, 24));
     let resize = |(cols, rows)| sender.send(&ToSession::Resize { cols, rows }).is_ok();
@@ -80,7 +82,7 @@ pub fn follow(app: &App, info: &SessionInfo, connection: Connection) -> Exit {
     let ended = Arc::new(AtomicU64::new(RUNNING));
     let shower = {
         let ended = Arc::clone(&ended);
-        thread::spawn(move || show(connection, &ended))
+        thread::spawn(move || show(connection, &ended, &note))
     };
     let left = type_into(&sender, &ended, size, resize);
     // Asked now: when the connection is dropped, the reader takes that for the end too.
@@ -105,24 +107,31 @@ const FINE: u64 = 1;
 const FAILED: u64 = 2;
 
 /// Writes the screen and what follows. The session has already filtered what the program writes.
-fn show(mut connection: Connection, ended: &AtomicU64) {
+fn show(mut connection: Connection, ended: &AtomicU64, note: &str) {
     let mut out = std::io::stdout();
     let mut exit = FAILED;
+    let mut told = false;
     while let Ok(Some(message)) = connection.recv() {
         let FromSession::Event { event, .. } = message else { continue };
-        let data = match *event {
-            SessionEvent::Output { data } => data,
-            SessionEvent::Screen { data, .. } => {
-                let _ = out.write_all(b"\x1b[H\x1b[2J");
-                data
-            }
+        let (data, screen) = match *event {
+            SessionEvent::Output { data } => (data, false),
+            SessionEvent::Screen { data, .. } => (data, true),
             SessionEvent::Ended { exit: how } => {
                 exit = if how == Exit::Done { FINE } else { FAILED };
                 continue;
             }
             _ => continue,
         };
-        let Ok(bytes) = STANDARD.decode(data) else { continue };
+        let Ok(mut bytes) = STANDARD.decode(data) else { continue };
+        // The screen is cleared first, then the way out is said, then the terminal drawn below it.
+        if screen {
+            let cols = terminal::size().map_or(80, |(cols, _)| usize::from(cols).max(1));
+            bytes = with_line(&bytes, note, width_of(note).div_ceil(cols));
+            bytes.splice(0..0, *b"\x1b[H\x1b[2J");
+            told = true;
+        } else if !std::mem::replace(&mut told, true) {
+            bytes.splice(0..0, format!("{note}\r\n").into_bytes());
+        }
         if out.write_all(&bytes).and_then(|()| out.flush()).is_err() {
             break;
         }

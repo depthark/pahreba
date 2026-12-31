@@ -109,3 +109,25 @@ fn a_closed_window_leaves_the_shell_alone() {
     assert!(setup.vatra(&["end", "t"]).output().unwrap().status.success());
     second.wait_for("The session is over.", 1);
 }
+
+/// The way out is printed after the screen was cleared, or nobody could read it.
+#[test]
+fn the_way_out_stays_on_the_screen() {
+    let setup = Setup::new();
+    let how = "To leave: Ctrl-B, then D";
+    let after_the_clearing = |terminal: &Terminal| {
+        terminal.wait_for(how, 1);
+        let text = terminal.text();
+        assert!(text.rfind(how).unwrap() > text.rfind("\x1b[2J").unwrap(), "{text:?}");
+    };
+    let mut first = setup.terminal(&["terminal", "--name", "t"], 80, 24);
+    first.wait_for("\x1b[2J", 1);
+    after_the_clearing(&first);
+    first.keys("echo one-$((2+3))\n");
+    first.wait_for("one-5", 1);
+    first.keys("\u{2}d");
+    assert_eq!(over(first), Some(0));
+    let second = setup.terminal(&["attach", "t"], 80, 24);
+    second.wait_for("one-5", 1);
+    after_the_clearing(&second);
+}
