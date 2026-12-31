@@ -237,8 +237,10 @@ fn an_offline_build_works() {
     if let Some(home) = std::env::home_dir() {
         let rustup = std::env::var("RUSTUP_HOME").map_or_else(|_| home.join(".rustup"), Into::into);
         let folders = [home.join(".cargo"), rustup.clone()];
+        // The one that built this test.
+        let cargo = std::path::Path::new(env!("CARGO")).parent().unwrap();
         for (_, value) in environment.env.iter_mut().filter(|(name, _)| name == "PATH") {
-            *value = format!("{}:{value}", home.join(".cargo/bin").display());
+            *value = format!("{}:{value}", cargo.display());
         }
         environment.read_only.extend(folders.into_iter().filter(|folder| folder.is_dir()));
         environment.env.push(("RUSTUP_HOME".to_owned(), rustup.to_string_lossy().into_owned()));
