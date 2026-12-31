@@ -2727,6 +2727,7 @@ dependencies = [
  "vatra-evals",
  "vatra-gateway",
  "vatra-guard",
+ "vatra-guests",
  "vatra-host",
  "vatra-models",
  "vatra-sandbox",

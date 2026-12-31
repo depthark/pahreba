@@ -16,6 +16,7 @@ use crate::{
     lang::Arg,
     launch::{Order, launch, sessions},
     safe::safe,
+    session_guest,
 };
 
 /// Sessions that are over and still listed.
@@ -43,18 +44,20 @@ pub fn start(app: &App, text: &str, name: Option<String>, worktree: bool) -> Exi
     let mut order = task_order(app, text.trim());
     (order.name, order.worktree) = (name, worktree);
     match launch(app, order) {
-        Ok(info) => {
-            let value = json!({ "type": "session", "id": info.id, "name": info.name, "folder": info.folder });
-            let mut lines = vec![app.lang.about("session-started", "name", &info.name)];
-            if info.branch.is_some() {
-                lines.push(app.lang.about("folder", "folder", &info.folder));
-            }
-            lines.push(app.lang.t("session-how-to"));
-            app.screen.lock().item(value, &lines.join("\n"));
-            Exit::Done
-        }
+        Ok(info) => started(app, &info),
         Err(message) => failed(app, &message),
     }
+}
+
+fn started(app: &App, info: &SessionInfo) -> Exit {
+    let value = json!({ "type": "session", "id": info.id, "name": info.name, "folder": info.folder });
+    let mut lines = vec![app.lang.about("session-started", "name", &info.name)];
+    if info.branch.is_some() {
+        lines.push(app.lang.about("folder", "folder", &info.folder));
+    }
+    lines.push(app.lang.t("session-how-to"));
+    app.screen.lock().item(value, &lines.join("\n"));
+    Exit::Done
 }
 
 /// Everything that runs and the newest that are over; with `every` all of them.
@@ -168,6 +171,32 @@ fn show_terminal(app: &App, info: &SessionInfo) -> Exit {
     }
 }
 
+pub struct Guest {
+    pub agent: String,
+    pub task: Option<String>,
+    pub name: Option<String>,
+    pub worktree: bool,
+    pub hosts: Vec<String>,
+    pub sandbox: bool,
+}
+
+/// Starts another agent and shows it.
+pub fn guest(app: &App, guest: Guest) -> Exit {
+    let ready = session_guest::entry(app, &guest.agent).and_then(|entry| {
+        if guest.hosts.is_empty() { Ok(()) } else { session_guest::remember(app, entry, guest.hosts) }
+    });
+    if let Err(message) = ready {
+        return failed(app, &message);
+    }
+    let mut order = Order::new(app, Start::Guest { agent: guest.agent, text: guest.task }, here());
+    (order.name, order.worktree, order.sandbox) = (guest.name, guest.worktree, guest.sandbox);
+    match launch(app, order) {
+        Ok(info) if crate::terminal::can_ask() && !app.options.json => follow(app, info, Until::Left, true),
+        Ok(info) => started(app, &info),
+        Err(message) => failed(app, &message),
+    }
+}
+
 /// Starts a shell in a session and shows it.
 pub fn terminal(app: &App, name: Option<String>) -> Exit {
     let (cols, rows) = crate::terminal::size().unwrap_or((80, 24));
@@ -197,6 +226,9 @@ pub fn say(app: &App, name: &str, text: &str, later: bool) -> Exit {
         })
     } else if info.kind == SessionKind::Task && info.task.is_some() {
         let what = task_order(app, text.trim()).what;
+        launch(app, Order::again(app, what, info.clone())).map(drop)
+    } else if let (SessionKind::Guest { agent, .. }, Some(_)) = (&info.kind, session_guest::conversation(&info)) {
+        let what = Start::Guest { agent: agent.clone(), text: Some(text.trim().to_owned()) };
         launch(app, Order::again(app, what, info.clone())).map(drop)
     } else {
         Err(app.lang.about("session-ended", "name", &info.name))

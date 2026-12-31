@@ -12,6 +12,7 @@ mod raw;
 mod render;
 mod safe;
 mod sentences;
+mod session_guest;
 mod session_task;
 mod sessions;
 mod task;
@@ -141,6 +142,10 @@ async fn dispatch(app: &App, task: Option<String>, command: Option<Command>) -> 
         (None, None) => prompt(app).await,
         (None, Some(command)) => match command {
             Command::Start { task, name, worktree } => sessions::start(app, &task, name, worktree),
+            Command::Guest { agent, task, name, worktree, hosts, no_sandbox } => {
+                let guest = sessions::Guest { agent, task, name, worktree, hosts, sandbox: !no_sandbox };
+                sessions::guest(app, guest)
+            }
             Command::Terminal { name } => sessions::terminal(app, name),
             Command::App { close: true, .. } => app::close(app),
             Command::App { no_browser, .. } => app::open(app, no_browser),

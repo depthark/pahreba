@@ -70,6 +70,22 @@ pub enum Command {
         #[arg(long)]
         worktree: bool,
     },
+    /// Another agent, held by the sandbox.
+    Guest {
+        /// pi, claude, codex, opencode or gemini.
+        agent: String,
+        task: Option<String>,
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long)]
+        worktree: bool,
+        /// A host the agent may reach, remembered for this agent.
+        #[arg(long = "host")]
+        hosts: Vec<String>,
+        /// The agent can do everything you can.
+        #[arg(long)]
+        no_sandbox: bool,
+    },
     /// A shell that goes on when its window is closed.
     Terminal {
         #[arg(long)]

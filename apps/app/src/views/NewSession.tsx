@@ -3,7 +3,7 @@ import { Button, Field, oneLine, visible } from "@vatra/ui";
 import { useEffect, useId, useState } from "react";
 import { useApp, useSnapshot } from "../state/context.ts";
 
-const AGENTS = { pi: "Pi", "claude-code": "Claude Code", codex: "Codex" } as const;
+const AGENTS = { claude: "Claude Code", codex: "Codex", pi: "Pi", opencode: "opencode", gemini: "Gemini CLI" } as const;
 type What = "task" | "terminal" | keyof typeof AGENTS;
 
 function what(choice: What, text: string): Start {

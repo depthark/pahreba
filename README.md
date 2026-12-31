@@ -61,6 +61,14 @@ vatra end notes
 `vatra attach` without a name shows the session that waits for your decision, or the newest one. With
 `vatra start --worktree` the work is done on a Git branch of its own, in a folder next to the project.
 
+### Other agents
+
+`vatra guest claude "fix the test"` runs another agent in the same list: `claude`, `codex`, `pi`,
+`opencode` or `gemini`, through the [Agent Client Protocol](https://agentclientprotocol.com). Install the
+agent and its adapter yourself. The sandbox shows it only the folder, its own settings and the hosts you
+approve at the start; **the promise above does not hold for it**, because it decides by itself. This was
+tried only with a scripted agent, not yet with a real one.
+
 ### The app
 
 `vatra app` opens the same sessions in the browser: a list, approvals, changes and terminals. It listens

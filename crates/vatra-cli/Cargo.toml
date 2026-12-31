@@ -13,6 +13,7 @@ workspace = true
 [dependencies]
 vatra-contracts.workspace = true
 vatra-guard.workspace = true
+vatra-guests.workspace = true
 vatra-core.workspace = true
 vatra-models.workspace = true
 vatra-sandbox.workspace = true

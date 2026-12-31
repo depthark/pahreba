@@ -31,6 +31,10 @@ cargo build --workspace
   too. Read the changes first.
 
 **The model provider**
+- Another agent (`vatra guest`) decides by itself. The Guard asks you once, before it starts. Then only the
+  sandbox holds it: the folder, its own settings and login, and the hosts that were shown. It can send what
+  it reads to those hosts, and change its own settings, which also run outside Vatra later. With
+  `--no-sandbox` nothing holds it.
 - A cloud provider sees everything the agent reads. Vatra says so at the start of a task.
 - Secrets are recognised by file name and by pattern. A weak password, a secret in base64 or one split
   into pieces is not recognised.

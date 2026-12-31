@@ -127,13 +127,13 @@ impl TaskBody {
     }
 }
 
-fn failed(session: &dyn Session, message: &str) -> Exit {
+pub fn failed(session: &dyn Session, message: &str) -> Exit {
     session.emit(SessionEvent::Vatra { text: without_secrets(message), error: true });
     Exit::Error
 }
 
 /// Asks everybody who watches the session. What is saved in the history holds no secrets.
-struct SessionApprover<'a>(&'a dyn Session);
+pub struct SessionApprover<'a>(pub &'a dyn Session);
 
 impl Approver for SessionApprover<'_> {
     fn ask(&mut self, request: &ApprovalRequest, preview: &Preview) -> Answer {
