@@ -24,12 +24,13 @@ pub type Script = Box<dyn Fn(&[Message]) -> Vec<Block>>;
 pub struct FakeModel {
     pub script: Script,
     pub seen: RefCell<Vec<Vec<Message>>>,
+    pub system: RefCell<String>,
     pub context_tokens: Option<u64>,
 }
 
 impl FakeModel {
     pub fn new(script: impl Fn(&[Message]) -> Vec<Block> + 'static) -> Self {
-        Self { script: Box::new(script), seen: RefCell::default(), context_tokens: None }
+        Self { script: Box::new(script), seen: RefCell::default(), system: RefCell::default(), context_tokens: None }
     }
 
     /// Answers by how many answers the conversation already holds, so that a continued task goes on.
@@ -79,6 +80,7 @@ impl Model for FakeModel {
         _on_event: &'a mut dyn FnMut(StreamEvent),
     ) -> ModelFuture<'a, Completion> {
         self.seen.borrow_mut().push(request.messages.to_vec());
+        request.system.clone_into(&mut self.system.borrow_mut());
         let blocks = (self.script)(request.messages);
         let calls = blocks.iter().any(|block| matches!(block, Block::ToolCall { .. }));
         let timing = Timing { wall_ms: 1, first_token_ms: 1, tokens_per_second: Figure::NotAvailable };
