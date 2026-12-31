@@ -23,7 +23,8 @@ fn a_branch_keeps_the_labels_and_leaves_out_what_came_after() {
     let (_project, ws) = folder(&[("a.txt", "foreign words")]);
     let outside = tempfile::tempdir().unwrap();
     std::fs::write(outside.path().join("o.txt"), "out").unwrap();
-    let path = outside.path().join("o.txt");
+    // Its long name, as in `agent.rs`.
+    let path = outside.path().join("o.txt").canonicalize().unwrap();
     let model = FakeModel::new(move |messages| {
         let last = texts(std::slice::from_ref(messages.last().unwrap()));
         if last.contains("first") {
@@ -67,7 +68,7 @@ fn a_branch_holds_no_approval_runs_no_command_again_and_takes_no_change_back() {
     let (project, ws) = folder(&[("a.txt", "one")]);
     let outside = tempfile::tempdir().unwrap();
     std::fs::write(outside.path().join("o.txt"), "out").unwrap();
-    let path = outside.path().join("o.txt");
+    let path = outside.path().join("o.txt").canonicalize().unwrap();
     let model = FakeModel::new(move |messages| match answers(messages) {
         0 => vec![call("edit", json!({ "path": "a.txt", "old": "one", "new": "two" }))],
         1 => vec![call("run", json!({ "command": "make" }))],
@@ -109,7 +110,7 @@ fn a_call_without_a_result_is_not_copied() {
     let (_project, ws) = folder(&[]);
     let outside = tempfile::tempdir().unwrap();
     std::fs::write(outside.path().join("o.txt"), "out").unwrap();
-    let path = outside.path().join("o.txt");
+    let path = outside.path().join("o.txt").canonicalize().unwrap();
     let model = FakeModel::turns(vec![vec![call("read", json!({ "path": path }))]]);
     let tools = no_commands(&ws);
     let setup = Setup::new(&model, &tools, &ws);

@@ -72,8 +72,11 @@ mod fake {
             "echo" => format!("echo {} \u{1b}[2J", text("text")),
             "look" => {
                 let path = text("path");
+                // On Linux the sandbox puts two empty, closed folders there, so that nobody else can.
+                let guard = |name: &std::ffi::OsStr| name == ".git" || name == ".vatra";
                 let found = fs::read_dir(path)
-                    .map(|all| format!("{} entries", all.count()))
+                    .map(|all| all.flatten().filter(|entry| !guard(&entry.file_name())).count())
+                    .map(|count| format!("{count} entries"))
                     .or_else(|_| fs::read_to_string(path));
                 found.map_or_else(|error| format!("refused: {}", error.kind()), |found| format!("got: {found}"))
             }
