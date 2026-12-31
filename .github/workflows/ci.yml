@@ -51,5 +51,6 @@ jobs:
       - run: bun install --frozen-lockfile
       # The tests use the Chrome that the runner has.
       - run: bun run check
+      - run: bun run site:check
       - name: The real program in a real browser
         run: cargo build && bun run e2e:real
