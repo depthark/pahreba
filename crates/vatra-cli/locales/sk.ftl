@@ -163,6 +163,7 @@ journal-none = Denník: zatiaľ žiadny
 
 ## Errors
 store-io = priečinok s údajmi Vatry sa nedá použiť
+store-full = disk je plný. Uvoľnite miesto a skúste to znova
 store-damaged = denník je poškodený pri zázname { $seq }
 store-truncated = chýba koniec denníka
 store-no-task = taká úloha neexistuje
