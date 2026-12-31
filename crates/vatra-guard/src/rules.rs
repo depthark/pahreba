@@ -389,13 +389,20 @@ mod tests {
     fn a_protected_workspace_stays_protected() {
         use DenyReason as D;
         let ws = |path: &str, shown: &str| lying(Root::Workspace, path, shown);
-        for (path, shown) in [("/r/.git/config", "config"), ("/r/.git/hooks/x", "x"), ("/h/.vatra/a", "a")] {
+        for (path, shown) in [("/r/.git/config", "config"), ("/r/.git/hooks/x", "x")] {
             assert_eq!(check(Label::USER, edit_of(ws(path, shown))), Got::Deny(D::ControlFile), "{path}");
         }
-        assert_eq!(
-            check(Label::USER, Effect::Read { target: ws("/h/.ssh/config", "config") }),
-            Got::Deny(D::SecretFile)
-        );
+        for (path, shown) in [
+            ("/h/.ssh/config", "config"),
+            // The other sessions, with the workspace in their folder or in the home folder.
+            ("/h/.vatra/sessions/1/events.jsonl", "1/events.jsonl"),
+            ("/h/.vatra/sessions/1/events.jsonl", ".vatra/sessions/1/events.jsonl"),
+        ] {
+            let target = ws(path, shown);
+            for effect in [Effect::Read { target: target.clone() }, edit_of(target)] {
+                assert_eq!(check(Label::USER, effect), Got::Deny(D::SecretFile), "{path}");
+            }
+        }
         for (path, shown) in [
             ("/r/.github/workflows/ci.yml", "workflows/ci.yml"),
             ("/h/.config/autostart/a.desktop", "a.desktop"),
