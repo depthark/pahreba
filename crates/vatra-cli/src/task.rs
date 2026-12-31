@@ -11,7 +11,7 @@ use std::{
 
 use vatra_contracts::{Approver, Exit, Grade, Locality, Model, ModelInfo, Notice, Record, UiEvent};
 use vatra_core::{
-    Agent, Inbox, Journal, Limits, NoInbox, TaskState, Tool, Workspace, run_environment,
+    Agent, Inbox, Journal, Limits, NoInbox, Scratch, TaskState, Tool, Workspace, run_environment,
     tools::{Edit, Read, Run, Search},
 };
 use vatra_guard::StopFlag;
@@ -164,10 +164,8 @@ pub async fn turn(
         ui(notice.into());
     }
     // Home and temporary folder of the commands. Removed when the task ends.
-    let scratch = tempfile::Builder::new()
-        .prefix("vatra-")
-        .tempdir()
-        .map_err(|error| app.lang.detail(app.lang.t("failure-internal"), &error.to_string()))?;
+    let scratch =
+        Scratch::new().map_err(|error| app.lang.detail(app.lang.t("failure-internal"), &error.to_string()))?;
     let mut tools = tools(&ready.workspace, scratch.path(), &stop);
     tools.extend(ready.mcp.tools(&stop));
     let agent = Agent {

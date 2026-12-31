@@ -22,6 +22,10 @@ use crate::{
 /// made: a file or a command must be as the model wrote it, or not at all.
 pub(crate) const WITHHELD: &str = r#"{"withheld":"[secret removed by Vatra]"}"#;
 
+const HOLDS_SECRET: &str = "Not done: the call holds something that looks like a secret, which Vatra neither writes \
+                            down nor passes on. Do it without the value, for example read it from an environment \
+                            variable or a file.";
+
 /// What the model sees of one tool result.
 const MAX_RESULT: usize = 8 * 1024;
 /// The same call this many times in a row ends the task.
@@ -69,10 +73,7 @@ impl Agent<'_> {
     /// happen under its name.
     pub(crate) fn call(&self, state: &mut Task<'_>, call: &Call, expected: Option<&Effect>) -> Result<Next, Failure> {
         if call.args == WITHHELD {
-            let text = "Not done: the call holds something that looks like a secret, which Vatra neither \
-                        writes down nor passes on. Do it without the value, for example read it from an \
-                        environment variable or a file.";
-            return Ok(Next::Continue(fact(state.label, text.to_owned(), true)));
+            return Ok(Next::Continue(fact(state.label, HOLDS_SECRET.to_owned(), true)));
         }
         let tool = self.tools.iter().find(|tool| tool.spec().name == call.name);
         let (effect, payload, preview) = match tool {
@@ -106,6 +107,12 @@ impl Agent<'_> {
         let permit = match decide(&context, effect) {
             Verdict::Allow(permit) => permit,
             Verdict::Deny { effect, reason } => return state.denied(&call.id, effect, reason).map(Next::Continue),
+            // A session would cut the secret out of the question, and nobody approves what is not shown.
+            Verdict::Ask(_)
+                if [&preview.removed, &preview.added].iter().any(|text| state.journal.redact(text) != **text) =>
+            {
+                return Ok(Next::Continue(fact(state.label, HOLDS_SECRET.to_owned(), true)));
+            }
             Verdict::Ask(pending) => {
                 let request = pending.request().clone();
                 state.log(Record::Asked { call_id: call.id.clone(), request: request.clone() })?;

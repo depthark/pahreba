@@ -2,7 +2,7 @@
 
 Read this first when you continue the work in a new session. Update it after every step.
 
-Updated: 2026-12-31, 05:50
+Updated: 2026-12-31, 08:55
 
 ## Where we are
 
@@ -64,6 +64,10 @@ every real guest agent, a real phone, and the look of the window.
 | `4-attacker.md` | a session could be started in Vatra's own folder (overstated, the sandbox refused most of it); 19 other attempts held | fixed; one low finding left |
 | `4-review.md` | a full disk kept a planted file; a huge file stalled the check; the person's commit was undone; secrets in session history | all 8 fixed; `sh evals/round2/review/run.sh` |
 | `4-stranger.md` | the README did not say where a model comes from; the app could be opened only 64 times; the app at 200 % text | all high and medium ones fixed |
+
+A third attack, on what was added last (MCP, branches, search, `--wait`, `/name`), is in `5-attacker.md`: one
+serious finding (a session hid a part of what the person approved), five smaller ones, all fixed; one low one
+is left on purpose.
 
 The way of the README was then walked with the real model it names: `doctor`, a summary, a bug fixed in the
 background, `undo`. All of it worked.

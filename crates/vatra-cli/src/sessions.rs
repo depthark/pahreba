@@ -11,7 +11,7 @@ use serde_json::json;
 use vatra_contracts::{
     Exit, Failure, SessionEvent, SessionInfo, SessionKind, SessionState, UiEvent,
     gateway::Start,
-    session::{FromSession, ToSession, When},
+    session::{FromSession, GuestStep, ToSession, When},
 };
 
 use crate::{
@@ -125,6 +125,14 @@ fn never_began(app: &App, info: &SessionInfo) -> Exit {
     name_holder(app, PathBuf::from(&info.folder), Some(info.id.clone()));
     let message = app.screen.lock().busy();
     failed(app, &message)
+}
+
+/// A step of another agent. Its name stands first, so that no title reads as a line of Vatra.
+pub fn guest_step(lang: &Lang, info: &SessionInfo, title: &str, step: GuestStep) -> String {
+    let agent = if let SessionKind::Guest { agent, .. } = &info.kind { agent.as_str() } else { "?" };
+    let key = if step == GuestStep::Failed { "guest-step-failed" } else { "guest-step" };
+    let (agent, title) = (safe(agent, false), safe(title, false));
+    lang.with(key, &[("agent", Arg::Text(&agent)), ("step", Arg::Text(&title))])
 }
 
 /// How `vatra start` does a task.

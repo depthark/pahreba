@@ -10,7 +10,7 @@ use std::{
 };
 
 use vatra_contracts::{Body, Effect, Exit, Grade, Label, Preview, Session, SessionEvent, SessionInfo};
-use vatra_core::{Workspace, run_environment};
+use vatra_core::{Scratch, Workspace, run_environment};
 use vatra_guard::{Context, GuestEnvironment, Verdict, decide};
 use vatra_guests::{AgentEntry, Guest, GuestOptions, known_agents};
 
@@ -97,7 +97,7 @@ pub fn installed(app: &App, agent: &AgentEntry, folder: &Path, sandbox: bool) ->
     let path = if sandbox {
         let why = |error: &dyn std::fmt::Display| not_started(app, &safe(&error.to_string(), false));
         let workspace = Workspace::open(folder).map_err(|error| why(&error))?;
-        let scratch = tempfile::Builder::new().prefix("vatra-").tempdir().map_err(|error| why(&error))?;
+        let scratch = Scratch::new().map_err(|error| why(&error))?;
         let tools = run_environment(&workspace, scratch.path());
         tools.env.into_iter().find(|(name, _)| name == "PATH").map_or_else(Default::default, |(_, value)| value.into())
     } else {
@@ -126,7 +126,7 @@ pub fn remember(app: &App, mut entry: AgentEntry, hosts: Vec<String>) -> Result<
 impl Body for GuestBody {
     fn run(self: Box<Self>, session: Arc<dyn Session>) -> Exit {
         // Home and temporary folder of the agent. Removed when it ends.
-        let scratch = match tempfile::Builder::new().prefix("vatra-").tempdir() {
+        let scratch = match Scratch::new() {
             Ok(scratch) => scratch,
             Err(error) => return failed(session.as_ref(), &error.to_string()),
         };

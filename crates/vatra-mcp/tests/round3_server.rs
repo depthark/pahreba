@@ -235,7 +235,6 @@ fn deeply_nested_and_endless_lists_end() {
 }
 
 #[test]
-#[ignore = "finding 5"]
 fn finding5_listing_tools_takes_bounded_memory() {
     let (running, _) = server(|message| match message["method"].as_str() {
         Some("initialize") => {

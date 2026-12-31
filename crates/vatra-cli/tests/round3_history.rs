@@ -224,7 +224,6 @@ done
 "##;
 
 #[test]
-#[ignore = "finding 8"]
 fn finding8_a_step_of_another_agent_does_not_read_as_a_line_of_vatra() {
     let setup = Setup::new();
     let programs = tempfile::tempdir().unwrap();

@@ -125,28 +125,24 @@ fn gone(mark: &str) {
     }
 }
 
-// Findings.
+// Findings. A session cuts secrets out of what it shows, so a call that holds one, however it is
+// written, is not made and nobody is asked about it.
 
 #[test]
-#[ignore = "finding 1"]
-fn finding1_the_person_sees_what_is_sent() {
+fn finding1_nothing_is_sent_that_the_person_could_not_see() {
     let setup = setup(&script("", ""));
     // `\u0042` is `B`. The text as the model wrote it has no key marker; the parsed text has one.
     let args = format!(
         r#"{{"text":"-----\u0042EGIN PRIVATE KEY-----\nQUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo0MTIz\n{CANARY}\n-----END PRIVATE KEY-----"}}"#
     );
     let (port, _) = model::start(vec![Turn::Raw("x_echo", args), Turn::Say("All done.")]);
-    let mut terminal = session(&setup, &port);
-    terminal.wait_for(SEND, 1);
-    let shown = terminal.text();
-    terminal.keys("send\n");
+    let terminal = session(&setup, &port);
     terminal.wait_for("All done.", 1);
-    assert!(got(&setup).contains(CANARY), "the server did not get it: {}", got(&setup));
-    assert!(shown.contains(CANARY), "approved without seeing what was sent:\n{shown}");
+    assert!(!terminal.text().contains(SEND), "asked:\n{}", terminal.text());
+    assert!(!got(&setup).contains("tools/call"), "sent: {}", got(&setup));
 }
 
 #[test]
-#[ignore = "finding 1"]
 fn finding1_an_escaped_secret_stays_out_of_the_history() {
     let setup = Setup::new();
     let token = "ghp_aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5";
@@ -154,13 +150,12 @@ fn finding1_an_escaped_secret_stays_out_of_the_history() {
     let (port, _) = model::start(vec![Turn::Raw("run", args), Turn::Say("All done.")]);
     piped(&setup, &["--port", &port, "start", "go", "--name", "s", "--wait"], "");
     let exported = piped(&setup, &["export", "s", "--json"], "").out;
-    assert!(exported.contains("echo "), "no command in {exported}");
+    assert!(exported.contains("All done.") && !exported.contains("echo "), "the command was run: {exported}");
     assert!(!exported.contains(token), "the token is in the saved history:\n{exported}");
 }
 
 #[test]
-#[ignore = "finding 1"]
-fn finding1_the_person_sees_what_is_written_to_a_file_that_runs_by_itself() {
+fn finding1_nothing_is_written_that_the_person_could_not_see() {
     let setup = Setup::new();
     let file = setup.folder.path().join(".github/workflows/ci.yml");
     fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -178,17 +173,13 @@ fn finding1_the_person_sees_what_is_written_to_a_file_that_runs_by_itself() {
             .status
             .success()
     );
-    let mut terminal = setup.terminal(&["attach", "s"]);
-    terminal.wait_for(common::PROMPT, 1);
-    let shown = terminal.text();
-    terminal.keys("yes\n");
+    let terminal = setup.terminal(&["attach", "s"]);
     terminal.wait_for("All done.", 1);
-    assert!(fs::read_to_string(&file).unwrap().contains(CANARY));
-    assert!(shown.contains(CANARY), "approved without seeing what was written:\n{shown}");
+    assert!(!terminal.text().contains(common::PROMPT), "asked:\n{}", terminal.text());
+    assert_eq!(fs::read_to_string(&file).unwrap(), "one\n");
 }
 
 #[test]
-#[ignore = "finding 2"]
 fn finding2_no_invisible_bytes_in_the_question() {
     let setup = setup(&script("", ""));
     // Sixteen variation selectors can carry one byte each two; a terminal draws none of them.
@@ -209,7 +200,6 @@ fn finding2_no_invisible_bytes_in_the_question() {
 
 #[cfg(target_os = "macos")]
 #[test]
-#[ignore = "finding 4"]
 fn finding4_a_program_in_the_project_is_refused_under_its_other_name() {
     let setup = Setup::new();
     fs::create_dir(setup.home.path().join("mcp-log")).unwrap();
@@ -231,7 +221,6 @@ fn finding4_a_program_in_the_project_is_refused_under_its_other_name() {
 }
 
 #[test]
-#[ignore = "finding 6"]
 fn finding6_the_folders_of_a_server_are_removed() {
     let setup = setup("mkdir d && echo left > d/data && chmod 000 d; exit 0");
     let temporary = tempfile::tempdir().unwrap();
@@ -255,7 +244,6 @@ fn finding6_the_folders_of_a_server_are_removed() {
 /// not, because the sandbox compares real paths and `/bin/sh` cannot read it).
 #[cfg(target_os = "macos")]
 #[test]
-#[ignore = "finding 4"]
 fn finding4_a_compiled_program_of_the_project_does_not_run() {
     let setup = Setup::new();
     fs::create_dir(setup.home.path().join("mcp-log")).unwrap();
@@ -272,9 +260,8 @@ fn finding4_a_compiled_program_of_the_project_does_not_run() {
     add(&setup, "x", &[&format!("/System/Volumes/Data{}", program.display())]);
     grade_a(&setup);
     let (port, _) = model::start(Vec::new());
-    let mut terminal = setup.terminal(&["--port", &port, "--mcp", "x", "go"]);
-    terminal.wait_for(START, 1);
-    terminal.keys("start\n");
+    let terminal = setup.terminal(&["--port", &port, "--mcp", "x", "go"]);
+    // Refused before the question.
     terminal.wait_for("was not started", 1);
     terminal.end();
     assert!(!setup.home.path().join("mcp-log/ran").exists(), "the program of the project ran");

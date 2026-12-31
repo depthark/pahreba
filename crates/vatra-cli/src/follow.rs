@@ -21,7 +21,6 @@ use vatra_host::{Sender, connect};
 use crate::{
     App,
     approval::{Keyboard, TerminalApprover},
-    lang::Arg,
     launch::sessions,
     safe::{safe, safe_json},
     terminal::{self, TtyUntil},
@@ -232,13 +231,8 @@ impl Follower<'_> {
             SessionEvent::GuestText { text, thought: false } => {
                 self.app.screen.lock().show(&UiEvent::Text { text });
             }
-            SessionEvent::GuestTool { title, step, .. } => {
-                let title = safe(&title, false);
-                let line = match step {
-                    GuestStep::Started => title,
-                    GuestStep::Failed => self.app.lang.with("step-failed", &[("step", Arg::Text(&title))]),
-                    GuestStep::Done => return,
-                };
+            SessionEvent::GuestTool { title, step, .. } if step != GuestStep::Done => {
+                let line = crate::sessions::guest_step(&self.app.lang, &self.info, &title, step);
                 self.app.screen.lock().say(&line);
             }
             _ => {}

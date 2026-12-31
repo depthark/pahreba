@@ -25,6 +25,8 @@ const MAX_REPLIES: usize = 100;
 const MAX_PAGES: usize = 20;
 /// Tools taken from the list before any are looked at.
 const MAX_LISTED: usize = 256;
+/// After this many bytes of the list no more pages are asked for.
+const MAX_LIST_BYTES: usize = 2 * 1024 * 1024;
 /// What is kept of one result. The model sees less.
 const MAX_RESULT: usize = 32 * 1024;
 const TICK: Duration = Duration::from_millis(20);
@@ -96,6 +98,8 @@ pub(crate) struct Client {
     next_id: u64,
     nonsense: usize,
     replies: usize,
+    /// Bytes read from the server over its life.
+    heard: usize,
     dead: bool,
 }
 
@@ -104,7 +108,7 @@ impl Client {
         // Bounded: a server that floods waits for us instead of filling the memory.
         let (events, inbox) = sync_channel(8);
         let process = Process::sandboxed(running, events, |read| read).map_err(|_| Problem::Ended)?;
-        Ok(Self { process, inbox, modern: false, next_id: 0, nonsense: 0, replies: 0, dead: false })
+        Ok(Self { process, inbox, modern: false, next_id: 0, nonsense: 0, replies: 0, heard: 0, dead: false })
     }
 
     pub(crate) fn dead(&self) -> bool {
@@ -155,6 +159,7 @@ impl Client {
     fn list(&mut self, deadline: Instant, stop: &StopFlag) -> Result<Listed, Problem> {
         let mut listed = Listed { tools: Vec::new(), more: false };
         let mut cursor: Option<String> = None;
+        let before = self.heard;
         for _ in 0..MAX_PAGES {
             let params = cursor.as_ref().map_or_else(|| json!({}), |cursor| json!({ "cursor": cursor }));
             let result = self.request("tools/list", &params.to_string(), deadline, stop)?;
@@ -164,8 +169,8 @@ impl Client {
             let next = result.get("nextCursor").and_then(Value::as_str);
             let next = next.filter(|next| next.len() <= 1024).map(str::to_owned);
             listed.more = page.len() > room || next.is_some();
-            // The same cursor again would never end.
-            if next.is_none() || next == cursor || page.len() > room {
+            // The same cursor again would never end. A list this long is of no use to a model.
+            if next.is_none() || self.heard - before > MAX_LIST_BYTES || next == cursor || page.len() > room {
                 return Ok(listed);
             }
             cursor = next;
@@ -211,6 +216,7 @@ impl Client {
             }
             match self.inbox.recv_timeout(TICK) {
                 Ok(Read1::Line(line)) => {
+                    self.heard = self.heard.saturating_add(line.len());
                     if let Some(answer) = self.take(&line, id) {
                         return answer;
                     }

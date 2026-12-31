@@ -210,6 +210,18 @@ impl Journal {
         redact(text, self.scan.unwrap_or(vatra_guard::scan_secrets))
     }
 
+    /// Do the arguments of a call hold a secret, as they are written or as a tool will read them?
+    /// `\u0041` is a letter there, and `\n` a new line.
+    pub(crate) fn secret_in_args(&self, args: &str) -> bool {
+        if self.redact(args) != args {
+            return true;
+        }
+        // What is no JSON is refused later.
+        let Ok(mut value) = serde_json::from_str::<Value>(args) else { return false };
+        let written = value.to_string();
+        self.redact(&written) != written || self.redact_value(&mut value)
+    }
+
     /// Cuts secrets out of every string of a record. Says whether something was cut.
     fn redact_value(&self, value: &mut Value) -> bool {
         match value {

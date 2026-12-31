@@ -7,3 +7,9 @@ test("direction, control and invisible characters are written out", () => {
   expect(visible("two\nlines\tand čeština")).toBe("two\nlines\tand čeština");
   expect(oneLine("rm -rf .\n# harmless")).toBe("rm -rf .⏎# harmless");
 });
+
+test("characters that are drawn as nothing or as an empty cell are written out", () => {
+  for (const code of [0x2800, 0xfff0, 0x1bca0, 0x1d173, 0xe0080, 0xe0fff]) {
+    expect(visible(String.fromCodePoint(code))).toBe(`⟨U+${code.toString(16).toUpperCase()}⟩`);
+  }
+});

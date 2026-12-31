@@ -4,8 +4,12 @@
 /// only when `keep_lines` is set.
 pub fn safe(text: &str, keep_lines: bool) -> String {
     let mut out = String::with_capacity(text.len());
+    let mut before = ' ';
     for ch in text.chars() {
-        if ch == '\n' && keep_lines {
+        // One mark after a symbol only asks for its colored form, as in a warning sign.
+        let colors = ch == '\u{fe0f}' && matches!(before, '\u{2100}'..='\u{2bff}' | '\u{1f000}'..='\u{1faff}');
+        before = ch;
+        if (ch == '\n' && keep_lines) || colors {
             out.push(ch);
         } else if is_dangerous(ch) {
             out.push_str(&format!("\\u{{{:x}}}", u32::from(ch)));
@@ -34,11 +38,9 @@ pub fn safe_json(line: &str) -> String {
 
 pub fn is_dangerous(ch: char) -> bool {
     ch.is_control()
-        || matches!(ch,
-            '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}' | '\u{180e}'
-            | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{2800}'
-            | '\u{3164}' | '\u{feff}' | '\u{ffa0}' | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}'
-            | '\u{e0100}'..='\u{e01ef}')
+        || vatra_guard::is_invisible(ch)
+        // Seen as an empty line, an empty cell or nothing.
+        || matches!(ch, '\u{2028}' | '\u{2029}' | '\u{2800}' | '\u{fff9}'..='\u{fffb}')
 }
 
 #[cfg(test)]
@@ -60,6 +62,13 @@ mod tests {
             let text = ch.to_string();
             assert!(!safe(&text, false).chars().any(is_dangerous), "{:x}", u32::from(ch));
         }
+    }
+
+    #[test]
+    fn a_sign_keeps_its_color_and_nothing_hides_behind_it() {
+        assert_eq!(safe("\u{26a0}\u{fe0f} careful", false), "\u{26a0}\u{fe0f} careful");
+        assert_eq!(safe("\u{26a0}\u{fe0f}\u{fe0f}\u{fe01}", false), "\u{26a0}\u{fe0f}\\u{fe0f}\\u{fe01}");
+        assert_eq!(safe("a\u{fe0f}", false), "a\\u{fe0f}");
     }
 
     #[test]

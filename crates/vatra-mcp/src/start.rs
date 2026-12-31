@@ -4,7 +4,7 @@
 use std::{cell::RefCell, path::Path, rc::Rc, time::Duration};
 
 use vatra_contracts::{Answer, Approver, DenyReason, Effect, Grade, Label, Preview};
-use vatra_core::{Workspace, run_environment};
+use vatra_core::{Scratch, Workspace, run_environment};
 use vatra_guard::{Context, GuestEnvironment, Refusal, Running, Sandbox, StopFlag, Verdict, decide};
 use vatra_guests::AgentEntry;
 
@@ -47,7 +47,7 @@ pub struct Server {
     client: Rc<RefCell<Client>>,
     pub(crate) listed: Listed,
     call_limit: Duration,
-    _folders: Option<(tempfile::TempDir, tempfile::TempDir)>,
+    _folders: Option<(Scratch, Scratch)>,
 }
 
 impl Server {
@@ -89,7 +89,7 @@ pub fn start(
     let Launch { entry, project, env, timings } = launch;
     // Before the question: a yes that cannot be followed is not asked for.
     sandbox.probe().map_err(StartError::NoSandbox)?;
-    let temporary = || tempfile::Builder::new().prefix("vatra-").tempdir().map_err(StartError::Failed);
+    let temporary = || Scratch::new().map_err(StartError::Failed);
     // Two of them: the folder it works in stays empty, its home and temporary files go elsewhere.
     let (folder, scratch) = (temporary()?, temporary()?);
     let workspace = Workspace::open(folder.path()).map_err(StartError::Failed)?;
@@ -139,14 +139,29 @@ pub fn start(
 fn apart_from(project: &Path, program: &Path, home: &Path, settings: &[String]) -> Result<(), StartError> {
     let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     let project = real(project);
+    // One folder can have two real paths, as below `/System/Volumes/Data` on macOS.
+    let below = |path: &Path| path.ancestors().any(|above| above == project || is_same(above, &project));
     // Where it is named and where it leads: a link in the project can be pointed elsewhere.
     let named = program.parent().zip(program.file_name()).map(|(folder, name)| real(folder).join(name));
-    if real(program).starts_with(&project) || named.is_some_and(|named| named.starts_with(&project)) {
+    if below(&real(program)) || named.is_some_and(|named| below(&named)) {
         return Err(StartError::InProject);
     }
     let meets = |folder: &String| {
         let folder = real(&home.join(folder));
-        folder.starts_with(&project) || project.starts_with(&folder)
+        below(&folder) || project.ancestors().any(|above| above == folder || is_same(above, &folder))
     };
     if settings.iter().any(meets) { Err(StartError::SeesProject) } else { Ok(()) }
+}
+
+#[cfg(unix)]
+fn is_same(one: &Path, other: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+    let id = |path: &Path| path.metadata().ok().map(|meta| (meta.dev(), meta.ino()));
+    id(one).is_some_and(|one| Some(one) == id(other))
+}
+
+/// No server is started where this is asked: there is no sandbox for it.
+#[cfg(not(unix))]
+fn is_same(_one: &Path, _other: &Path) -> bool {
+    false
 }

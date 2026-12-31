@@ -483,7 +483,7 @@ fn clean(journal: &Journal, blocks: Vec<Block>) -> Vec<Block> {
         .filter_map(|block| match block {
             Block::Text { text } => Some(Block::Text { text: journal.redact(&text) }),
             Block::ToolCall { id, name, args_json } => {
-                let args_json = if journal.redact(&args_json) == args_json { args_json } else { WITHHELD.to_owned() };
+                let args_json = if journal.secret_in_args(&args_json) { WITHHELD.to_owned() } else { args_json };
                 Some(Block::ToolCall { id: journal.redact(&id), name: journal.redact(&name), args_json })
             }
             Block::ToolResult { call_id, content, is_error } => {

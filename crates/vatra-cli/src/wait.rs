@@ -18,10 +18,9 @@ use vatra_host::{Connection, Sender, connect};
 
 use crate::{
     App,
-    lang::Arg,
     launch::sessions,
     safe::{safe, safe_json},
-    sessions::{failed, handle, said, stop_one},
+    sessions::{failed, guest_step, handle, said, stop_one},
     terminal,
 };
 
@@ -192,11 +191,7 @@ impl Waiting<'_> {
                 self.app.screen.lock().show(&UiEvent::Text { text });
             }
             SessionEvent::GuestTool { title, step: step @ (GuestStep::Started | GuestStep::Failed), .. } => {
-                let title = safe(&title, false);
-                let line = match step {
-                    GuestStep::Failed => self.app.lang.with("step-failed", &[("step", Arg::Text(&title))]),
-                    _ => title,
-                };
+                let line = guest_step(&self.app.lang, self.info, &title, step);
                 self.app.screen.lock().say(&line);
             }
             SessionEvent::Vatra { text, error } => {
