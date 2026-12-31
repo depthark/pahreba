@@ -388,6 +388,10 @@ mod tests {
             include_str!("session_task.rs"),
             include_str!("sessions.rs"),
             include_str!("task.rs"),
+            include_str!("branch.rs"),
+            include_str!("export.rs"),
+            include_str!("search.rs"),
+            include_str!("wait.rs"),
         ];
         let known = keys(Code::En);
         let mut found = 0;

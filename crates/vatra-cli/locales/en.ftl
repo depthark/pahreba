@@ -408,3 +408,49 @@ no-prompts = There are no prompts yet. Write one into { $folder }/prompts/NAME.m
 prompt-own = your prompt
 prompt-skill = your skill
 prompt-project = skill of this project
+
+## History and scripts
+help-wait = --wait: wait until it is done and print the answer
+help-search = vatra search "text": find lines in the history of all sessions
+help-search-name = --name word: only in this session
+help-export = vatra export name: the conversation as Markdown
+help-branch = vatra branch name: copy a conversation into a new session
+help-back = --back number: without your last messages and what followed them
+search-hit = { $name }, { $who }: { $text }
+search-none = Nothing found.
+search-more = { $n ->
+    [one] { $n } more line was found. Search for more exact words.
+   *[other] { $n } more lines were found. Search for more exact words.
+}
+who-you = you
+who-vatra = Vatra
+who-guest = guest { $agent }
+export-title = Conversation
+export-you = You
+export-answer = Answer
+export-guest = Answer of the agent { $agent } (another program)
+export-steps = Steps
+export-guest-steps = Steps of the agent { $agent } (another program)
+export-question = Question from Vatra
+export-guest-question = Question from the agent { $agent } (another program)
+export-note = Note from Vatra
+export-answered-yes = Answered: yes.
+export-answered-no = Answered: no.
+export-unanswered = Not answered.
+export-no-screen = A terminal keeps no history of its screen.
+branch-made = New session: { $name }. It is a copy of { $from }.
+branch-files = Files are not taken back: they stay as they are now.
+branch-go-on = To go on: vatra say { $handle } "message"
+branch-only-vatra = Only a session of Vatra's own agent can be copied. Another agent keeps its conversation to itself.
+branch-no-terminal = A terminal has no conversation to copy.
+branch-nothing = There is nothing to copy yet in { $name }.
+branch-too-far = { $n ->
+    [one] There is only { $n } message of yours. Use a smaller number after --back.
+   *[other] There are only { $n } messages of yours. Use a smaller number after --back.
+}
+branch-unclear = The history does not show where that message begins, so nothing was copied.
+wait-session = Session: { $name }
+wait-decision = The work waits for your decision. To answer: vatra attach { $handle }
+wait-over = The session ended before the work was done.
+wait-no-terminal = --wait does not work with a terminal session.
+branch-copy-of = This is a copy of { $from }.

@@ -27,7 +27,7 @@ use crate::{
 /// Sessions that are over and still listed.
 const SHOWN: usize = 10;
 
-fn failed(app: &App, message: &str) -> Exit {
+pub fn failed(app: &App, message: &str) -> Exit {
     app.screen.lock().failure(message);
     Exit::Error
 }
@@ -42,7 +42,7 @@ pub fn task_order(app: &App, text: &str) -> Order {
 }
 
 /// How a command names a session: by its name when that is safe to paste into a shell, else by its id.
-fn handle(info: &SessionInfo) -> String {
+pub fn handle(info: &SessionInfo) -> String {
     let plain = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | ' ');
     let name = &info.name;
     if name.is_empty() || name.starts_with(['-', ' ']) || !name.chars().all(plain) {
@@ -126,7 +126,7 @@ fn never_began(app: &App, info: &SessionInfo) -> Exit {
 }
 
 /// Starts work and leaves it alone.
-pub fn start(app: &App, text: &str, name: Option<String>, worktree: bool) -> Exit {
+pub fn start(app: &App, text: &str, name: Option<String>, worktree: bool, wait: bool) -> Exit {
     if text.trim().is_empty() {
         return app.usage("empty-task");
     }
@@ -134,6 +134,7 @@ pub fn start(app: &App, text: &str, name: Option<String>, worktree: bool) -> Exi
     (order.name, order.worktree) = (name, worktree);
     match launch(app, order) {
         Ok(info) if held_off(app, &info) => never_began(app, &info),
+        Ok(info) if wait => crate::wait::started(app, &info, text.trim()),
         Ok(info) => started(app, &info),
         Err(message) => failed(app, &message),
     }
@@ -212,12 +213,12 @@ fn state_key(state: SessionState) -> &'static str {
     }
 }
 
-fn said(app: &App, detail: &str) -> String {
+pub fn said(app: &App, detail: &str) -> String {
     app.lang.about("session-failed", "text", detail)
 }
 
 /// The named session, or the one a person most likely means: waiting first, then the newest live one.
-fn find(app: &App, name: Option<&str>) -> Result<SessionInfo, String> {
+pub fn find(app: &App, name: Option<&str>) -> Result<SessionInfo, String> {
     let folder = sessions(app)?;
     if let Some(name) = name {
         return vatra_host::find(&folder, name).map_err(|_| app.lang.about("session-unknown", "name", name));
@@ -323,7 +324,7 @@ pub fn terminal(app: &App, name: Option<String>) -> Exit {
 }
 
 /// Sends a message. An ended session of Vatra goes on in a new one with everything it knew.
-pub fn say(app: &App, name: &str, text: &str, later: bool) -> Exit {
+pub fn say(app: &App, name: &str, text: &str, later: bool, wait: bool) -> Exit {
     if text.trim().is_empty() {
         return app.usage("empty-task");
     }
@@ -332,8 +333,16 @@ pub fn say(app: &App, name: &str, text: &str, later: bool) -> Exit {
         Err(message) => return failed(app, &message),
     };
     let woke = !info.state.is_live();
+    if wait && info.kind == SessionKind::Terminal {
+        return failed(app, &app.lang.t("wait-no-terminal"));
+    }
+    let when = if later { When::Later } else { When::Now };
+    if wait && !woke {
+        return crate::wait::sent(app, &info, text.trim(), when);
+    }
+    // What was saved before the new message is not its answer.
+    let before = sessions(app).ok().and_then(|folder| vatra_host::saved(&folder, &info.id).ok()).map_or(0, |s| s.len());
     let sent = if !woke {
-        let when = if later { When::Later } else { When::Now };
         sessions(app).and_then(|folder| {
             vatra_host::connect(&folder, &info.id, Some(u64::MAX))
                 .and_then(|connection| connection.sender().send(&ToSession::Say { text: text.trim().into(), when }))
@@ -349,6 +358,7 @@ pub fn say(app: &App, name: &str, text: &str, later: bool) -> Exit {
         Err(app.lang.about("session-ended", "name", &info.name))
     };
     match sent {
+        Ok(()) if wait => crate::wait::woken(app, &info, text.trim(), before as u64),
         Ok(()) => {
             let key = if woke { "message-woke" } else { "message-sent" };
             app.screen.lock().say(&app.lang.about(key, "name", &info.name));
@@ -392,7 +402,7 @@ pub fn end(app: &App, name: &str, remove: bool) -> Exit {
 }
 
 /// Asks a session to end and waits until it has.
-fn stop_one(folder: &Path, info: &SessionInfo) -> Result<(), vatra_host::Error> {
+pub fn stop_one(folder: &Path, info: &SessionInfo) -> Result<(), vatra_host::Error> {
     let connection = vatra_host::connect(folder, &info.id, Some(u64::MAX))?;
     connection.sender().send(&ToSession::Stop)?;
     for _ in 0..100 {

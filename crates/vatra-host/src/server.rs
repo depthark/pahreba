@@ -15,7 +15,7 @@ use std::{
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use vatra_contracts::{
-    Body, Exit, Session, SessionInfo, SessionKind, SessionState,
+    Body, Exit, Session, SessionEvent, SessionInfo, SessionKind, SessionState,
     session::{FromSession, Input, PROTOCOL, Refusal, ToSession},
 };
 
@@ -127,15 +127,11 @@ fn run(options: Options, body: Box<dyn Body>, again: bool) -> Result<Exit, Error
     Ok(exit)
 }
 
-/// Writes the first `info.json`, under the names lock.
-fn publish(options: &Options, dir: &Path, before: Option<SessionInfo>) -> Result<SessionInfo, Error> {
-    let _names = store::lock_names(&options.sessions).context("lock the names")?;
-    let now = store::now_ms();
-    let (wanted, started_ms) =
-        before.map_or_else(|| (options.name.clone(), now), |before| (before.name, before.started_ms));
-    let info = SessionInfo {
+/// The info of a session that works, with a free name. The caller holds the names lock.
+fn described(options: &Options, wanted: &str, started_ms: u64) -> Result<SessionInfo, Error> {
+    Ok(SessionInfo {
         id: options.id.clone(),
-        name: store::unique_name(&options.sessions, &wanted, &options.id)?,
+        name: store::unique_name(&options.sessions, wanted, &options.id)?,
         kind: options.kind.clone(),
         state: SessionState::Working,
         folder: options.folder.clone(),
@@ -145,10 +141,45 @@ fn publish(options: &Options, dir: &Path, before: Option<SessionInfo>) -> Result
         task: options.task.clone(),
         resume: options.resume.clone(),
         started_ms,
-        changed_ms: now,
+        changed_ms: store::now_ms(),
         exit: None,
-    };
+    })
+}
+
+/// Writes the first `info.json`, under the names lock.
+fn publish(options: &Options, dir: &Path, before: Option<SessionInfo>) -> Result<SessionInfo, Error> {
+    let _names = store::lock_names(&options.sessions).context("lock the names")?;
+    let (wanted, started_ms) =
+        before.map_or_else(|| (options.name.clone(), store::now_ms()), |before| (before.name, before.started_ms));
+    let info = described(options, &wanted, started_ms)?;
     store::write_info(dir, &info).context("write the info of the session")?;
+    Ok(info)
+}
+
+/// Writes a session that is over without a process, with `history` as what happened in it, such as
+/// a copy of another one. It can be shown and woken like any other.
+pub fn create_over(options: &Options, history: Vec<(u64, SessionEvent)>) -> Result<SessionInfo, Error> {
+    let dir = store::session_dir(&options.sessions, &options.id)?;
+    store::private_folder(&options.sessions).context("make the sessions folder")?;
+    store::private_folder(&dir).context("make the folder of the session")?;
+    if dir.join(store::INFO).exists() {
+        return Err(Error::Exists(options.id.clone()));
+    }
+    let mut lines = Vec::new();
+    for (seq, (at_ms, event)) in (1..).zip(history) {
+        let message = FromSession::Event { seq: Some(seq), at_ms, event: Box::new(event) };
+        serde_json::to_writer(&mut lines, &message).map_err(io::Error::from).context("write the history")?;
+        lines.push(b'\n');
+    }
+    store::write_private(&dir.join(store::EVENTS), &lines).context("write the history")?;
+    let _names = store::lock_names(&options.sessions).context("lock the names")?;
+    let info = SessionInfo {
+        state: SessionState::Done,
+        exit: Some(Exit::Done),
+        ..described(options, &options.name, store::now_ms())?
+    };
+    // Last: without it the folder is not yet a session.
+    store::write_info(&dir, &info).context("write the info of the session")?;
     Ok(info)
 }
 

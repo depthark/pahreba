@@ -8,7 +8,7 @@ use std::{
 
 use vatra_contracts::{SessionEvent, session::FromSession};
 
-use crate::store;
+use crate::{Context, Error, store};
 
 /// Where the history of a session that is over ends.
 #[derive(Debug, Default)]
@@ -82,4 +82,25 @@ impl History {
         }
         Ok(None)
     }
+}
+
+/// One saved event of a session.
+pub struct Saved {
+    pub at_ms: u64,
+    pub event: SessionEvent,
+    /// The line as it lies on the disk, without its newline.
+    pub line: String,
+}
+
+/// The saved history of a session, running or over. Only reads: nothing is started or woken. A line
+/// that is damaged or not yet finished is left out.
+pub fn saved(folder: &Path, id: &str) -> Result<Vec<Saved>, Error> {
+    let mut history = History::open(&store::session_dir(folder, id)?).context("read the history")?;
+    let mut all = Vec::new();
+    while let Some(line) = history.line(0, u64::MAX).context("read the history")? {
+        if let Ok(FromSession::Event { at_ms, event, .. }) = serde_json::from_str(&line) {
+            all.push(Saved { at_ms, event: *event, line: line.trim_end().to_owned() });
+        }
+    }
+    Ok(all)
 }
