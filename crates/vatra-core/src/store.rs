@@ -118,7 +118,21 @@ impl Store {
     }
 
     fn connect(&self) -> Result<Connection, StoreError> {
-        chain::connect(&self.database()).map_err(db_error)
+        chain::connect(&self.database()).map_err(|error| self.named(db_error(error)))
+    }
+
+    /// On a full disk SQLite may only say that it cannot open the file. A try to write says why.
+    fn named(&self, error: StoreError) -> StoreError {
+        if !matches!(error, StoreError::Io(_)) {
+            return error;
+        }
+        let probe = self.folder.join("run").join(format!("probe-{}", std::process::id()));
+        let written = fs::write(&probe, [0; 64 * 1024]);
+        let _ = fs::remove_file(&probe);
+        match written {
+            Err(full) if full.kind() == std::io::ErrorKind::StorageFull => StoreError::Io(full),
+            _ => error,
+        }
     }
 
     fn lock_file(&self, id: &str) -> PathBuf {
