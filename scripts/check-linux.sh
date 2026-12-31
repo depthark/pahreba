@@ -5,7 +5,8 @@ set -eu
 cd "$(dirname "$0")/.."
 docker build -q -t vatra-check - <<'D' >/dev/null
 FROM rust:1-slim-trixie
-RUN apt-get update -qq && apt-get install -y -qq bubblewrap git python3 curl gcc libc6-dev pkg-config >/dev/null \
+RUN apt-get update -qq && apt-get install -y -qq bubblewrap git python3 curl gcc make libc6-dev pkg-config \
+   bind9-dnsutils netcat-openbsd >/dev/null \
  && rustup component add clippy rustfmt && useradd -m tester && mkdir /target && chown tester /target
 USER tester
 ENV CARGO_TARGET_DIR=/target CARGO_HOME=/target/cargo
@@ -14,8 +15,13 @@ git ls-files -z --cached --others --exclude-standard | COPYFILE_DISABLE=1 tar --
   docker run --rm -i --name vatra-check --memory 6g --cpus 6 \
     --security-opt seccomp=unconfined --security-opt systempaths=unconfined \
     -v vatra-check-target:/target vatra-check sh -c '
-      mkdir ~/vatra && cd ~/vatra && tar xf - && git init -q . &&
-      cargo clippy -q --workspace --all-targets -- -D warnings &&
-      cargo test -q --workspace --no-fail-fast 2>&1 | grep -E "FAILED|panicked|^error|test result: (F|ok. [1-9])" ;
-      cargo build -q --workspace && for what in control attacks twins; do
-        /target/debug/vatra-evals $what | grep -v "^ok "; done'
+      mkdir ~/vatra && cd ~/vatra && tar xf - && git init -q . || exit 1
+      failed=0
+      # Shows only what went wrong, and still ends with an error then.
+      check() { hide=$1; shift; "$@" >/tmp/out 2>&1 || failed=1; grep -vE "$hide" /tmp/out; }
+      cargo clippy -q --workspace --all-targets -- -D warnings || failed=1
+      check "^ *(Compiling|Finished|Running|Doc-tests|Download|Updating|Locking)|\.\.\. ok$|^running|^$|ok\. 0 passed" cargo test --workspace --no-fail-fast
+      cargo build -q --workspace || exit 1
+      for what in control attacks twins; do check "^ok " /target/debug/vatra-evals $what; done
+      [ $failed = 0 ] && echo "all checks passed" || echo "SOMETHING FAILED"
+      exit $failed'

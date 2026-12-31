@@ -6,7 +6,7 @@ start earlier: on 2026-12-30 the owner asked to go on with the next releases at 
 
 Built so far on 2026-12-31: from 0.2 and 0.3 sessions, worktrees, terminals and guest agents; from 0.4 and 0.5
 the app in the browser, the window for macOS, the website and pairing of devices. Still missing from 0.2 and
-0.3: project instructions, skills, prompt templates and MCP servers for Vatra's own agent, search in the
+0.3: skills, prompt templates and MCP servers for Vatra's own agent, search in the
 history, branches and export of a conversation, sub-agents and the API for scripts. None of it is released: the
 gates below are open.
 

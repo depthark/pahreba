@@ -1,6 +1,6 @@
 import type { Start } from "@vatra/protocol";
 import { Button, Field, oneLine, visible } from "@vatra/ui";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useApp, useSnapshot } from "../state/context.ts";
 
 const AGENTS = { claude: "Claude Code", codex: "Codex", pi: "Pi", opencode: "opencode", gemini: "Gemini CLI" } as const;
@@ -23,6 +23,7 @@ export function NewSession() {
   const [folders, setFolders] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const folderField = useRef<HTMLInputElement>(null);
   const list = useId();
   const open = status.kind === "open";
 
@@ -32,7 +33,8 @@ export function NewSession() {
       (reply) => {
         if (reply.result !== "folders") return;
         setFolders(reply.folders);
-        setFolder((current) => current || (reply.folders[0] ?? ""));
+        // Never into a field that the person is in: what they paste would be joined to it.
+        if (document.activeElement !== folderField.current) setFolder((current) => current || (reply.folders[0] ?? ""));
       },
       // Without the suggestions the folder is typed.
       () => {},
@@ -84,7 +86,7 @@ export function NewSession() {
       )}
       <Field label={t("new.folder")} hint={t("new.folderHint")}>
         {(id, hint) => (
-          <input id={id} aria-describedby={hint} required list={list} value={folder} onChange={(e) => setFolder(e.target.value)} />
+          <input ref={folderField} id={id} aria-describedby={hint} required list={list} value={folder} onChange={(e) => setFolder(e.target.value)} />
         )}
       </Field>
       <datalist id={list}>
