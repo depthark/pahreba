@@ -1,4 +1,4 @@
-<!-- source-sha256: bfbcbdc4b1ea6e24 -->
+<!-- source-sha256: 41aab305a00cf04b -->
 # Bezpečnost
 
 Vatra 0.1 je ve výstavbě. Zatím ji nepoužívejte s daty, na kterých vám záleží.
@@ -55,7 +55,7 @@ neviděl. Vatru neposoudil žádný odborník zvenčí.
   k příkazům systému. Odkaz na web se otevře až po potvrzení. WebKit může otevřít prázdné spojení na
   adresu odkazu, na který jste klikli, dřív než ho okno odmítne.
 - Historie relací zůstává v `~/.vatra/sessions`, dokud ji neodstraníte příkazem `vatra end --remove`.
-  Tajemství, která Vatra pozná, se do ní neukládají.
+  Tajemství, která Vatra pozná, se do ní neukládají. Co ukázal terminál, se neukládá.
 - Jiné programy téhož uživatele mohou měnit soubory Vatry. Deník najde poškození a naivní úpravy, ne
   úplné přepsání.
 - Kopie pro vracení změn jsou v `~/.vatra` a číst je smíte jen vy. Obsahují obsah souborů, včetně
@@ -67,6 +67,8 @@ neviděl. Vatru neposoudil žádný odborník zvenčí.
 - Windows zatím nemá izolaci. Vatra tam odmítá spouštět příkazy.
 - Na macOS izolace používá `sandbox-exec`, který Apple označuje za zastaralý.
 - Na Linuxu Vatra potřebuje `bubblewrap`. Bez funkční izolace odmítá spouštět příkazy.
+  Ubuntu 24.04 a většina kontejnerů nedovolí běžným programům vytvářet jmenné prostory. Ukáže to
+  `vatra doctor`. Povolte to profilem AppArmor jen programu `bwrap`, ne celému systému.
 
 ## Nahlášení problému
 
