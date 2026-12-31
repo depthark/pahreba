@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { ApprovalRequest, Effect } from "@vatra/protocol";
 import { seeds, sendQuestion, runQuestion } from "../../../packages/client/fake/seed.ts";
 import { diff } from "../../../packages/client/fake/seed.ts";
 import { languages, translator } from "../src/i18n/index.ts";
@@ -116,10 +117,10 @@ describe("reading", () => {
     expect(allowKey(sendQuestion)).toBe("ask.do.send");
     expect(allowKey(runQuestion)).toBe("ask.allow");
     expect(allowKey({ from: "guest", title: "x", detail: "y" })).toBe("ask.do.guest");
-    const folder = { root: "workspace", path: "/w", shown: "", links: 1 } as const;
-    const effect = { effect: "start_guest", agent: "pi", program: "/bin/pi\u001b[2J", folder, settings: [".pi"], hosts: [] } as const;
-    const request = { effect: { ...effect, settings: [".pi"], hosts: [] }, reason: "starts_guest", tainted: false, reversible: false } as const;
+    const program = "/bin/pi\u001b[2J";
+    const effect: Effect = { effect: "start_guest", agent: "pi", program, folder: { root: "workspace", path: "/w", shown: "", links: 1 }, settings: [".pi"], hosts: [] };
+    const request: ApprovalRequest = { effect, reason: "starts_guest", tainted: false, reversible: false };
     expect(allowKey({ from: "guard", request, preview: { removed: "", added: "" } })).toBe("ask.do.start_guest");
-    expect(where({ ...effect, settings: [], hosts: [] })).not.toContain("\u001b");
+    expect(where(effect)).not.toContain("\u001b");
   });
 });

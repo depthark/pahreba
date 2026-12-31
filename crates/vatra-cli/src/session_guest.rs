@@ -103,7 +103,11 @@ impl Body for GuestBody {
         };
         match self.start(session.as_ref(), scratch.path()) {
             Ok(Some(guest)) => Box::new(guest).run(session),
-            Ok(None) => Exit::Denied,
+            Ok(None) => {
+                let text = self.app.lang.t("guest-refused");
+                session.emit(SessionEvent::Vatra { text, error: false });
+                Exit::Done
+            }
             Err(message) => failed(session.as_ref(), &message),
         }
     }

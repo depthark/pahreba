@@ -61,6 +61,9 @@ vatra end notes
 `vatra attach` without a name shows the session that waits for your decision, or the newest one. With
 `vatra start --worktree` the work is done on a Git branch of its own, in a folder next to the project.
 
+`vatra terminal` opens a shell that goes on when its window is closed. **Ctrl-B, then D** leaves it and
+`vatra attach` brings it back. It is your own shell, without the sandbox.
+
 ### Other agents
 
 `vatra guest claude "fix the test"` runs another agent in the same list: `claude`, `codex`, `pi`,

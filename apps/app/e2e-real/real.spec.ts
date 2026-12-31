@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -36,11 +36,25 @@ function model(turns: Turn[]): Promise<Server> {
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
 
-test("a task from the browser: start, approve, change, go on after the app is closed", async ({ page }) => {
+function place(path = process.env.PATH ?? "") {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "vatra-real-")));
   const [home, work] = [join(root, "home"), join(root, "work")];
   mkdirSync(home);
   mkdirSync(work);
+  const vatra = (...args: string[]) =>
+    execFileSync(program, args, { cwd: work, env: { HOME: home, PATH: path.replace("ROOT", root), SHELL: "/bin/sh", VATRA_LANG: "en" }, encoding: "utf8" });
+  const over = () => {
+    vatra("app", "--close");
+    vatra("stop");
+    rmSync(root, { recursive: true, force: true });
+  };
+  return { root, work, vatra, over };
+}
+
+const link = (text: string) => /http:\/\/\S+/.exec(text)?.[0] ?? "";
+
+test("a task from the browser: start, approve, change, go on after the app is closed", async ({ page }) => {
+  const { root, work, vatra, over } = place();
   writeFileSync(join(work, "notes.txt"), "one\n");
   writeFileSync(join(root, "outside.txt"), "from outside\n");
   const server = await model([
@@ -50,9 +64,6 @@ test("a task from the browser: start, approve, change, go on after the app is cl
     { say: "Second answer." },
   ]);
   const port = String((server.address() as AddressInfo).port);
-  const vatra = (...args: string[]) =>
-    execFileSync(program, args, { cwd: work, env: { HOME: home, PATH: process.env.PATH ?? "", VATRA_LANG: "en" }, encoding: "utf8" });
-  const link = (text: string) => /http:\/\/\S+/.exec(text)?.[0] ?? "";
   const problems: string[] = [];
   page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
   try {
@@ -85,15 +96,49 @@ test("a task from the browser: start, approve, change, go on after the app is cl
     // The link worked once.
     const second = link(vatra("app", "--no-browser", "--port", port));
     expect(second).not.toBe(first);
+    // A phone behind a proxy finds it again.
+    expect(new URL(second).port).toBe(new URL(first).port);
     await page.goto("about:blank");
     await page.goto(second);
     await page.getByRole("button", { name: /notes/ }).first().click();
     await expect(page.getByText("Second answer.")).toBeVisible();
     expect(problems.filter((text) => !/WebSocket|ERR_CONNECTION/.test(text))).toEqual([]);
   } finally {
-    vatra("app", "--close");
-    vatra("stop");
+    over();
     server.close();
-    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a shell and another agent from the browser", async ({ page }) => {
+  const { root, work, vatra, over } = place("ROOT/bin:/usr/bin:/bin");
+  mkdirSync(join(root, "bin"));
+  // Installed, but it ends at once: this test is about the question before it starts.
+  for (const name of ["pi", "pi-acp"]) writeFileSync(join(root, "bin", name), "#!/bin/sh\ntouch started\n", { mode: 0o755 });
+  try {
+    await page.goto(link(vatra("app", "--no-browser")));
+    await page.getByRole("button", { name: "New session" }).click();
+    await page.getByLabel("What to start").selectOption("terminal");
+    await page.getByLabel(/^Folder/).fill(work);
+    await page.getByLabel(/^Name/).fill("shell");
+    await page.getByRole("button", { name: /^Start/ }).click();
+    await page.getByRole("group", { name: /shell/ }).click();
+    await page.keyboard.type("echo sum-$((40+2)) > made; cat made\n");
+    await expect.poll(() => existsSync(join(work, "made")) && readFileSync(join(work, "made"), "utf8")).toBe("sum-42\n");
+    await page.screenshot({ path: join(import.meta.dirname, "../test-results/shell.png") });
+
+    await page.getByRole("button", { name: "New session" }).click();
+    await page.getByLabel("What to start").selectOption("pi");
+    await page.getByLabel(/^Folder/).fill(work);
+    await page.getByRole("button", { name: /^Start/ }).click();
+    await expect(page.getByText(/It decides by itself in this folder/).first()).toBeVisible();
+    await expect(page.getByText("It has no network.").first()).toBeVisible();
+    await page.screenshot({ path: join(import.meta.dirname, "../test-results/guest.png") });
+    await page.waitForTimeout(700);
+    await page.getByRole("button", { name: "Refuse" }).first().click();
+    await expect.poll(() => vatra("sessions")).toContain("pi: finished");
+    expect(existsSync(join(work, "started"))).toBe(false);
+    expect(vatra("sessions")).toContain("shell: ");
+  } finally {
+    over();
   }
 });

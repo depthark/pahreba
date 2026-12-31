@@ -27,9 +27,11 @@ use crate::{
 const PREFIX: u8 = 0x02;
 const LOOK: Duration = Duration::from_millis(200);
 /// What a program may have switched on in the person's terminal: other screen, hidden cursor, colours,
-/// mouse, marked paste.
+/// mouse, marked paste, scroll region, line wrap, origin, insert mode, character sets, cursor shape. The
+/// region moves the cursor, so it ends in the last line.
 const RESET: &[u8] =
-    b"\x1b[?1049l\x1b[?25h\x1b[0m\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?1004l\x1b[?2004l\x1b[?1l\x1b>\r\n";
+    b"\x1b[?1049l\x1b[?25h\x1b[0m\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?1004l\x1b[?2004l\x1b[?1l\x1b>\
+      \x1b[r\x1b[?7h\x1b[?6l\x1b[4l\x1b(B\x1b)B\x0f\x1b[0 q\x1b[999;1H\r\n";
 
 /// Splits what was typed into keys for the program and the wish to leave.
 #[derive(Default)]
@@ -81,6 +83,8 @@ pub fn follow(app: &App, info: &SessionInfo, connection: Connection) -> Exit {
         thread::spawn(move || show(connection, &ended))
     };
     let left = type_into(&sender, &ended, size, resize);
+    // Asked now: when the connection is dropped, the reader takes that for the end too.
+    let goes_on = left && ended.load(Ordering::Acquire) == RUNNING;
     if left {
         // Drops the connection; the session goes on.
         sender.finish();
@@ -88,7 +92,7 @@ pub fn follow(app: &App, info: &SessionInfo, connection: Connection) -> Exit {
     let _ = shower.join();
     let _ = std::io::stdout().write_all(RESET).and_then(|()| std::io::stdout().flush());
     drop(mode);
-    if left && ended.load(Ordering::Acquire) == RUNNING {
+    if goes_on {
         say(&app.lang.about("session-goes-on", "name", &safe(&info.name, false)));
         return Exit::Done;
     }

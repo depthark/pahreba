@@ -383,3 +383,4 @@ guest-unprotected = This agent runs without the sandbox. It can do everything yo
 help-guest = vatra guest name ["task"]: claude, codex, pi, opencode or gemini, isolated
 help-guest-host = --host name: a host this agent may reach; remembered for the next time
 help-no-sandbox = --no-sandbox: let the agent do everything you can
+guest-refused = You refused. The agent was not started.

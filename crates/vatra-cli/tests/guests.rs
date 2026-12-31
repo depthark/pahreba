@@ -122,8 +122,8 @@ fn a_refused_guest_never_runs() {
     let mut terminal = setup.terminal(&["guest", "pi", "do it"]);
     terminal.wait_for(QUESTION, 1);
     terminal.keys("no\n");
-    terminal.wait_for("The session is over.", 1);
-    let _ = terminal.end();
+    terminal.wait_for("You refused. The agent was not started.", 1);
+    assert_eq!(terminal.end().0, Some(0));
     assert!(!setup.file("inside.txt").exists());
 }
 
