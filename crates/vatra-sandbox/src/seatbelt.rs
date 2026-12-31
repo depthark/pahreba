@@ -19,7 +19,7 @@ use crate::{
     proxy::{Dialer, Proxy},
     scan::Found,
     supervisor::Job,
-    unix::{View, proxy_env, shell},
+    unix::{GUEST_CONNECTIONS, Start, View, proxy_env},
 };
 
 const TOOL: &str = "/usr/bin/sandbox-exec";
@@ -151,10 +151,11 @@ fn profile(view: &View, hidden: &[PathBuf], port: Option<u16>, params: &mut Para
     let workspace = params.add(&view.workspace);
     let scratch = params.add(&view.scratch);
     let toolchains: Vec<String> = view.read_only.iter().map(|path| params.add(path)).collect();
+    let settings: Vec<String> = view.settings.iter().map(|path| params.add(path)).collect();
     let roots = [&workspace, &scratch].into_iter().chain(&toolchains);
     let inside: String = roots.clone().map(|root| format!(" (subpath {root})")).collect();
     // Enough to walk down to each folder, not to look around next to it.
-    let ancestors: String = roots.map(|root| format!(" (path-ancestors {root})")).collect();
+    let ancestors: String = roots.chain(&settings).map(|root| format!(" (path-ancestors {root})")).collect();
     let system = fixed("subpath", SYSTEM);
     let facts = fixed("sysctl-name", FACTS) + &fixed("sysctl-name-prefix", FACT_GROUPS);
     let above_system = fixed("path-ancestors", SYSTEM);
@@ -182,6 +183,9 @@ fn profile(view: &View, hidden: &[PathBuf], port: Option<u16>, params: &mut Para
     let _ = writeln!(text, "(allow file-write* (subpath {scratch}))");
     text.push_str(&secret_rules());
     let _ = writeln!(text, "(allow file-read*{})", fixed("subpath", TRUST_STORES));
+    if matches!(view.start, Start::Program { .. }) {
+        text.push_str(&guest_rules(&settings, &toolchains));
+    }
     for path in hidden {
         let path = params.add(path);
         let _ = writeln!(text, "(deny file-read* file-write* (subpath {path}))");
@@ -189,6 +193,20 @@ fn profile(view: &View, hidden: &[PathBuf], port: Option<u16>, params: &mut Para
     if let Some(port) = port {
         let _ = writeln!(text, "(allow network-outbound (remote ip \"localhost:{port}\"))");
     }
+    text
+}
+
+/// After the secret rules, as the last match wins: the guest's own login files must stay open.
+/// The program and its runtime stay read only, also when they lie inside a settings folder.
+fn guest_rules(settings: &[String], toolchains: &[String]) -> String {
+    let mut text = String::new();
+    for folder in settings {
+        let _ = writeln!(text, "(allow file-read* file-map-executable file-write* (subpath {folder}))");
+    }
+    for path in toolchains {
+        let _ = writeln!(text, "(deny file-write* (subpath {path}))");
+    }
+    text.push_str("(deny file-write-flags)\n(deny file-write-acl)\n");
     text
 }
 
@@ -224,6 +242,9 @@ pub(crate) fn prepare(
         Some(hosts) => {
             let (proxy, port) = Proxy::tcp(hosts, dialer)
                 .map_err(|error| Refusal::Setup(format!("the proxy did not start: {error}")))?;
+            if matches!(view.start, Start::Program { .. }) {
+                proxy.allow(GUEST_CONNECTIONS);
+            }
             (Some(proxy), Some(port))
         }
         None => (None, None),
@@ -237,14 +258,15 @@ pub(crate) fn prepare(
         define.push(path);
         args.extend(["-D".into(), define]);
     }
-    args.extend(shell(&view.command));
+    args.extend(view.start.argv());
     let job = Job {
         program: tool.to_owned(),
         args,
         input: Vec::new(),
+        interactive: matches!(view.start, Start::Program { .. }),
         env: port.map_or_else(|| view.env.clone(), |port| proxy_env(&view.env, port)),
         cwd: view.cwd.clone(),
-        wall_ms: u64::try_from(view.wall.as_millis()).unwrap_or(u64::MAX),
+        wall_ms: view.wall_ms(),
         marker,
         placeholders: Vec::new(),
     };

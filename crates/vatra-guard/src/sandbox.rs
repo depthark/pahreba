@@ -14,7 +14,10 @@ use std::{
 
 use vatra_contracts::{Effect, NetRequest};
 
-use crate::permit::Permit;
+use crate::{
+    guest::{GuestPolicy, Running},
+    permit::Permit,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
@@ -144,4 +147,14 @@ pub trait Sandbox {
         stop: &StopFlag,
         on_output: &mut dyn FnMut(StreamKind, &[u8]),
     ) -> Result<RunResult, Refusal>;
+
+    /// Starts a guest that keeps running, with its input and output open. A sandbox that cannot
+    /// hold one refuses.
+    ///
+    /// # Errors
+    /// A [`Refusal`] means that nothing was started.
+    fn spawn(&self, policy: &GuestPolicy) -> Result<Running, Refusal> {
+        let _ = policy;
+        Err(Refusal::UnsupportedSystem)
+    }
 }

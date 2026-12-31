@@ -10,6 +10,11 @@ pub(crate) const STDERR: u8 = b'E';
 pub(crate) const EXIT: u8 = b'X';
 /// The command did not start. Data: why.
 pub(crate) const REFUSED: u8 = b'R';
+/// The program inside the sandbox has started. Only a guest waits for it.
+pub(crate) const RUNNING: u8 = b'S';
+/// From `vatra` to the supervisor of a guest: input of the guest, and its end.
+pub(crate) const STDIN: u8 = b'I';
+pub(crate) const STDIN_END: u8 = b'C';
 
 pub(crate) const MAX: usize = 64 * 1024;
 

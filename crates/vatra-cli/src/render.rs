@@ -341,6 +341,7 @@ impl Renderer {
             Effect::Send { to, bytes, .. } => {
                 lang.with("do-send", &[("to", Arg::Text(&safe(to, false))), ("bytes", Arg::Number(*bytes))])
             }
+            Effect::StartGuest { agent, .. } => lang.about("do-guest", "agent", agent),
             Effect::Unknown { tool } => lang.about("do-unknown", "tool", tool),
         }
     }

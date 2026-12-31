@@ -53,7 +53,7 @@ pub struct Fake {
 }
 
 impl Fake {
-    fn new() -> Arc<Self> {
+    pub fn new() -> Arc<Self> {
         let info = SessionInfo {
             id: "s1".into(),
             name: "test".into(),
@@ -306,4 +306,47 @@ pub fn probe() -> String {
         .output();
     report("own-sandbox", nested.is_ok_and(|out| out.status.success()));
     all
+}
+
+/// Opens one tunnel through the proxy of the sandbox and returns everything that came back.
+#[cfg(unix)]
+fn tunnel(authority: &str) -> Option<String> {
+    use std::{
+        io::{Read, Write},
+        net::TcpStream,
+    };
+    let proxy = std::env::var("HTTPS_PROXY").ok()?;
+    let mut stream = TcpStream::connect(proxy.strip_prefix("http://")?).ok()?;
+    stream.set_read_timeout(Some(LIMIT)).ok()?;
+    write!(stream, "CONNECT {authority} HTTP/1.1\r\n\r\n").ok()?;
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).ok()?;
+    Some(answer)
+}
+
+/// `try read:PATH write:PATH unix:PATH tcp:ADDRESS connect:HOST:PORT env:NAME ...`: one `yes`,
+/// `no` or value for each, in order. Runs inside the fake agent.
+#[cfg(unix)]
+pub fn attempts(line: &str) -> String {
+    use std::{net::TcpStream, os::unix::net::UnixStream};
+    let word = |ok: bool| if ok { "yes".to_owned() } else { "no".to_owned() };
+    let one = |action: &str| {
+        let (kind, what) = action.split_once(':').unwrap_or((action, ""));
+        match kind {
+            "read" => word(std::fs::read(what).is_ok()),
+            "write" => word(std::fs::write(what, "x").is_ok()),
+            "unix" => word(UnixStream::connect(what).is_ok()),
+            "tcp" => word(TcpStream::connect(what).is_ok()),
+            "connect" => word(tunnel(what).is_some_and(|answer| answer.starts_with("HTTP/1.1 200"))),
+            _ => std::env::var(what).unwrap_or_else(|_| "unset".to_owned()),
+        }
+    };
+    line.split(' ').skip(1).map(one).collect::<Vec<_>>().join(" ")
+}
+
+#[cfg(unix)]
+pub fn storm() -> String {
+    let good =
+        (0..500).filter(|_| tunnel("provider.test:443").is_some_and(|answer| answer.contains("model says hi"))).count();
+    format!("{good} tunnels")
 }

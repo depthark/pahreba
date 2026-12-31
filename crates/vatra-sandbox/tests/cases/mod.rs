@@ -3,6 +3,7 @@ mod tool;
 mod escape;
 mod limits;
 mod network;
+mod sessions;
 
 use std::{
     fs,
@@ -34,7 +35,7 @@ pub fn main() -> ExitCode {
     let filter = args.iter().find(|arg| !arg.starts_with('-'));
     let mut failed = 0;
     let mut passed = 0;
-    for (name, case) in [escape::CASES, network::CASES, limits::CASES].concat() {
+    for (name, case) in [escape::CASES, network::CASES, limits::CASES, sessions::CASES].concat() {
         if filter.is_some_and(|wanted| !name.contains(wanted.as_str())) {
             continue;
         }

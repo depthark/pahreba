@@ -10,6 +10,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use vatra_guard::{RunEnd, Running};
+
 /// Longest message that is read. Diffs of large files fit.
 pub(crate) const MAX_LINE: usize = 4 * 1024 * 1024;
 /// After this much without the end of a line the agent is given up.
@@ -57,9 +59,17 @@ pub(crate) fn read_lines(from: impl Read, max: usize, endless: usize, mut to: im
     to(Read1::Closed);
 }
 
-/// A running agent in its own process group. Dropping it kills the group.
+/// Where the agent runs.
+enum Held {
+    /// In its own process group, without a sandbox.
+    Own(Child),
+    /// In the sandbox, which the caller started.
+    Sandbox(Running),
+}
+
+/// A running agent. Dropping it kills everything it started.
 pub(crate) struct Process {
-    child: Child,
+    held: Held,
     input: Option<SyncSender<String>>,
 }
 
@@ -85,20 +95,25 @@ impl Process {
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
         let mut child = command.spawn()?;
-        let (input, lines) = sync_channel::<String>(1024);
-        if let Some(mut stdin) = child.stdin.take() {
-            thread::spawn(move || {
-                for line in lines {
-                    if stdin.write_all(line.as_bytes()).and_then(|()| stdin.flush()).is_err() {
-                        break;
-                    }
-                }
-            });
-        }
+        let input = child.stdin.take().map(write_lines);
         if let Some(stdout) = child.stdout.take() {
-            thread::spawn(move || read_lines(stdout, MAX_LINE, MAX_ENDLESS, |read| events.send(wrap(read)).is_ok()));
+            listen(stdout, events, wrap);
         }
-        Ok(Self { child, input: Some(input) })
+        Ok(Self { held: Held::Own(child), input })
+    }
+
+    /// The same two pipes of an agent that already runs in the sandbox.
+    pub(crate) fn sandboxed<T: Send + 'static>(
+        mut running: Running,
+        events: SyncSender<T>,
+        wrap: impl Fn(Read1) -> T + Send + 'static,
+    ) -> io::Result<Self> {
+        let (Some(stdin), Some(stdout)) = (running.take_stdin(), running.take_stdout()) else {
+            return Err(io::Error::other("its pipes are taken"));
+        };
+        let input = Some(write_lines(stdin));
+        listen(stdout, events, wrap);
+        Ok(Self { held: Held::Sandbox(running), input })
     }
 
     /// `false` when the agent does not take its input any more.
@@ -106,34 +121,70 @@ impl Process {
         self.input.as_ref().is_some_and(|input| input.try_send(format!("{message}\n")).is_ok())
     }
 
-    /// Closes the input, gives the agent time to end and kills what is left of its group.
-    pub(crate) fn end(&mut self, wait: Duration) -> Option<ExitStatus> {
+    /// Closes the input, gives the agent time to end and kills what is left of it. `Some(true)`:
+    /// it ended by itself and well.
+    pub(crate) fn end(&mut self, wait: Duration) -> Option<bool> {
         self.input = None;
-        let deadline = Instant::now() + wait;
-        let mut status = self.child.try_wait().ok().flatten();
-        while status.is_none() && Instant::now() < deadline {
-            thread::sleep(Duration::from_millis(5));
-            status = self.child.try_wait().ok().flatten();
-        }
+        let status = match &mut self.held {
+            Held::Own(child) => wait_for(child, wait).map(|status| status.success()),
+            Held::Sandbox(running) => running.wait(wait).map(|end| end == RunEnd::Exited(0)),
+        };
         self.kill();
         status
     }
 
     fn kill(&mut self) {
-        // `killpg` needs `unsafe`; the program of the system does the same.
-        #[cfg(unix)]
-        {
-            let group = format!("-{}", self.child.id());
-            // It fails when the group is already empty, which is what we want.
-            let _ = Command::new("/bin/kill")
-                .args(["-KILL", "--", &group])
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
+        match &mut self.held {
+            Held::Own(child) => kill_group(child),
+            Held::Sandbox(running) => running.stop(),
         }
-        let _ = self.child.kill();
-        let _ = self.child.wait();
     }
+}
+
+fn write_lines(mut to: impl Write + Send + 'static) -> SyncSender<String> {
+    let (input, lines) = sync_channel::<String>(1024);
+    thread::spawn(move || {
+        for line in lines {
+            if to.write_all(line.as_bytes()).and_then(|()| to.flush()).is_err() {
+                break;
+            }
+        }
+    });
+    input
+}
+
+fn listen<T: Send + 'static>(
+    from: impl Read + Send + 'static,
+    events: SyncSender<T>,
+    wrap: impl Fn(Read1) -> T + Send + 'static,
+) {
+    thread::spawn(move || read_lines(from, MAX_LINE, MAX_ENDLESS, |read| events.send(wrap(read)).is_ok()));
+}
+
+fn wait_for(child: &mut Child, wait: Duration) -> Option<ExitStatus> {
+    let deadline = Instant::now() + wait;
+    let mut status = child.try_wait().ok().flatten();
+    while status.is_none() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(5));
+        status = child.try_wait().ok().flatten();
+    }
+    status
+}
+
+fn kill_group(child: &mut Child) {
+    // `killpg` needs `unsafe`; the program of the system does the same.
+    #[cfg(unix)]
+    {
+        let group = format!("-{}", child.id());
+        // It fails when the group is already empty, which is what we want.
+        let _ = Command::new("/bin/kill")
+            .args(["-KILL", "--", &group])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 impl Drop for Process {

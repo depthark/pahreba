@@ -112,6 +112,25 @@ impl Request {
                 }
                 ("wants-send", fields, "word-send")
             }
+            Effect::StartGuest { agent, program, folder, settings, hosts } => {
+                let mut fields = vec![
+                    field("field-agent", foreign(agent)),
+                    field("field-program", foreign(program)),
+                    field("field-folder", path(&folder.path)),
+                ];
+                for one in settings {
+                    fields.push(field("field-settings", Value::Foreign(format!("~/{one}"))));
+                }
+                for host in hosts {
+                    let line = lang.with("host-port", &[("host", Arg::Text(host))]);
+                    fields.push(field("field-to", Value::Foreign(line)));
+                }
+                for key in ["guest-decides", "guest-access", "guest-promise"] {
+                    fields.push(field("field-means", own(key)));
+                }
+                fields.push(field("field-data", own(if hosts.is_empty() { "data-nothing" } else { "data-guest" })));
+                ("wants-guest", fields, "word-start")
+            }
             Effect::Unknown { tool } => {
                 let fields = vec![field("field-tool", foreign(tool)), field("field-data", own("data-unknown"))];
                 ("wants-unknown", fields, "word-allow")
