@@ -236,7 +236,7 @@ fn an_offline_build_works() {
     // Rust from rustup lives in the home folder, which the core opens for reading.
     if let Some(home) = std::env::home_dir() {
         let rustup = std::env::var("RUSTUP_HOME").map_or_else(|_| home.join(".rustup"), Into::into);
-        let folders = [home.join(".cargo/bin"), rustup.clone()];
+        let folders = [home.join(".cargo"), rustup.clone()];
         for (_, value) in environment.env.iter_mut().filter(|(name, _)| name == "PATH") {
             *value = format!("{}:{value}", home.join(".cargo/bin").display());
         }
@@ -245,5 +245,13 @@ fn an_offline_build_works() {
     }
     let script = "cargo test --offline 2>&1";
     let ran = run_in(&*vatra_sandbox::system(), &policy(script, &environment, NetRequest::Closed));
-    assert!(ran.ok() && ran.text.contains("1 passed"), "{ran:?}");
+    // Computers of CI differ in how Rust is installed, so a failure says where it is.
+    let look = "command -v cargo rustup; echo $PATH; ls -ld $(command -v cargo) ~/.cargo ~/.cargo/bin/* ~/.rustup";
+    let place = || std::process::Command::new("/bin/sh").args(["-c", look]).output().unwrap().stdout;
+    assert!(
+        ran.ok() && ran.text.contains("1 passed"),
+        "{ran:?}\nbuilt with {}\n{}",
+        env!("CARGO"),
+        String::from_utf8_lossy(&place())
+    );
 }

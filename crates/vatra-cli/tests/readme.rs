@@ -39,6 +39,8 @@ fn the_commands_in_the_readme_work() {
             .output()
             .unwrap();
         let said = String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
-        assert!(out.status.success(), "{line}: {said}");
+        // Windows refuses commands, and the checkup says so.
+        let known = cfg!(windows) && line.contains("doctor") && said.contains("commands cannot be isolated");
+        assert!(out.status.success() || known, "{line}: {said}");
     }
 }
