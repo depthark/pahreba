@@ -21,7 +21,8 @@ mod sys;
 mod sys_windows;
 
 pub use client::{Connection, Sender, Watcher, connect, detach, find, remove, start, start_again, watch};
-pub use server::{Options, serve, serve_again};
+pub use history::{Saved, saved};
+pub use server::{Options, create_over, serve, serve_again};
 pub use store::{default_folder, list, new_id, private_folder};
 
 /// Longest line a client may send to a session.
