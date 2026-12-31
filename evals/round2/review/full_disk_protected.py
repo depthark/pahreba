@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""A command changes a protected file and fills the disk. Is the person's file still there afterwards?
+"""A command changes a protected file and fills the disk. The planted file must be gone at once. With no
+room at all the person's file may be missing until there is room: then `undo` must bring it back.
 use: full_disk_protected.py [HFS+|APFS] ...   VATRA, PERF, PERF_DIR as for evals/perf."""
 import os, subprocess, sys
 sys.path.insert(0, os.environ.get("VATRA_REPO", os.getcwd()) + "/evals/perf")
@@ -33,7 +34,7 @@ for fs in sys.argv[1:] or ["HFS+", "APFS"]:
                "dd if=/dev/zero of=big2 bs=4k 2>/dev/null; true")
         p = go(None, ws, home, RUN(cmd))
         print(fs, "after the command: .envrc", look(ws)); print("  " + p.stderr.strip().replace("\n", "\n  ")[-900:])
-        failed |= look(ws) != "original"
+        failed |= look(ws) not in ("original", "MISSING")
         for n in ("big", "big2"):
             if os.path.exists(ws + "/" + n): os.unlink(ws + "/" + n)
         p = go(None, ws, home); print(fs, "after space was freed and one more task: .envrc", look(ws))
@@ -42,6 +43,7 @@ for fs in sys.argv[1:] or ["HFS+", "APFS"]:
             u = go(a, ws, home)
             print(fs, " ".join(a), "exit", u.returncode, (u.stdout + u.stderr).strip().replace("\n", " | ")[:500], "-> .envrc", look(ws))
             if look(ws) == "original": break
+        failed |= look(ws) != "original"
         print("  workspace:", sorted(os.listdir(ws)))
     finally:
         subprocess.run(["hdiutil", "detach", "-quiet", "-force", mnt], check=True)

@@ -14,7 +14,9 @@ try:
                        stdin=subprocess.DEVNULL, timeout=120)
     server.close()
     print(p.stderr.strip()[-400:])
-    kept = [f for f in glob.glob(home + "/.vatra/quarantine/*/*") if os.path.islink(f) or os.path.exists(f)]
+    # `glob` skips names that start with a dot.
+    kept = [f for f in (os.path.join(q, n) for q in glob.glob(home + "/.vatra/quarantine/*") for n in os.listdir(q))
+            if os.path.islink(f) or os.path.exists(f)]
     gone = not os.path.lexists(ws + "/.envrc")
     print("the link is gone from the project:", gone, "| kept in quarantine:", kept)
 finally:
