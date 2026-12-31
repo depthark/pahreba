@@ -1,6 +1,7 @@
 //! The SQLite table behind the journal: one hash chain for all tasks (decision 0008).
 
 use std::{
+    io,
     path::Path,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -11,6 +12,7 @@ use vatra_contracts::{Hash, Label};
 
 use crate::{
     files::{hash, hex},
+    listing,
     store::StoreError,
 };
 
@@ -41,7 +43,8 @@ pub(crate) fn connect(path: &Path) -> rusqlite::Result<Connection> {
          CREATE TABLE IF NOT EXISTS event(
              seq INTEGER PRIMARY KEY, task TEXT NOT NULL, ts INTEGER NOT NULL, kind TEXT NOT NULL,
              label TEXT NOT NULL, payload BLOB NOT NULL, prev BLOB NOT NULL, hash BLOB NOT NULL
-         ) STRICT;",
+         ) STRICT;
+         CREATE TABLE IF NOT EXISTS part(hash BLOB PRIMARY KEY, data BLOB NOT NULL) STRICT;",
     )?;
     Ok(conn)
 }
@@ -68,6 +71,18 @@ pub(crate) fn append(
     label: Label,
     payload: &[u8],
 ) -> rusqlite::Result<u64> {
+    append_with(conn, task, kind, label, payload, &[])
+}
+
+/// Like [`append`], storing in the same transaction the parts that the entry names by hash.
+pub(crate) fn append_with(
+    conn: &mut Connection,
+    task: &str,
+    kind: &str,
+    label: Label,
+    payload: &[u8],
+    parts: &[(Hash, Vec<u8>)],
+) -> rusqlite::Result<u64> {
     let label = serde_json::to_string(&label).unwrap_or_default();
     let ts = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
     // Immediate: two tasks must not build on the same last entry.
@@ -83,6 +98,10 @@ pub(crate) fn append(
         "INSERT INTO event(seq, task, ts, kind, label, payload, prev, hash) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
         params![seq as i64, task, ts as i64, kind, label, payload, prev, this.as_slice()],
     )?;
+    for (name, data) in parts {
+        transaction
+            .execute("INSERT OR IGNORE INTO part(hash, data) VALUES (?1, ?2)", params![name.as_slice(), data])?;
+    }
     transaction.commit()?;
     Ok(seq)
 }
@@ -106,10 +125,50 @@ pub(crate) fn rows(conn: &Connection, task: Option<&str>, kind: &str) -> rusqlit
     rows.collect()
 }
 
+pub(crate) fn part(conn: &Connection, name: &Hash) -> rusqlite::Result<Option<Vec<u8>>> {
+    conn.query_row("SELECT data FROM part WHERE hash = ?1", [name.as_slice()], |row| row.get(0)).optional()
+}
+
+/// The newest snapshot entry of this folder.
+pub(crate) fn latest_snapshot(conn: &Connection, workspace: &Path) -> rusqlite::Result<Option<Vec<u8>>> {
+    let mut statement = conn.prepare("SELECT payload FROM event WHERE kind = ?1 ORDER BY seq DESC")?;
+    let mut rows = statement.query([SNAPSHOT])?;
+    // The folder is written the same way in every entry of it.
+    let wanted = format!("\"workspace\":{}", serde_json::to_string(workspace).unwrap_or_default());
+    while let Some(row) = rows.next()? {
+        let payload: Vec<u8> = row.get(0)?;
+        if payload.windows(wanted.len()).any(|window| window == wanted.as_bytes()) {
+            return Ok(Some(payload));
+        }
+    }
+    Ok(None)
+}
+
+/// Only damage is called damage. A full disk or a locked file is a problem of the system.
+pub(crate) fn sql_error(error: &rusqlite::Error, seq: u64) -> StoreError {
+    use rusqlite::ErrorCode as Code;
+    let kind = match error.sqlite_error_code() {
+        Some(Code::DiskFull) => io::ErrorKind::StorageFull,
+        Some(
+            Code::SystemIoFailure
+            | Code::CannotOpen
+            | Code::ReadOnly
+            | Code::PermissionDenied
+            | Code::DatabaseBusy
+            | Code::DatabaseLocked
+            | Code::OutOfMemory
+            | Code::FileLockingProtocolFailed
+            | Code::NoLargeFileSupport,
+        ) => io::ErrorKind::Other,
+        _ => return StoreError::Damaged { seq },
+    };
+    StoreError::Io(io::Error::new(kind, error.to_string()))
+}
+
 /// Walks the whole chain and returns its head.
 pub(crate) fn verify(conn: &Connection, known_head: Option<&str>) -> Result<String, StoreError> {
     let mut expected = 1u64;
-    let damaged = |seq| move |_: rusqlite::Error| StoreError::Damaged { seq };
+    let damaged = |seq| move |error: rusqlite::Error| sql_error(&error, seq);
     let mut statement = conn
         .prepare("SELECT seq, ts, task, kind, label, prev, payload, hash FROM event ORDER BY seq")
         .map_err(damaged(0))?;
@@ -133,7 +192,11 @@ pub(crate) fn verify(conn: &Connection, known_head: Option<&str>) -> Result<Stri
         found = found || known_head == Some(hex(&head).as_str());
         expected += 1;
     }
-    if found { Ok(hex(&head)) } else { Err(StoreError::Truncated) }
+    if !found {
+        return Err(StoreError::Truncated);
+    }
+    listing::check(conn)?;
+    Ok(hex(&head))
 }
 
 #[cfg(test)]
@@ -149,5 +212,13 @@ mod tests {
         assert_eq!(rows(&conn, None, RECORD).unwrap()[0].label, Label::USER);
         conn.execute("UPDATE event SET label = 'nonsense'", []).unwrap();
         assert_eq!(rows(&conn, None, RECORD).unwrap()[0].label, Label::UNKNOWN);
+    }
+
+    #[test]
+    fn a_full_disk_is_not_damage() {
+        let failure = |code| rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(code), None);
+        let full = sql_error(&failure(rusqlite::ffi::SQLITE_FULL), 3);
+        assert!(matches!(full, StoreError::Io(error) if error.kind() == io::ErrorKind::StorageFull));
+        assert!(matches!(sql_error(&failure(rusqlite::ffi::SQLITE_CORRUPT), 3), StoreError::Damaged { seq: 3 }));
     }
 }

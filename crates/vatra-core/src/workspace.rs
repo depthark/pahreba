@@ -10,7 +10,7 @@ use std::{
 };
 
 use vatra_contracts::{PathClass, Root, Target};
-use vatra_guard::classify;
+use vatra_guard::{StopFlag, classify};
 
 use crate::files::{open_nofollow, same_file};
 
@@ -18,6 +18,8 @@ use crate::files::{open_nofollow, same_file};
 pub struct Workspace {
     root: PathBuf,
     secrets: RefCell<Option<Found>>,
+    /// Of the task that works in the folder now, for tools that take long.
+    stop: RefCell<StopFlag>,
 }
 
 /// The last look for secret links. It is used again only for a moment: looking through a large folder
@@ -34,7 +36,15 @@ impl Workspace {
     /// # Errors
     /// When the folder does not exist or cannot be opened.
     pub fn open(root: &Path) -> io::Result<Self> {
-        Ok(Self { root: root.canonicalize()?, secrets: RefCell::new(None) })
+        Ok(Self { root: root.canonicalize()?, secrets: RefCell::new(None), stop: RefCell::default() })
+    }
+
+    pub(crate) fn set_stop(&self, stop: &StopFlag) {
+        *self.stop.borrow_mut() = stop.clone();
+    }
+
+    pub(crate) fn stop_flag(&self) -> StopFlag {
+        self.stop.borrow().clone()
     }
 
     #[must_use]

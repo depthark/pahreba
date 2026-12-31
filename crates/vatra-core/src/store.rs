@@ -18,8 +18,8 @@ use crate::{
     chain,
     files::set_mode,
     journal::{Disk, Entry, Journal},
-    locks,
-    snapshot::{self, Change, ChangeSet, Snapshot},
+    listing, locks,
+    snapshot::{self, Change, ChangeSet},
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -75,7 +75,7 @@ pub struct UndoReport {
 
 enum Found {
     Changes(ChangeSet),
-    Interrupted(Snapshot),
+    Interrupted(listing::Listed),
 }
 
 impl Found {
@@ -93,7 +93,7 @@ pub struct Store {
 }
 
 fn db_error(error: rusqlite::Error) -> StoreError {
-    StoreError::Io(std::io::Error::other(error))
+    chain::sql_error(&error, 0)
 }
 
 impl Store {
@@ -118,7 +118,7 @@ impl Store {
     }
 
     fn connect(&self) -> Result<Connection, StoreError> {
-        chain::connect(&self.database()).map_err(|_| StoreError::Damaged { seq: 0 })
+        chain::connect(&self.database()).map_err(db_error)
     }
 
     fn lock_file(&self, id: &str) -> PathBuf {
@@ -227,7 +227,11 @@ impl Store {
             let set = match found {
                 Found::Changes(set) => set,
                 // Only compared: without `force` nothing may be touched.
-                Found::Interrupted(snapshot) => snapshot::look(Some(&self.folder), &snapshot).1,
+                Found::Interrupted(listed) => {
+                    let damaged = StoreError::Damaged { seq };
+                    let snapshot = listing::unpack(Some(&conn), listed).ok_or(damaged)?;
+                    snapshot::look(Some(&self.folder), &snapshot).1
+                }
             };
             let Some(report) = self.undo_set(&set, &mut blobs, force)? else { continue };
             let record = Record::Undone { intent_seq: seq };
@@ -249,7 +253,7 @@ impl Store {
         }
         // A command that was interrupted has a snapshot and nothing else.
         for row in chain::rows(conn, None, chain::SNAPSHOT).map_err(db_error)? {
-            let snapshot: Snapshot =
+            let snapshot: listing::Listed =
                 serde_json::from_slice(&row.payload).map_err(|_| StoreError::Damaged { seq: row.seq })?;
             if !found.iter().any(|(seq, ..)| *seq == snapshot.intent_seq) {
                 found.push((snapshot.intent_seq, row.task, Found::Interrupted(snapshot)));
@@ -289,6 +293,9 @@ impl Store {
             }
             pending.push(change);
         }
+        // What a command's time window holds may be the person's work as much as the command's.
+        let in_the_way: Vec<String> =
+            if set.exact { Vec::new() } else { pending.iter().map(|change| change.path.clone()).collect() };
         // An effect of which nothing can be restored is still named, not skipped.
         if pending.is_empty() {
             let empty = not_restored.is_empty() && left_alone.is_empty();
@@ -305,46 +312,41 @@ impl Store {
         if set.unsure {
             drifted.extend(pending.iter().map(|change| change.path.clone()));
         }
-        let (mut moved_aside, mut kept_in) = (Vec::new(), None);
-        if !drifted.is_empty() {
-            drifted.sort();
-            drifted.dedup();
-            if !force {
-                return Err(StoreError::ChangedSince(drifted));
-            }
-            (moved_aside, kept_in) = self.keep(set, &drifted, blobs)?;
+        drifted.sort();
+        drifted.dedup();
+        if !force && !drifted.is_empty() {
+            return Err(StoreError::ChangedSince(drifted));
         }
+        // Copied before anything is touched: when a copy cannot be made, nothing is undone.
+        drifted.extend(in_the_way);
+        drifted.sort();
+        drifted.dedup();
+        let (moved_aside, kept_in) = self.keep(set, &drifted)?;
         let (restored, removed, left) = snapshot::restore(root, &pending, blobs);
         not_restored.extend(left);
         Ok(Some(UndoReport { restored, removed, not_restored, left_alone, moved_aside, kept_in }))
     }
 
-    /// Copies what `--force` is about to overwrite to `saved/<effect>/`, and says what and where.
-    fn keep(
-        &self,
-        set: &ChangeSet,
-        paths: &[String],
-        blobs: &mut Blobs,
-    ) -> Result<(Vec<String>, Option<PathBuf>), StoreError> {
+    /// Copies what undo is about to overwrite or remove to `saved/<effect>/`, and says what and where.
+    fn keep(&self, set: &ChangeSet, paths: &[String]) -> Result<(Vec<String>, Option<PathBuf>), StoreError> {
         let mut kept = Vec::new();
         let folder = self.folder.join("saved").join(set.intent_seq.to_string());
         for path in paths {
             let from = set.workspace.join(path);
             let Ok(meta) = fs::symlink_metadata(&from) else { continue };
-            let content = if meta.is_file() {
-                let saved = blobs.save(&from)?;
-                blobs.load(&saved)?
-            } else if meta.is_symlink() {
-                // Where the link pointed, as text: a copy of the link would be followed by accident.
-                format!("link to {}", fs::read_link(&from)?.display()).into_bytes()
-            } else {
+            if !meta.is_file() && !meta.is_symlink() {
                 continue;
-            };
-            let to = folder.join(path);
+            }
+            let to = snapshot::free_name(&folder.join(path));
             if let Some(parent) = to.parent() {
                 fs::create_dir_all(parent)?;
             }
-            fs::write(&to, content)?;
+            if meta.is_file() {
+                reflink_copy::reflink_or_copy(&from, &to)?;
+            } else {
+                // Where the link pointed, as text: a copy of the link would be followed by accident.
+                fs::write(&to, format!("link to {}", fs::read_link(&from)?.display()))?;
+            }
             set_mode(&to, 0o600)?;
             kept.push(path.clone());
         }
@@ -375,7 +377,7 @@ impl Store {
 /// Records with their task and time, oldest first.
 fn entries(conn: &Connection, task: Option<&str>) -> Result<Vec<(String, u64, Entry)>, StoreError> {
     chain::rows(conn, task, chain::RECORD)
-        .map_err(|_| StoreError::Damaged { seq: 0 })?
+        .map_err(db_error)?
         .into_iter()
         .map(|row| {
             let record = serde_json::from_slice(&row.payload).map_err(|_| StoreError::Damaged { seq: row.seq })?;

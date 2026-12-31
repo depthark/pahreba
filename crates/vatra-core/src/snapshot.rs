@@ -6,6 +6,7 @@ use std::{
     ffi::OsString,
     fs, io,
     path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
@@ -37,10 +38,42 @@ pub(crate) enum Kind {
         hash: Option<Hash>,
     },
     Link {
+        #[serde(with = "link_target")]
         to: PathBuf,
     },
     /// Pipes, sockets and anything behind a link.
     Other,
+}
+
+/// A link may point to a name that is not Unicode, which JSON text cannot hold.
+mod link_target {
+    use std::path::{Path, PathBuf};
+
+    use serde::{Deserialize, Deserializer, Serialize as _, Serializer};
+
+    pub fn serialize<S: Serializer>(to: &Path, serializer: S) -> Result<S::Ok, S::Error> {
+        match to.to_str() {
+            Some(text) => text.serialize(serializer),
+            None => to.as_os_str().as_encoded_bytes().serialize(serializer),
+        }
+    }
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Stored {
+        Text(String),
+        Bytes(Vec<u8>),
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<PathBuf, D::Error> {
+        match Stored::deserialize(deserializer)? {
+            Stored::Text(text) => Ok(text.into()),
+            #[cfg(unix)]
+            Stored::Bytes(bytes) => Ok(<std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(bytes).into()),
+            #[cfg(not(unix))]
+            Stored::Bytes(_) => Err(serde::de::Error::custom("a link target that is not Unicode")),
+        }
+    }
 }
 
 /// Cheap proof that a file was not written to. The change time cannot be set back by a program.
@@ -52,20 +85,38 @@ pub(crate) struct Stamp {
     changed_ns: i128,
 }
 
+/// Older than this, a change time cannot be the one a later write would get.
+const SETTLED_NS: i128 = 2_000_000_000;
+
+impl Stamp {
+    /// May an equal stamp, seen at `taken_ns`, stand for equal content later? Any write after
+    /// that moment sets the change time to the time of the write, and no program can set it to a
+    /// chosen value. So it differs from a change time that was already old then. A file system
+    /// that counts time in steps of 10 ms or more (HFS+, exFAT) is never trusted: there the change
+    /// time is too coarse, or not one at all.
+    fn settled(&self, taken_ns: i128) -> bool {
+        self.changed_ns % 10_000_000 != 0 && taken_ns - self.changed_ns >= SETTLED_NS
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Node {
-    kind: Kind,
-    stamp: Option<Stamp>,
-    size: u64,
-    ignored: bool,
+    pub(crate) kind: Kind,
+    pub(crate) stamp: Option<Stamp>,
+    pub(crate) size: u64,
+    pub(crate) ignored: bool,
 }
 
 /// Paths are relative, with `/`. A folder sorts before what is in it.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Tree {
-    nodes: BTreeMap<String, Node>,
+    pub(crate) nodes: BTreeMap<String, Node>,
     /// The ignore files as they were before the command: folder and content.
-    rules: Vec<(String, String)>,
+    pub(crate) rules: Vec<(String, String)>,
+    /// When the walk began, by this computer's clock. Kept beside the tree, not in it, so that equal
+    /// trees are stored once.
+    #[serde(skip)]
+    pub(crate) taken_ns: i128,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -86,6 +137,10 @@ pub(crate) struct ChangeSet {
     pub units: Vec<(String, Hash)>,
     /// Compared after an interruption: the user may have made some of these changes.
     pub unsure: bool,
+    /// `after` is what Vatra itself wrote, so nothing of the person's can be in it. Not so for a
+    /// command, during which the person may have worked.
+    #[serde(default)]
+    pub exact: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -288,7 +343,12 @@ fn walk_all(root: &Path, skip: Option<&Path>) -> io::Result<Tree> {
 pub(crate) fn fits(root: &Path, caps: Caps) -> bool {
     let Ok(tree) = walk_all(root, None) else { return false };
     let (mut files, mut bytes) = (0, 0);
-    for node in tree.nodes.values().filter(|node| !node.ignored && matches!(node.kind, Kind::File { .. })) {
+    for (path, node) in &tree.nodes {
+        // Git objects are saved too, but commands cannot write them and a repository holds many:
+        // they do not decide whether a command can be undone.
+        if node.ignored || !matches!(node.kind, Kind::File { .. }) || is_git_object(path) {
+            continue;
+        }
         files += 1;
         bytes += node.size;
     }
@@ -378,19 +438,51 @@ fn is_git_object(path: &str) -> bool {
 }
 
 /// Saves the workspace before a command. When the command cannot be undone, only the paths it must
-/// not change are saved.
-pub(crate) fn take(root: &Path, skip: Option<&Path>, blobs: &mut Blobs, undoable: bool) -> io::Result<Tree> {
+/// not change are saved. A file with the same settled stamp as in `known` keeps the hash of then.
+pub(crate) fn take(
+    root: &Path,
+    skip: Option<&Path>,
+    blobs: &mut Blobs,
+    undoable: bool,
+    known: Option<&Tree>,
+) -> io::Result<Tree> {
+    let taken_ns = now_ns();
     let mut tree = walk_all(root, skip)?;
+    tree.taken_ns = taken_ns;
     let linked = linked(&tree);
+    let mut unsaved = Vec::new();
     for (path, node) in &mut tree.nodes {
         if let Kind::File { hash, .. } = &mut node.kind {
             let protected = protected(path, &linked) && !(is_git_object(path) && node.stamp.is_some());
             if protected || (undoable && !node.ignored) {
-                *hash = Some(blobs.save(&root.join(path))?);
+                *hash = reused(known, path, node.stamp).filter(|hash| blobs.has(hash));
+                if hash.is_none() {
+                    unsaved.push(path.clone());
+                }
             }
         }
     }
+    let sources: Vec<PathBuf> = unsaved.iter().map(|path| root.join(path)).collect();
+    for (path, saved) in unsaved.iter().zip(blobs.save_all(&sources)?) {
+        if let Some(Node { kind: Kind::File { hash, .. }, .. }) = tree.nodes.get_mut(path) {
+            *hash = Some(saved);
+        }
+    }
     Ok(tree)
+}
+
+fn now_ns() -> i128 {
+    // Before 1970 nothing is settled, so everything is read again.
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_nanos() as i128)
+}
+
+/// The hash of an earlier tree, when the file cannot have been written to since.
+fn reused(known: Option<&Tree>, path: &str, stamp: Option<Stamp>) -> Option<Hash> {
+    let known = known?;
+    let old = known.nodes.get(path)?;
+    let Kind::File { hash, .. } = &old.kind else { return None };
+    let same = old.stamp == stamp && stamp.is_some_and(|stamp| stamp.settled(known.taken_ns));
+    hash.filter(|_| same)
 }
 
 fn hash_anyway(path: &Path) -> io::Result<Hash> {
@@ -436,43 +528,48 @@ fn insist<T>(path: &Path, mut act: impl FnMut() -> io::Result<T>) -> io::Result<
     second
 }
 
-fn diff_of(root: &Path, before: &Tree, now: &Tree, repair: bool) -> Vec<Change> {
+/// What may have changed, without reading any file: the new content has no hash yet.
+fn compare(before: &Tree, now: &Tree) -> Vec<Change> {
     let paths: BTreeSet<&String> = before.nodes.keys().chain(now.nodes.keys()).collect();
     let mut changes = Vec::new();
     for path in paths {
         let (old, new) = (before.nodes.get(path), now.nodes.get(path));
         let ignored = old.or(new).is_some_and(|node| node.ignored);
-        let after = match new {
-            None => None,
-            Some(new) => {
-                if let Some(old) = old
-                    && old.stamp.is_some()
-                    && old.stamp == new.stamp
-                    && matches!((&old.kind, &new.kind), (Kind::File { .. }, Kind::File { .. }))
-                {
-                    continue;
-                }
-                let mut kind = new.kind.clone();
-                if let Kind::File { hash, .. } = &mut kind
-                    && !ignored
-                {
-                    let full = root.join(path);
-                    // A file that cannot be read counts as changed.
-                    *hash = if repair { hash_anyway(&full) } else { hash_file(&full) }.ok();
-                }
-                Some(kind)
-            }
-        };
-        let before_kind = old.map(|node| node.kind.clone());
-        let same = match (&before_kind, &after) {
-            // A file whose content was not saved cannot be proven unchanged.
-            (Some(Kind::File { hash: None, .. }), _) => false,
-            (old, new) => old == new,
-        };
-        if !same {
-            changes.push(Change { path: path.clone(), before: before_kind, after, ignored });
+        if let (Some(old), Some(new)) = (old, new)
+            && unchanged(old, new, before.taken_ns)
+        {
+            continue;
+        }
+        let before = old.map(|node| node.kind.clone());
+        let after = new.map(|node| node.kind.clone());
+        changes.push(Change { path: path.clone(), before, after, ignored });
+    }
+    changes
+}
+
+/// A file with the same stamp is not read again, unless it was saved and its stamp was so fresh
+/// that a later write could have the same one.
+fn unchanged(old: &Node, new: &Node, taken_ns: i128) -> bool {
+    let (Kind::File { hash, .. }, Kind::File { .. }) = (&old.kind, &new.kind) else { return false };
+    old.stamp == new.stamp && old.stamp.is_some_and(|stamp| hash.is_none() || stamp.settled(taken_ns))
+}
+
+/// Reads the new content and drops what turns out to be the same.
+fn measure(root: &Path, mut changes: Vec<Change>, repair: bool) -> Vec<Change> {
+    for change in &mut changes {
+        if let Some(Kind::File { hash, .. }) = &mut change.after
+            && !change.ignored
+        {
+            let full = root.join(&change.path);
+            // A file that cannot be read counts as changed.
+            *hash = if repair { hash_anyway(&full) } else { hash_file(&full) }.ok();
         }
     }
+    changes.retain(|change| match (&change.before, &change.after) {
+        // A file whose content was not saved cannot be proven unchanged.
+        (Some(Kind::File { hash: None, .. }), _) => true,
+        (before, after) => before != after,
+    });
     changes
 }
 
@@ -481,18 +578,24 @@ fn move_aside(from: &Path, keep: Option<&Path>) -> io::Result<()> {
     insist(from, || move_once(from, keep))
 }
 
+/// `wanted`, or `wanted.1` and so on when it is taken.
+pub(crate) fn free_name(wanted: &Path) -> PathBuf {
+    let mut free = wanted.to_path_buf();
+    let mut number = 1;
+    while fs::symlink_metadata(&free).is_ok() {
+        free = PathBuf::from(format!("{}.{number}", wanted.display()));
+        number += 1;
+    }
+    free
+}
+
 fn move_once(from: &Path, keep: Option<&Path>) -> io::Result<()> {
     let meta = fs::symlink_metadata(from)?;
     if let Some(keep) = keep {
         if let Some(parent) = keep.parent() {
             fs::create_dir_all(parent)?;
         }
-        let mut free = keep.to_path_buf();
-        let mut number = 1;
-        while fs::symlink_metadata(&free).is_ok() {
-            free = PathBuf::from(format!("{}.{number}", keep.display()));
-            number += 1;
-        }
+        let free = free_name(keep);
         // Renaming fails across file systems; then it is copied.
         if fs::rename(from, &free).is_ok() {
             return Ok(());
@@ -587,8 +690,17 @@ fn put_once(full: &Path, kind: &Kind, blobs: &Blobs) -> io::Result<()> {
             let content = blobs.load(saved)?;
             let temporary = full.with_file_name(format!(".vatra-restore-{}.tmp", std::process::id()));
             let _ = fs::remove_file(&temporary);
-            write_new(&temporary, &content, *mode)?;
-            fs::rename(&temporary, full)
+            let written = write_new(&temporary, &content, *mode).or_else(|error| {
+                // A clone needs no room for the content, so it can work on a full disk.
+                let _ = fs::remove_file(&temporary);
+                blobs.clone_to(saved, &temporary).map_err(|_| error)?;
+                set_mode(&temporary, *mode)
+            });
+            let moved = written.and_then(|()| fs::rename(&temporary, full));
+            if moved.is_err() {
+                let _ = fs::remove_file(&temporary);
+            }
+            moved
         }
         Kind::Link { to } => make_link(to, full),
         Kind::File { hash: None, .. } | Kind::Other => Err(io::Error::other("the content was not saved")),
@@ -625,18 +737,33 @@ fn sort_out(root: &Path, before: &Tree, changes: Vec<Change>) -> (Vec<Change>, V
     })
 }
 
+/// When the quarantine cannot be written, as on a full disk, the thing stays where it is under a
+/// name that nothing starts, without the right to run. Returns that name.
+fn disarm(from: &Path) -> io::Result<PathBuf> {
+    let free = free_name(&PathBuf::from(format!("{}.vatra-kept", from.display())));
+    insist(from, || fs::rename(from, &free))?;
+    let meta = fs::symlink_metadata(&free)?;
+    if meta.is_file() {
+        set_mode(&free, mode_of(&meta) & !0o111)?;
+    }
+    Ok(free)
+}
+
+/// Gets a forbidden thing out of the way: into quarantine, or else under a harmless name. Says
+/// where it is when it stayed in the workspace.
+fn take_away(root: &Path, path: &str, keep: Option<&Path>) -> io::Result<Option<String>> {
+    let from = root.join(path);
+    let Err(error) = move_aside(&from, keep) else { return Ok(None) };
+    let to = disarm(&from).map_err(|_| error)?;
+    Ok(Some(to.strip_prefix(root).unwrap_or(&to).to_string_lossy().into_owned()))
+}
+
 /// Takes back at once everything a command was not allowed to change. What it made is kept in
 /// `quarantine`. Every entry is handled on its own: nothing a command does to one of them may stop
-/// the others. Returns the changes that are left.
-fn protect(
-    root: &Path,
-    before: &Tree,
-    changes: Vec<Change>,
-    blobs: &Blobs,
-    quarantine: Option<&Path>,
-    done: &mut Forbidden,
-) -> Vec<Change> {
-    let (targets, rest) = sort_out(root, before, changes);
+/// the others.
+fn protect(root: &Path, targets: &[Change], blobs: &Blobs, quarantine: Option<&Path>, done: &mut Forbidden) {
+    // What stayed in the workspace under another name: (path, that name).
+    let mut aside: Vec<(String, String)> = Vec::new();
     let keep = |path: &str| quarantine.map(|folder| folder.join(path));
     let mut stuck = BTreeSet::new();
     for change in targets.iter().filter(|c| c.after.is_some()) {
@@ -644,17 +771,21 @@ fn protect(
         if both_folders || done.reverted.iter().any(|moved| under(&change.path, moved)) {
             continue;
         }
-        match move_aside(&root.join(&change.path), keep(&change.path).as_deref()) {
-            Ok(()) => done.reverted.push(change.path.clone()),
+        match take_away(root, &change.path, keep(&change.path).as_deref()) {
+            Ok(to) => {
+                aside.extend(to.map(|to| (change.path.clone(), to)));
+                done.reverted.push(change.path.clone());
+            }
             Err(_) => drop(stuck.insert(change.path.clone())),
         }
     }
-    for change in &targets {
+    for change in targets {
         let Some(kind) = &change.before else { continue };
         while let Some(blocking) = blocked_parent(root, &change.path) {
             let shown = blocking.strip_prefix(root).unwrap_or(&blocking).to_string_lossy().into_owned();
-            if move_aside(&blocking, keep(&shown).as_deref()).is_err() {
-                break;
+            match take_away(root, &shown, keep(&shown).as_deref()) {
+                Ok(to) => aside.extend(to.map(|to| (shown.clone(), to))),
+                Err(_) => break,
             }
         }
         if put_back(root, &change.path, kind, blobs).is_err() {
@@ -666,8 +797,12 @@ fn protect(
             done.reverted.push(change.path.clone());
         }
     }
+    for path in &mut done.reverted {
+        if let Some((_, to)) = aside.iter().find(|(from, _)| from == path) {
+            *path = format!("{path} -> {to}");
+        }
+    }
     done.stuck.extend(stuck);
-    rest
 }
 
 /// Compares the workspace with its snapshot after a command and reverts what is forbidden.
@@ -696,8 +831,11 @@ pub(crate) fn settle(
         walked = walk(root, skip, Some(&snapshot.tree.rules), true);
     }
     done.stuck.extend(walked.broken.iter().map(|broken| broken.shown.clone()));
-    let changes = diff_of(root, &snapshot.tree, &walked.tree, true);
-    let changes = protect(root, &snapshot.tree, changes, blobs, quarantine, &mut done);
+    let changes = compare(&snapshot.tree, &walked.tree);
+    let (forbidden, rest) = sort_out(root, &snapshot.tree, changes);
+    // Forbidden files are taken back first: reading the others can take long.
+    protect(root, &measure(root, forbidden, true), blobs, quarantine, &mut done);
+    let changes = measure(root, rest, true);
     let mut units = BTreeSet::new();
     for change in &changes {
         let parts: Vec<&str> = change.path.split('/').collect();
@@ -706,7 +844,8 @@ pub(crate) fn settle(
         }
     }
     let units = units.into_iter().map(|unit| (unit.clone(), digest(root, &unit))).collect();
-    let set = ChangeSet { intent_seq: snapshot.intent_seq, workspace: root.clone(), changes, units, unsure: false };
+    let (intent_seq, workspace) = (snapshot.intent_seq, root.clone());
+    let set = ChangeSet { intent_seq, workspace, changes, units, unsure: false, exact: false };
     (done, set)
 }
 
@@ -716,8 +855,9 @@ pub(crate) fn look(skip: Option<&Path>, snapshot: &Snapshot) -> (Vec<String>, Ch
     let root = &snapshot.workspace;
     let walked = walk(root, skip, Some(&snapshot.tree.rules), false);
     let hidden = |path: &str| walked.broken.iter().any(|broken| under(path, &broken.shown));
-    let mut changes = diff_of(root, &snapshot.tree, &walked.tree, false);
+    let mut changes = compare(&snapshot.tree, &walked.tree);
     changes.retain(|change| !hidden(&change.path));
+    let changes = measure(root, changes, false);
     let (forbidden, _) = sort_out(root, &snapshot.tree, changes.clone());
     let mut listed: Vec<String> = forbidden
         .into_iter()
@@ -726,7 +866,7 @@ pub(crate) fn look(skip: Option<&Path>, snapshot: &Snapshot) -> (Vec<String>, Ch
         .collect();
     listed.extend(walked.broken.iter().map(|broken| broken.shown.clone()));
     let (intent_seq, workspace) = (snapshot.intent_seq, root.clone());
-    let set = ChangeSet { intent_seq, workspace, changes, units: Vec::new(), unsure: true };
+    let set = ChangeSet { intent_seq, workspace, changes, units: Vec::new(), unsure: true, exact: false };
     (listed, set)
 }
 
@@ -823,5 +963,66 @@ mod tests {
         // Ignored files are not saved, so they do not count.
         fs::write(dir.path().join(".gitignore"), "b\n").unwrap();
         assert!(fits(dir.path(), Caps { files: 2, bytes: 8 }));
+    }
+
+    #[test]
+    fn git_objects_do_not_decide_whether_a_command_can_be_undone() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join(".git/objects/ab")).unwrap();
+        for name in 0..5 {
+            fs::write(dir.path().join(format!(".git/objects/ab/{name}")), "object").unwrap();
+        }
+        fs::write(dir.path().join("a"), "1234").unwrap();
+        assert!(fits(dir.path(), Caps { files: 1, bytes: 4 }));
+    }
+
+    fn hash_of(tree: &Tree, path: &str) -> Hash {
+        let Kind::File { hash: Some(hash), .. } = &tree.nodes[path].kind else { panic!("no hash") };
+        *hash
+    }
+
+    /// Pretends that `tree` says `other` about `a`, taken long after the file was written.
+    fn old_claim(mut tree: Tree, other: Hash, age: i128) -> Tree {
+        if let Kind::File { hash, .. } = &mut tree.nodes.get_mut("a").unwrap().kind {
+            *hash = Some(other);
+        }
+        tree.taken_ns += age;
+        tree
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_is_read_again_unless_its_stamp_is_old_and_the_same() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a");
+        fs::write(&file, "1111").unwrap();
+        fs::write(dir.path().join("b"), "another").unwrap();
+        let mut blobs = Blobs::default();
+        let first = take(dir.path(), None, &mut blobs, true, None).unwrap();
+        let (own, other) = (hash_of(&first, "a"), hash_of(&first, "b"));
+        let again =
+            |known: &Tree, blobs: &mut Blobs| hash_of(&take(dir.path(), None, blobs, true, Some(known)).unwrap(), "a");
+
+        // Fresh at the time: a later write in the same tick could have the same stamp.
+        let fresh = old_claim(take(dir.path(), None, &mut blobs, true, None).unwrap(), other, 0);
+        assert_eq!(again(&fresh, &mut blobs), own);
+        // Old and the same: not read.
+        let settled = old_claim(take(dir.path(), None, &mut blobs, true, None).unwrap(), other, 10 * SETTLED_NS);
+        assert_eq!(again(&settled, &mut blobs), other);
+
+        // Same size, same name, and the time of the last write set back, as an attacker would.
+        let written = fs::metadata(&file).unwrap().modified().unwrap();
+        fs::write(&file, "2222").unwrap();
+        fs::File::options().write(true).open(&file).unwrap().set_modified(written).unwrap();
+        assert_eq!(again(&settled, &mut blobs), hash(b"2222"));
+    }
+
+    #[test]
+    fn coarse_file_times_are_never_trusted() {
+        let stamp = |changed_ns| Stamp { size: 1, inode: 1, modified_ns: 0, changed_ns };
+        assert!(stamp(1_000_000_007).settled(100 * SETTLED_NS));
+        assert!(!stamp(1_000_000_000).settled(100 * SETTLED_NS));
+        assert!(!stamp(1_230_000_000).settled(100 * SETTLED_NS));
+        assert!(!stamp(1_000_000_007).settled(1_000_000_007 + SETTLED_NS - 1));
     }
 }
