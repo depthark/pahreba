@@ -41,12 +41,15 @@ leak data during a run. Read `docs/crisp/0.1/STATUS.md` for the current state an
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+bun run check && bun run site:check        # app, protocol types, website
+bun run build && cargo build && bun run e2e:real   # the real program in a real browser
+scripts/check-linux.sh; scripts/check-windows.sh   # other systems, in Docker
 ```
 
 ## Conventions
 
 - Small functions, no abstraction without a second user. Comments say why.
-- `unsafe` only in `vatra-sandbox`, in the system calls of `vatra-host` and in terminal code of `vatra-cli`, each with a `SAFETY` comment.
+- `unsafe` only in `vatra-sandbox`, in the system calls of `vatra-host`, in the processes of `vatra-terminal` and in terminal code of `vatra-cli`, each with a `SAFETY` comment.
 - No `unwrap`, `expect` or `panic!` outside tests.
 - Commits, code and documentation in English. Plain words, no long dashes. Texts for users are short
   and say what happened and what to do next.
