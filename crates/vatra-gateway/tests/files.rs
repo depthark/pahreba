@@ -112,7 +112,7 @@ fn only_the_folder_of_a_session_and_nothing_secret_is_shown() {
         (".Git./config", NotAllowed),
         ("sub/.GIT/config", NotAllowed),
         ("notes/config", NotAllowed),
-        (".vatra/journal", NotAllowed),
+        (".vatra/journal", SecretFile),
         ("out.txt", NotAllowed),
         ("out/other.txt", NotAllowed),
         ("../outside/other.txt", NotAllowed),

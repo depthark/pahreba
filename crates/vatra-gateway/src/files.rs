@@ -28,8 +28,10 @@ pub fn start_folder(shared: &Shared, folder: &Path) -> Option<PathBuf> {
         return None;
     }
     let real = fs::canonicalize(folder).ok()?;
-    let own = fs::canonicalize(&shared.folder).ok()?;
-    (real.is_dir() && classify(real.to_str()?) != PathClass::Secret && !real.starts_with(own)).then_some(real)
+    let ours = [&shared.folder, &shared.sessions]
+        .into_iter()
+        .any(|own| fs::canonicalize(own).is_ok_and(|own| real.starts_with(own)));
+    (real.is_dir() && classify(real.to_str()?) != PathClass::Secret && !ours).then_some(real)
 }
 
 /// Why a path inside the folder is not shown, judged by its names.

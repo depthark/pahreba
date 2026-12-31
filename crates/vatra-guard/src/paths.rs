@@ -8,17 +8,11 @@ use vatra_contracts::PathClass;
 
 // The lists of secrets are public for the sandbox, which writes them into its own rules.
 
+/// `.vatra` holds the conversations of all sessions, saved file contents, tokens and the journal.
 pub const SECRET_DIRS: &[&str] =
-    &[".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure", "keychains", ".password-store", "..namedfork"];
+    &[".vatra", ".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure", "keychains", ".password-store", "..namedfork"];
 /// Folders that hold secrets only below a certain parent.
-pub const SECRET_PAIRS: &[(&str, &str)] = &[
-    (".config", "gh"),
-    (".config", "gcloud"),
-    ("etc", "shadow"),
-    // Vatra's own: the token of the window with full rights, paired devices, the person's orders.
-    (".vatra", "gateway"),
-    (".vatra", "orders"),
-];
+pub const SECRET_PAIRS: &[(&str, &str)] = &[(".config", "gh"), (".config", "gcloud"), ("etc", "shadow")];
 pub const SECRET_FILES: &[&str] = &[
     ".env",
     ".netrc",
@@ -486,7 +480,9 @@ mod tests {
             (".GIT/Config", PathClass::Control),
             ("vendor/lib/.git/hooks/pre-commit", PathClass::Control),
             ("a\\.git\\hooks\\x", PathClass::Control),
-            (".vatra/journal.db", PathClass::Control),
+            (".vatra/journal.db", PathClass::Secret),
+            ("/home/ana/.vatra/sessions/1/events.jsonl", PathClass::Secret),
+            (".vatra", PathClass::Secret),
             (".envrc", PathClass::StartsByItself),
             (".github/workflows/ci.yml", PathClass::StartsByItself),
             ("AGENTS.md", PathClass::StartsByItself),
@@ -517,7 +513,6 @@ mod tests {
                 ".git\u{ad}/config",
                 ".git/con\u{200d}fig",
                 ".git\0",
-                ".vatra./journal.db",
             ],
         );
         expect(
@@ -722,6 +717,7 @@ mod tests {
                 ".git/credentials",
                 ".ssh/.git/config",
                 ".vatra/x.pem",
+                ".vatra./journal.db",
             ],
         );
         expect(
