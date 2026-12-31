@@ -3,8 +3,9 @@ import type { Messages } from "./types.ts";
 export const cs: Messages = {
   "app.name": "Vatra",
   "enter.title": "Připojení k počítači",
-  "enter.token": "Token",
-  "enter.hint": "Ukáže ho brána při startu. Uchová se jen do zavření této karty.",
+  "enter.code": "Kód",
+  "enter.hint": "Dostanete ho na počítači příkazem vatra app nebo vatra pair. Platí jednou a deset minut.",
+  "enter.wrong": "Tento kód neplatí. Vytvořte si nový.",
   "enter.connect": "Připojit",
   "enter.leave": "Odpojit",
   "conn.connecting": "Připojuji",

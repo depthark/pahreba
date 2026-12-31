@@ -311,7 +311,6 @@ no-live-session = No session is running. To see all: vatra sessions
 message-sent = Sent to: { $name }
 kind-guest = agent { $agent }
 kind-terminal = terminal
-terminal-not-here = this session is a terminal and cannot be shown as lines
 worktree-failed = the copy of the project on its own branch could not be made: { $text }
 you-said = You: { $text }
 ask-next = Next message? An empty line leaves, the session goes on.
@@ -334,3 +333,34 @@ older-sessions = { $n ->
    *[other] { $n } older sessions are over and not shown.
 } All of them: vatra sessions --all
 help-older = --all: also the older ones that are over
+terminal-needs-terminal = a terminal session can be shown only in a terminal on macOS or Linux
+terminal-how-to-leave = To leave: Ctrl-B, then D. The terminal goes on in the background.
+help-terminal = vatra terminal: a shell that goes on when its window is closed
+
+## App and devices
+app-opened = The app is open in the browser. Address, valid once: { $link }
+app-open-yourself = Open this address in a browser. It works once, for ten minutes: { $link }
+app-closed = The app is closed. Sessions go on.
+app-failed = the app could not be started or did not answer
+app-missing = this program was built without the app. In the folder of Vatra run: bun install, bun run build, then install Vatra again
+pair-link = Open this address on the device. It works once, for ten minutes: { $link }
+pair-code = Code for the device. It works once, for ten minutes: { $code }
+pair-proxy = Vatra is reachable only from this computer, on port { $port }. For a phone, let your own private network with encryption pass to this port, for example Tailscale Serve. Then run: vatra pair phone --host name.of.this.computer
+pair-may-approve = This device may answer the questions of the Guard and use terminals.
+pair-may-not-approve = This device may not answer the questions of the Guard.
+pair-bad-host = this is not a name of a computer: { $host }
+no-devices = No devices are connected.
+device-line = { $name }: { $right }
+device-unknown = there is no device called { $name }. To see all: vatra devices
+device-removed = Removed. It is disconnected at once: { $name }
+right-read = may only look
+right-work = may start and write to sessions
+right-approve = may do everything, also answer the Guard
+help-app = vatra app: open the app in the browser
+help-no-browser = --no-browser: only print the address
+help-close = --close: end the app; sessions go on
+help-pair = vatra pair name: connect a phone or another computer
+help-may = --may read, work or approve: what it may do; without it, work
+help-host = --host name: under which your own HTTPS proxy reaches this computer
+help-devices = vatra devices: list connected devices
+help-device-remove = --remove name: disconnect a device

@@ -238,6 +238,10 @@ export function startFake(options: FakeOptions = {}) {
       if (path === "/v1") {
         return server.upgrade(request, { data: { entered: false, attached: new Set<string>() } }) ? undefined : new Response(null, { status: 400 });
       }
+      if (path === "/pair" && request.method === "POST") {
+        // The code of the fake is its token.
+        return request.json().then((body) => (body.code === token ? Response.json({ token, right: options.right ?? "approve" }) : new Response(null, { status: 403 })));
+      }
       if (options.testControls && path === "/__test/reset" && request.method === "POST") {
         reset();
         for (const socket of sockets) socket.close();

@@ -124,17 +124,35 @@ fn a_closed_terminal_leaves_the_question_open() {
 #[test]
 fn two_terminals_and_one_answer() {
     let setup = Setup::new();
-    let (mut first, server) = setup.asking(&[]);
+    let (first, server) = setup.asking(&[]);
     first.wait_for(PROMPT, 1);
     let mut second = setup.terminal(&["attach"]);
     second.wait_for(PROMPT, 1);
     second.keys("yes\n");
     second.wait_for("End", 1);
     assert!(model_saw_the_file(&server));
-    // The answer that comes too late changes nothing and is said to be late.
-    first.keys("no\n");
+    // The other terminal stops asking by itself and shows how the task ended.
     first.wait_for("already answered", 1);
+    first.wait_for("End", 1);
     assert_eq!(first.end().0, Some(0));
+}
+
+#[test]
+fn a_waiting_terminal_shows_the_work_that_others_start() {
+    let setup = Setup::new();
+    let server = FakeServer::start(vec![Turn::Say("First.\n".into()), Turn::Say("Second.\n".into())]);
+    let started = call(&setup, &["--port", &server.port.to_string(), "start", "begin", "--name", "s"]);
+    assert_eq!(started.code, Some(0), "{}", started.err);
+    let terminal = setup.terminal(&["attach", "s"]);
+    terminal.wait_for("Next message?", 1);
+    assert_eq!(call(&setup, &["say", "s", "from elsewhere"]).code, Some(0));
+    terminal.wait_for("You: from elsewhere", 1);
+    terminal.wait_for("Second.", 1);
+    terminal.wait_for("Next message?", 2);
+    // The end is noticed too, although nobody typed anything.
+    assert_eq!(call(&setup, &["end", "s"]).code, Some(0));
+    terminal.wait_for("The session is over.", 1);
+    assert_eq!(terminal.end().0, Some(0));
 }
 
 #[test]

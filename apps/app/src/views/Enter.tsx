@@ -2,9 +2,11 @@ import { Button, Field } from "@vatra/ui";
 import { useState } from "react";
 import { useApp } from "../state/context.ts";
 
-export function Enter({ problem, onEnter }: { problem: string; onEnter: (token: string) => void }) {
+type Props = { problem: string; wrongCode: boolean; onEnter: (code: string) => Promise<void> };
+
+export function Enter({ problem, wrongCode, onEnter }: Props) {
   const { t } = useApp();
-  const [token, setToken] = useState("");
+  const [code, setCode] = useState("");
   return (
     <main className="enter">
       <h1>{t("app.name")}</h1>
@@ -12,16 +14,16 @@ export function Enter({ problem, onEnter }: { problem: string; onEnter: (token: 
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (token.trim()) onEnter(token.trim());
+          if (code.trim()) void onEnter(code.trim());
         }}
       >
-        <Field label={t("enter.token")} hint={t("enter.hint")}>
+        <Field label={t("enter.code")} hint={t("enter.hint")}>
           {(id, hint) => (
-            <input id={id} type="password" autoComplete="off" spellCheck={false} aria-describedby={hint} value={token} onChange={(e) => setToken(e.target.value)} />
+            <input id={id} autoComplete="off" spellCheck={false} aria-describedby={hint} value={code} onChange={(e) => setCode(e.target.value)} />
           )}
         </Field>
         <p className="warning" role="alert">
-          {problem}
+          {wrongCode ? t("enter.wrong") : problem}
         </p>
         <Button type="submit" look="primary">
           {t("enter.connect")}

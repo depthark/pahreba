@@ -301,12 +301,11 @@ struct Client {
 /// What a message to a session needs.
 fn needed(message: &ToSession) -> Option<Right> {
     match message {
-        ToSession::Say { .. }
-        | ToSession::Type { .. }
-        | ToSession::Resize { .. }
-        | ToSession::Rename { .. }
-        | ToSession::Stop => Some(Right::Work),
-        ToSession::Answer { .. } => Some(Right::Approve),
+        ToSession::Say { .. } | ToSession::Resize { .. } | ToSession::Rename { .. } | ToSession::Stop => {
+            Some(Right::Work)
+        }
+        // Whoever types into a shell of the person is the person: the shell can reach the sessions.
+        ToSession::Answer { .. } | ToSession::Type { .. } => Some(Right::Approve),
         // The gateway itself greets the session.
         ToSession::Hello { .. } => None,
     }
@@ -357,7 +356,8 @@ impl Client {
             ToGateway::Detach { session } => self.detach(&session),
             ToGateway::Send { session, message } => self.pass_on(session, message, right).await,
             ToGateway::Start { request, what, folder, name, worktree } => {
-                if right < Right::Work {
+                let needed = if matches!(what, Start::Terminal { .. }) { Right::Approve } else { Right::Work };
+                if right < needed {
                     self.tell(failed(request, GatewayError::NotAllowed)).await;
                 } else {
                     self.start(request, what, folder, name, worktree).await;

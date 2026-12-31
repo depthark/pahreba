@@ -213,7 +213,9 @@ impl Watcher {
     }
 }
 
-fn detach(command: &mut Command) {
+/// Makes `command` start apart from this process: closing the terminal does not reach it, and it
+/// inherits only its input and output.
+pub fn detach(command: &mut Command) {
     #[cfg(unix)]
     crate::sys::detach(command);
     #[cfg(windows)]

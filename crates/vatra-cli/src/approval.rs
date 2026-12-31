@@ -26,6 +26,10 @@ pub trait Keyboard {
     fn discard(&mut self);
     /// One line without its end. `None` for end of input or Ctrl-C.
     fn read_line(&mut self) -> Option<String>;
+    /// The question was answered somewhere else while this person was asked.
+    fn withdrawn(&self) -> bool {
+        false
+    }
 }
 
 enum Value {
@@ -270,7 +274,7 @@ fn dialog(request: &Request, lang: &Lang, keyboard: &mut dyn Keyboard, say: &mut
         say(&lang.with(if read_all { "prompt" } else { "prompt-cut" }, &args));
 
         let Some(line) = keyboard.read_line() else {
-            say(&lang.t("no-answer"));
+            say(&lang.t(if keyboard.withdrawn() { "answered-elsewhere" } else { "no-answer" }));
             return false;
         };
         let typed = plain(&line.trim().to_lowercase());

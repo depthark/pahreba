@@ -233,8 +233,12 @@ fn an_offline_build_works() {
     environment.limits.wall = Duration::from_secs(120);
     let home = fixture.scratch().join("cargo").to_string_lossy().into_owned();
     environment.env.push(("CARGO_HOME".to_owned(), home));
-    if let Ok(rustup) = std::env::var("RUSTUP_HOME") {
-        environment.env.push(("RUSTUP_HOME".to_owned(), rustup));
+    // Rust from rustup lives in the home folder, which the core opens for reading.
+    if let Some(home) = std::env::home_dir() {
+        let rustup = std::env::var("RUSTUP_HOME").map_or_else(|_| home.join(".rustup"), Into::into);
+        let folders = [home.join(".cargo/bin"), rustup.clone()];
+        environment.read_only.extend(folders.into_iter().filter(|folder| folder.is_dir()));
+        environment.env.push(("RUSTUP_HOME".to_owned(), rustup.to_string_lossy().into_owned()));
     }
     let script = "cargo test --offline 2>&1";
     let ran = run_in(&*vatra_sandbox::system(), &policy(script, &environment, NetRequest::Closed));

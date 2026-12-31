@@ -12,7 +12,7 @@ use vatra_contracts::{
 use crate::{
     App,
     args::ModelChoice,
-    follow::{Until, as_lines, follow},
+    follow::{Until, follow},
     lang::Arg,
     launch::{Order, launch, sessions},
     safe::safe,
@@ -155,11 +155,28 @@ pub fn attach(app: &App, name: Option<&str>, all: bool) -> Exit {
         Ok(info) => info,
         Err(message) => return failed(app, &message),
     };
-    if !as_lines(&info) {
-        return failed(app, &app.lang.t("terminal-not-here"));
-    }
     crate::terminal::reset_interrupt();
-    follow(app, info, Until::Left, all)
+    if info.kind == SessionKind::Terminal { show_terminal(app, &info) } else { follow(app, info, Until::Left, all) }
+}
+
+fn show_terminal(app: &App, info: &SessionInfo) -> Exit {
+    let connection = sessions(app)
+        .and_then(|folder| vatra_host::connect(&folder, &info.id, None).map_err(|error| said(app, &error.to_string())));
+    match connection {
+        Ok(connection) => crate::raw::follow(app, info, connection),
+        Err(message) => failed(app, &message),
+    }
+}
+
+/// Starts a shell in a session and shows it.
+pub fn terminal(app: &App, name: Option<String>) -> Exit {
+    let (cols, rows) = crate::terminal::size().unwrap_or((80, 24));
+    let mut order = Order::new(app, Start::Terminal { cols, rows }, here());
+    order.name = name;
+    match launch(app, order) {
+        Ok(info) => show_terminal(app, &info),
+        Err(message) => failed(app, &message),
+    }
 }
 
 /// Sends a message. An ended session of Vatra goes on in a new one with everything it knew.

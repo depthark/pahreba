@@ -14,7 +14,7 @@ const focusIsSomewhere = (page: Page) => expect.poll(() => page.evaluate(() => d
 
 test("start a task, answer the approval, split, close", async ({ page }) => {
   await page.goto("/");
-  await tabTo(page, page.getByLabel("Token"));
+  await tabTo(page, page.getByLabel("Code"));
   await page.keyboard.type("demo");
   await page.keyboard.press("Enter");
   await expect(page.getByText("Connected to demo-computer")).toBeVisible();

@@ -6,6 +6,7 @@ import { asked, sentence } from "./lib/describe.ts";
 import { type App as AppValue, AppContext, useApp, useMedia, useSnapshot, useStored } from "./state/context.ts";
 import { type Action as LayoutAction, type Content, reduce, restore } from "./state/layout.ts";
 import { readSettings, themes } from "./state/settings.ts";
+import { codeInAddress, pair, store, TOKEN } from "./state/pairing.ts";
 import { chord, type Command, commandFor, commands, reachesTerminal } from "./state/shortcuts.ts";
 import { Announcer, useSaid } from "./views/Announcer.tsx";
 import { usePending } from "./views/Approvals.tsx";
@@ -16,7 +17,6 @@ import { StopDialog } from "./views/Session.tsx";
 import { SessionList } from "./views/SessionList.tsx";
 import { Workspace } from "./views/Workspace.tsx";
 
-const TOKEN = "vatra.token";
 const mac = /Mac|iP(hone|ad)/.test(navigator.platform);
 const gateway = () => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1`;
 
@@ -53,7 +53,7 @@ export function App() {
     else document.documentElement.dataset.theme = settings.theme;
   }, [settings.language, settings.theme]);
   useEffect(() => {
-    const token = sessionStorage.getItem(TOKEN);
+    const token = store.getItem(TOKEN);
     if (token) client.enter(token);
     const online = () => client.retryNow();
     addEventListener("online", online);
@@ -95,6 +95,7 @@ function Shell({ layout, dispatch, screen, setScreen, settings, setSettings, ala
   const { status, sessions } = useSnapshot(client);
   const pending = usePending();
   const [dialog, setDialog] = useState<"palette" | "shortcuts" | { stop: string } | null>(null);
+  const [paired, setPaired] = useState(true);
   const [closedNote, setClosedNote] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const focused: Content | null = phone ? screen : (layout.panes[layout.focus] ?? null);
@@ -105,7 +106,7 @@ function Shell({ layout, dispatch, screen, setScreen, settings, setSettings, ala
   visibleSessions.current = new Set((phone ? [screen] : Object.values(layout.panes)).flatMap((c) => (c && "session" in c ? [c.session] : [])));
 
   useEffect(() => {
-    if (status.kind === "not_paired") sessionStorage.removeItem(TOKEN);
+    if (status.kind === "not_paired") store.removeItem(TOKEN);
   }, [status.kind]);
 
   const announced = useRef(new Set<string>());
@@ -200,15 +201,26 @@ function Shell({ layout, dispatch, screen, setScreen, settings, setSettings, ala
     return () => removeEventListener("keydown", listen);
   }, []);
 
+  const pairWith = useCallback(
+    async (code: string) => {
+      const token = await pair(code);
+      if (token) client.enter(token);
+      return token !== null;
+    },
+    [client],
+  );
+  useEffect(() => {
+    const code = codeInAddress();
+    if (code) void pairWith(code).then(setPaired);
+  }, [pairWith]);
+
   if (status.kind === "off" || status.kind === "not_paired" || status.kind === "other_version") {
     const problem = status.kind === "not_paired" ? t("conn.notPaired") : status.kind === "other_version" ? t("conn.otherVersion") : "";
     return (
       <Enter
         problem={problem}
-        onEnter={(token) => {
-          sessionStorage.setItem(TOKEN, token);
-          client.enter(token);
-        }}
+        wrongCode={!paired}
+        onEnter={async (code) => setPaired(await pairWith(code))}
       />
     );
   }
@@ -233,7 +245,7 @@ function Shell({ layout, dispatch, screen, setScreen, settings, setSettings, ala
         label: t("enter.leave"),
         keys: "",
         run: () => {
-          sessionStorage.removeItem(TOKEN);
+          store.removeItem(TOKEN);
           client.close();
         },
       },

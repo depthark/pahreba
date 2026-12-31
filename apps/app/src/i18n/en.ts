@@ -1,8 +1,9 @@
 export const en = {
   "app.name": "Vatra",
   "enter.title": "Connect to your computer",
-  "enter.token": "Token",
-  "enter.hint": "The gateway shows it when it starts. It is kept only until this tab is closed.",
+  "enter.code": "Code",
+  "enter.hint": "Run vatra app or vatra pair on your computer to get one. It works once, for ten minutes.",
+  "enter.wrong": "This code does not work. Make a new one.",
   "enter.connect": "Connect",
   "enter.leave": "Disconnect",
   "conn.connecting": "Connecting",
