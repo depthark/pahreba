@@ -261,6 +261,10 @@ mod sys {
         }
     }
 
+    impl Drop for RawMode {
+        fn drop(&mut self) {}
+    }
+
     pub fn size() -> Option<(u16, u16)> {
         None
     }
