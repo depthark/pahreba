@@ -61,6 +61,9 @@ vatra end notes
 `vatra attach` without a name shows the session that waits for your decision, or the newest one. With
 `vatra start --worktree` the work is done on a Git branch of its own, in a folder next to the project.
 
+`vatra terminal` opens a shell that goes on when its window is closed. **Ctrl-B, then D** leaves it and
+`vatra attach` brings it back. It is your own shell, without the sandbox.
+
 ### Other agents
 
 `vatra guest claude "fix the test"` runs another agent in the same list: `claude`, `codex`, `pi`,
@@ -74,7 +77,8 @@ tried only with a scripted agent, not yet with a real one.
 `vatra app` opens the same sessions in the browser: a list, approvals, changes and terminals. It listens
 only on this computer. It is part of the program when you build it with [Bun](https://bun.sh) first:
 `bun install && bun run build && cargo install --path crates/vatra-cli`. `vatra pair phone` connects a
-phone through your own encrypted network. No real phone has been tried yet.
+phone through your own encrypted network. The same app in its own window, with a notice when a session
+waits for you, is in [apps/window](apps/window/README.md); you build it yourself for now. No real phone has been tried yet.
 
 ## More
 

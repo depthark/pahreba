@@ -11,6 +11,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use vatra_contracts::{Body, Exit, SessionInfo, SessionKind, gateway::Start};
 use vatra_host::{Options as Session, new_id, serve, serve_again};
+use vatra_terminal::{Terminal, TerminalOptions};
 
 use crate::{
     App,
@@ -223,7 +224,15 @@ fn body(app: App, order: &Order) -> (SessionKind, Result<Box<dyn Body>, String>)
             });
             (kind, body)
         }
-        Start::Terminal { .. } => (SessionKind::Terminal, Err("terminals are not connected yet".to_owned())),
+        Start::Terminal { cols, rows } => {
+            let options = TerminalOptions {
+                cwd: Some(order.folder.clone()),
+                cols: *cols,
+                rows: *rows,
+                ..TerminalOptions::default()
+            };
+            (SessionKind::Terminal, Ok(Box::new(Terminal::new(options))))
+        }
     }
 }
 

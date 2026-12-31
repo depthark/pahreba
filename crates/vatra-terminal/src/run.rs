@@ -43,6 +43,7 @@ struct Pty {
     input: SyncSender<Vec<u8>>,
     child: Box<dyn Child + Send + Sync>,
     /// Nobody will take the output any more: read it and throw it away.
+    #[cfg_attr(not(unix), allow(dead_code, reason = "only Unix ends the processes from outside"))]
     abandon: Arc<AtomicBool>,
 }
 

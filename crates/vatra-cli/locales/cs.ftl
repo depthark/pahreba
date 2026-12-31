@@ -397,3 +397,4 @@ guest-unprotected = Tento agent běží bez izolace. Může všechno, co vy, a V
 help-guest = vatra guest jméno ["úkol"]: claude, codex, pi, opencode, gemini, izolovaně
 help-guest-host = --host název: adresa, ke které se tento agent smí připojit; zapamatuje se
 help-no-sandbox = --no-sandbox: agent smí všechno, co vy
+guest-refused = Odmítli jste. Agent se nespustil.

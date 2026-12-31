@@ -1,4 +1,4 @@
-<!-- source-sha256: b0b8b1040f2cfe19 -->
+<!-- source-sha256: bfbcbdc4b1ea6e24 -->
 # Bezpečnost
 
 Vatra 0.1 je ve výstavbě. Zatím ji nepoužívejte s daty, na kterých vám záleží.
@@ -27,6 +27,10 @@ neviděl. Vatru neposoudil žádný odborník zvenčí.
   nést i kterýkoli jiný zdrojový soubor. Změny si nejdřív přečtěte.
 
 **Poskytovatel modelu**
+- Jiný agent (`vatra guest`) rozhoduje sám. Strážce se vás zeptá jednou, než se agent spustí. Potom ho
+  drží už jen izolace: složka, jeho vlastní nastavení a přihlášení a servery, které jste viděli v otázce.
+  Na ty servery může poslat všechno, co přečte. Může také změnit svá nastavení, která později platí i mimo
+  Vatru. S volbou `--no-sandbox` ho nedrží nic.
 - Poskytovatel v cloudu vidí všechno, co agent čte. Vatra to řekne na začátku úlohy.
 - Tajemství se poznávají podle názvu souboru a podle vzoru. Slabé heslo, tajemství v base64 nebo
   rozdělené na kousky se nepozná.
@@ -47,6 +51,9 @@ neviděl. Vatru neposoudil žádný odborník zvenčí.
   používat jen s `--may approve`, protože shell umí všechno, co vy. Takto spárujte jen zařízení,
   kterému byste podali svou klávesnici. Vatra nemá vlastní šifrování: přineste si ho, například
   Tailscale, a port nikdy neotevírejte do sítě.
+- Program s oknem ukazuje jen aplikaci tohoto počítače a žádnou jinou adresu. Stránka v něm nemá přístup
+  k příkazům systému. Odkaz na web se otevře až po potvrzení. WebKit může otevřít prázdné spojení na
+  adresu odkazu, na který jste klikli, dřív než ho okno odmítne.
 - Historie relací zůstává v `~/.vatra/sessions`, dokud ji neodstraníte příkazem `vatra end --remove`.
   Tajemství, která Vatra pozná, se do ní neukládají.
 - Jiné programy téhož uživatele mohou měnit soubory Vatry. Deník najde poškození a naivní úpravy, ne

@@ -53,6 +53,9 @@ cargo build --workspace
   terminals, because a shell can do everything you can. Pair such a device only if you would hand it your
   keyboard. Vatra has no encryption of its own: bring your own, such as Tailscale, and never open the
   port to a network.
+- The window program shows the app of this computer and no other address, and the page gets no commands of
+  the system. A web link opens only after a dialog. WebKit may open an empty connection to the address of a
+  clicked link before the window refuses it.
 - The history of sessions stays in `~/.vatra/sessions` until you remove it with `vatra end --remove`.
   Secrets that Vatra recognises are left out of it.
 - Other programs of the same user can change Vatra's files. The journal finds damage and naive edits, not

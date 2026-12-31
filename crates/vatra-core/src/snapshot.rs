@@ -62,6 +62,7 @@ mod link_target {
     #[serde(untagged)]
     enum Stored {
         Text(String),
+        #[cfg_attr(not(unix), allow(dead_code, reason = "such a link is refused there"))]
         Bytes(Vec<u8>),
     }
 
@@ -976,11 +977,13 @@ mod tests {
         assert!(fits(dir.path(), Caps { files: 1, bytes: 4 }));
     }
 
+    #[cfg(unix)]
     fn hash_of(tree: &Tree, path: &str) -> Hash {
         let Kind::File { hash: Some(hash), .. } = &tree.nodes[path].kind else { panic!("no hash") };
         *hash
     }
 
+    #[cfg(unix)]
     /// Pretends that `tree` says `other` about `a`, taken long after the file was written.
     fn old_claim(mut tree: Tree, other: Hash, age: i128) -> Tree {
         if let Kind::File { hash, .. } = &mut tree.nodes.get_mut("a").unwrap().kind {

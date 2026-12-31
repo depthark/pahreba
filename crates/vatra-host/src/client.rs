@@ -14,7 +14,7 @@ use vatra_contracts::{
     session::{FromSession, PROTOCOL, ToSession},
 };
 
-use crate::{Context, Error, history::History, net, store};
+use crate::{Context, Error, history::History, net, server::LAST_LINES, store};
 
 /// Longest line a session may send: a screen or the result of a tool can be big.
 const MAX_SESSION_LINE: u64 = 64 * 1024 * 1024;
@@ -163,21 +163,23 @@ pub fn find(folder: &Path, query: &str) -> Result<SessionInfo, Error> {
     }
 }
 
-/// Deletes a session that is over, with its history.
-pub fn remove(folder: &Path, id: &str) -> Result<(), Error> {
-    let dir = store::session_dir(folder, id)?;
-    let info = store::load(&dir).ok_or_else(|| Error::NoSession(id.to_owned()))?;
-    if info.state.is_live() {
-        return Err(Error::StillRunning);
-    }
-    // A session that just ended may still be handing out its last lines.
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while store::is_held(&dir) {
-        if Instant::now() > deadline {
+/// A session says that it is over before its process is gone: it may still hand out its last lines.
+fn wait_until_gone(dir: &Path, info: &SessionInfo) -> Result<(), Error> {
+    let deadline = Instant::now() + LAST_LINES + Duration::from_secs(2);
+    while store::is_held(dir) {
+        if info.state.is_live() || Instant::now() > deadline {
             return Err(Error::StillRunning);
         }
         thread::sleep(POLL);
     }
+    Ok(())
+}
+
+/// Deletes a session that is over, with its history.
+pub fn remove(folder: &Path, id: &str) -> Result<(), Error> {
+    let dir = store::session_dir(folder, id)?;
+    let info = store::load(&dir).ok_or_else(|| Error::NoSession(id.to_owned()))?;
+    wait_until_gone(&dir, &info)?;
     net::clean_up(&dir);
     std::fs::remove_dir_all(&dir).context("remove the session")
 }
@@ -252,9 +254,7 @@ pub fn start(folder: &Path, id: &str, command: Command, limit: Duration) -> Resu
 pub fn start_again(folder: &Path, id: &str, command: Command, limit: Duration) -> Result<SessionInfo, Error> {
     let dir = store::session_dir(folder, id)?;
     let before = store::load(&dir).ok_or_else(|| Error::NoSession(id.to_owned()))?;
-    if store::is_held(&dir) {
-        return Err(Error::StillRunning);
-    }
+    wait_until_gone(&dir, &before)?;
     // What the last process said when it started is no news.
     drop(std::fs::remove_file(dir.join(store::EARLY_LOG)));
     launch(folder, id, command, limit, Some(before.changed_ms))

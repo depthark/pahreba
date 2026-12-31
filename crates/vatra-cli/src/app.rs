@@ -271,7 +271,7 @@ pub fn process(options: crate::args::Options, code: Code) -> Exit {
             let _ = devices.remove(&old.id);
         }
     }
-    let options = Options {
+    let mut options = Options {
         assets: Arc::new(Embedded(APP)),
         origins: names.iter().map(|name| format!("https://{name}")).collect(),
         hosts: names,
@@ -282,7 +282,16 @@ pub fn process(options: crate::args::Options, code: Code) -> Exit {
         return Exit::Error;
     };
     let served = runtime.block_on(async {
+        // The same port as before when it is free: the proxy of a phone points to it, and a browser keeps
+        // its layout by address.
+        let port_file = folder.join("port");
+        let before = fs::read_to_string(&port_file).ok().and_then(|text| text.trim().parse().ok());
+        if let Some(port) = before {
+            let free = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).is_ok();
+            options.address.set_port(if free { port } else { 0 });
+        }
         let gateway = Gateway::bind(options, Arc::new(Starter(app))).await?;
+        let _ = fs::write(&port_file, gateway.address().port().to_string());
         let own = window(&folder);
         let until = async move {
             while window(&folder).is_some() && window(&folder) == own {

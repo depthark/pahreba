@@ -17,7 +17,7 @@ export function where(effect: Effect): string {
     case "send":
       return oneLine(effect.to);
     case "start_guest":
-      return oneLine(`${effect.agent} (${effect.program})`);
+      return oneLine(effect.program);
     case "unknown":
       return oneLine(effect.tool);
     default:
@@ -28,7 +28,7 @@ export function where(effect: Effect): string {
 
 export function sentence(effect: Effect, t: Translate): string {
   const counts: Record<string, number> = effect.effect === "edit" ? { added: effect.added, removed: effect.removed } : effect.effect === "send" ? { bytes: effect.bytes } : {};
-  return t(`effect.${effect.effect}`, { ...counts, what: where(effect) });
+  return t(`effect.${effect.effect}`, { ...counts, what: effect.effect === "start_guest" ? oneLine(effect.agent) : where(effect) });
 }
 
 export function asked(question: Question, t: Translate): string {

@@ -32,7 +32,7 @@ const HELLO_TIME: Duration = Duration::from_secs(5);
 /// How long one write to a client may stand still.
 const WRITE_TIME: Duration = Duration::from_secs(5);
 /// How long the ending session waits for its clients to take the last lines.
-const LAST_LINES: Duration = Duration::from_secs(3);
+pub(crate) const LAST_LINES: Duration = Duration::from_secs(3);
 const SOCKET_CHECK: Duration = Duration::from_secs(2);
 
 /// What a new session is.

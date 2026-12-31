@@ -98,7 +98,8 @@ fn a_guest_starts_only_after_yes_and_stays_in_the_sandbox() {
     terminal.wait_for("Next message?", 1);
     let text = terminal.text();
     assert!(text.contains("read its settings"), "{text}");
-    for never in ["read home", "wrote home", "saw the key"] {
+    // On Linux it may write into a copy of the home folder that nobody else sees; the file is checked below.
+    for never in ["read home", "saw the key"] {
         assert!(!text.contains(never), "{never}: {text}");
     }
     assert!(setup.file("inside.txt").exists() && !setup.home.path().join("planted.txt").exists());
@@ -122,8 +123,8 @@ fn a_refused_guest_never_runs() {
     let mut terminal = setup.terminal(&["guest", "pi", "do it"]);
     terminal.wait_for(QUESTION, 1);
     terminal.keys("no\n");
-    terminal.wait_for("The session is over.", 1);
-    let _ = terminal.end();
+    terminal.wait_for("You refused. The agent was not started.", 1);
+    assert_eq!(terminal.end().0, Some(0));
     assert!(!setup.file("inside.txt").exists());
 }
 

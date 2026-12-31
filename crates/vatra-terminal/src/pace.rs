@@ -8,7 +8,8 @@ pub(crate) const PIECE: usize = 32 * 1024;
 const INTERVAL: Duration = Duration::from_millis(16);
 /// Pieces that may go at once before the rate applies: a long listing appears without a delay.
 const BURST: f64 = 120.0;
-const PER_SECOND: f64 = 60.0;
+/// About 10 MB a second.
+const PER_SECOND: f64 = 300.0;
 /// An echo of a key is at most this long.
 const ECHO: usize = 1024;
 
@@ -48,7 +49,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_echo_goes_at_once_and_a_flood_is_held_to_sixty_pieces_a_second() {
+    fn an_echo_goes_at_once_and_a_flood_is_held_to_a_rate() {
         let start = Instant::now();
         let mut pace = Pace::new(start);
         pace.sent(start);
@@ -62,6 +63,6 @@ mod tests {
                 pieces += 1;
             }
         }
-        assert!((600..=600 + 121).contains(&pieces), "{pieces}");
+        assert!((3000..=3000 + 121).contains(&pieces), "{pieces}");
     }
 }

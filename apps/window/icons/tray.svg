@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- One colour with holes: macOS recolours it for a light or dark menu bar. -->
+  <path fill="#000" fill-rule="evenodd" d="M32 2C37 14 52 21 52 35C52 46 43 51 32 51C21 51 12 46 12 35C12 24 21 21 22 11C27 15 29 18 29 21C33 16 34 10 32 2ZM32 27C35 33 41 36 41 42C41 47 37 51 32 51C27 51 23 47 23 42C23 36 30 33 32 27Z"/>
+  <rect x="7" y="54" width="50" height="9" rx="4.5" fill="#000"/>
+</svg>
