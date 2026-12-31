@@ -11,9 +11,10 @@ use std::{
 };
 
 use rusqlite::Connection;
-use vatra_contracts::{Exit, Label, Record};
+use vatra_contracts::{Exit, Label, Record, Stop};
 
 use crate::{
+    agent::calls,
     blobs::Blobs,
     chain,
     files::set_mode,
@@ -179,6 +180,59 @@ impl Store {
         // Read under the lock: another vatra may have continued the task a moment ago.
         let entries = entries(&conn, Some(id))?;
         Ok(Journal::on_disk(disk, entries.into_iter().map(|(_, _, entry)| entry).collect()))
+    }
+
+    /// The messages of the person in a task, oldest first. The journal is checked first.
+    pub fn user_messages(&self, id: &str) -> Result<Vec<String>, StoreError> {
+        let conn = self.connect()?;
+        chain::verify(&conn, None)?;
+        let entries = entries(&conn, Some(id))?;
+        if entries.is_empty() {
+            return Err(StoreError::NoSuchTask);
+        }
+        let said = |(_, _, entry): (String, u64, Entry)| match entry.record {
+            Record::UserInput { text } => Some(text),
+            _ => None,
+        };
+        Ok(entries.into_iter().filter_map(said).collect())
+    }
+
+    /// Copies the conversation of the task `id` into a new task, up to but without the message of
+    /// the person number `keep` (counted from 0), and returns the id of the new one. The old task
+    /// stays as it is.
+    ///
+    /// Each entry keeps its label. Questions, their answers and what undo needs are not copied, so
+    /// nothing in the copy is approved and it can take no change back. An answer whose calls have
+    /// no result is left out, so that continuing the copy runs nothing of the old task.
+    pub fn branch_task(&self, id: &str, keep: usize) -> Result<String, StoreError> {
+        let mut conn = self.connect()?;
+        chain::verify(&conn, None)?;
+        let rows = chain::rows(&conn, Some(id), chain::RECORD).map_err(db_error)?;
+        let records: Vec<Record> = rows
+            .iter()
+            .map(|row| serde_json::from_slice(&row.payload).map_err(|_| StoreError::Damaged { seq: row.seq }))
+            .collect::<Result<_, _>>()?;
+        if records.is_empty() {
+            return Err(StoreError::NoSuchTask);
+        }
+        let said = records.iter().enumerate().filter(|(_, record)| matches!(record, Record::UserInput { .. }));
+        let cut = said.map(|(index, _)| index).nth(keep).unwrap_or(records.len());
+        // Over everything up to the cut, also what is left out: a label never gets better.
+        let label = rows.iter().take(cut).fold(Label::EMPTY, |label, row| label.join(row.label));
+        let end = answered(records.get(..cut).unwrap_or_default());
+
+        let mut copy = self.new_task()?;
+        let task = copy.task_id().map(str::to_owned).ok_or(StoreError::NoSuchTask)?;
+        for (row, record) in rows.iter().zip(&records).take(end) {
+            if !matches!(record, Record::Asked { .. } | Record::Answered { .. } | Record::Undone { .. }) {
+                // The bytes as they were written, secrets already cut out.
+                chain::append(&mut conn, &task, chain::RECORD, row.label, &row.payload).map_err(db_error)?;
+            }
+        }
+        // Over, so that nothing is resumed by itself.
+        copy.append(Record::TaskFinished { exit: Exit::Done }, label)
+            .map_err(|error| StoreError::Io(std::io::Error::other(error)))?;
+        Ok(task)
     }
 
     /// Newest first.
@@ -386,6 +440,20 @@ impl Store {
         }
         Ok(stopped)
     }
+}
+
+/// How many of the records can be copied: all, unless the last answer of the model asked for tools
+/// and not every call has its result.
+fn answered(records: &[Record]) -> usize {
+    let asks = |record: &Record| match record {
+        Record::ModelAnswer { completion } if completion.stop == Stop::ToolUse => Some(calls(&completion.blocks).len()),
+        Record::ModelAnswer { .. } | Record::Summary { .. } => Some(0),
+        _ => None,
+    };
+    let last = records.iter().enumerate().rev().find_map(|(index, record)| Some((index, asks(record)?)));
+    let Some((index, wanted)) = last else { return records.len() };
+    let results = records.iter().skip(index).filter(|record| matches!(record, Record::Result { .. })).count();
+    if results < wanted { index } else { records.len() }
 }
 
 /// Records with their task and time, oldest first.
