@@ -146,6 +146,16 @@ impl Request {
         Self { intro: lang.t(intro), fields, word, also }
     }
 
+    /// A question of another agent. All of it is the agent's text; Vatra only passes it on.
+    fn of_guest(title: &str, detail: &str, lang: &Lang) -> Self {
+        let mut fields = vec![(lang.t("field-guest-step"), Value::Foreign(title.to_owned()))];
+        if !detail.trim().is_empty() {
+            fields.push((lang.t("field-guest-detail"), Value::Foreign(detail.to_owned())));
+        }
+        fields.push((lang.t("field-why"), Value::Own(lang.t("reason-guest"))));
+        Self { intro: lang.t("guest-asks"), fields, word: "word-allow", also: None }
+    }
+
     fn cut(&self) -> bool {
         self.fields.iter().any(|(_, value)| matches!(value, Value::Foreign(text) if text.chars().count() > LONG))
     }
@@ -314,11 +324,20 @@ pub struct TerminalApprover<K> {
 
 impl<K: Keyboard> Approver for TerminalApprover<K> {
     fn ask(&mut self, request: &ApprovalRequest, preview: &Preview) -> Answer {
+        self.put(&Request::new(request, preview, &self.lang))
+    }
+}
+
+impl<K: Keyboard> TerminalApprover<K> {
+    pub fn ask_for_guest(&mut self, title: &str, detail: &str) -> Answer {
+        self.put(&Request::of_guest(title, detail, &self.lang))
+    }
+
+    fn put(&mut self, request: &Request) -> Answer {
         if self.stop.is_stopped() {
             return Answer::Refused;
         }
         let lang = &self.lang;
-        let request = Request::new(request, preview, lang);
         let screen = &self.screen;
         let mut say = |line: &str| screen.lock().say(line);
         screen.lock().set_waiting(true);
@@ -343,7 +362,7 @@ impl<K: Keyboard> Approver for TerminalApprover<K> {
                     screen.lock().bell();
                 }
                 request.lines(lang).iter().for_each(|line| say(line));
-                if dialog(&request, lang, keyboard, &mut say) {
+                if dialog(request, lang, keyboard, &mut say) {
                     Answer::Approved
                 } else {
                     // The dialog has said it; the events that follow do not say it again.

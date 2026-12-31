@@ -296,3 +296,53 @@ notice-ignored-not-saved = Files that git ignores are not saved, so changes to t
 undo-left-alone = Left as it is, because git files are not touched after an interruption: { $path }
 undo-kept = Moved aside: { $path }. It is kept in { $folder }
 field-real = Real file
+
+## Sessions
+session-started = Working in the background: { $name }
+session-how-to = To watch: vatra attach. To see all: vatra sessions.
+session-not-started = the background work could not be started
+session-failed = the session did not answer as expected: { $text }
+session-goes-on = { $name } goes on in the background. To come back: vatra attach
+session-over = The session is over.
+session-earlier = Shown from your last message. The whole history: vatra attach --all
+session-waits = The work waits for your decision. Run at a terminal: vatra approve
+answered-elsewhere = This question was already answered somewhere else.
+session-line = { $name }: { $state }. { $kind }, folder { $folder }
+session-idle = waits for a message
+session-working = working
+session-blocked = needs your decision
+session-done = finished
+session-error = ended with an error
+session-lost = interrupted
+session-unknown = there is no session called { $name }. To see all: vatra sessions
+session-ended = { $name } has already ended
+session-stopped = Stopped: { $name }
+session-removed = Removed with its history: { $name }
+no-sessions = There are no sessions. To start one: vatra start "what to do"
+no-live-session = No session is running. To see all: vatra sessions
+message-sent = Sent to: { $name }
+kind-guest = agent { $agent }
+kind-terminal = terminal
+terminal-not-here = this session is a terminal and cannot be shown as lines
+worktree-failed = the copy of the project on its own branch could not be made: { $text }
+you-said = You: { $text }
+ask-next = Next message? An empty line leaves, the session goes on.
+guest-asks = Another agent asks for permission. Vatra cannot check what it says.
+field-guest-step = Step
+field-guest-detail = Detail
+reason-guest = the agent asks by itself
+help-start = vatra start "task": do a task in the background
+help-name = --name word: the name of the session
+help-worktree = --worktree: on its own Git branch, in a folder next to the project
+help-sessions = vatra sessions: list sessions
+help-attach = vatra attach [name]: show a session; without a name the one that waits for you
+help-all = --all: the whole history
+help-say = vatra say name "message": send a message to a session
+help-later = --later: only when the current work is done
+help-end = vatra end name: stop a session
+help-remove = --remove: also delete its history
+older-sessions = { $n ->
+    [one] { $n } older session is over and not shown.
+   *[other] { $n } older sessions are over and not shown.
+} All of them: vatra sessions --all
+help-older = --all: also the older ones that are over

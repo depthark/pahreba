@@ -30,6 +30,15 @@ impl Code {
         }
     }
 
+    /// English for anything unknown.
+    pub fn from_tag(tag: &str) -> Self {
+        match tag {
+            "sk" => Self::Sk,
+            "cs" => Self::Cs,
+            _ => Self::En,
+        }
+    }
+
     pub fn tag(self) -> &'static str {
         match self {
             Self::En => "en",
@@ -82,6 +91,10 @@ impl Lang {
         let resource = FluentResource::try_new(code.source().to_owned()).unwrap_or_else(|(partial, _)| partial);
         bundle.add_resource_overriding(resource);
         Self { bundle, code, verbose: false }
+    }
+
+    pub fn code(&self) -> Code {
+        self.code
     }
 
     pub fn detailed(mut self, verbose: bool) -> Self {
@@ -356,10 +369,14 @@ mod tests {
         let sources = [
             include_str!("approval.rs"),
             include_str!("commands.rs"),
+            include_str!("follow.rs"),
             include_str!("help.rs"),
             include_str!("lang.rs"),
+            include_str!("launch.rs"),
             include_str!("main.rs"),
             include_str!("render.rs"),
+            include_str!("session_task.rs"),
+            include_str!("sessions.rs"),
             include_str!("task.rs"),
         ];
         let known = keys(Code::En);

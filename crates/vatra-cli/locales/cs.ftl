@@ -308,3 +308,54 @@ notice-ignored-not-saved = Soubory, které git ignoruje, se neukládají, takže
 undo-left-alone = Ponecháno beze změny, protože po přerušení se na soubory gitu nesahá: { $path }
 undo-kept = Odloženo stranou: { $path }. Najdete ho ve složce { $folder }
 field-real = Skutečný soubor
+
+## Sessions
+session-started = Pracuje na pozadí: { $name }
+session-how-to = Sledovat: vatra attach. Všechny relace: vatra sessions.
+session-not-started = práci na pozadí se nepodařilo spustit
+session-failed = relace neodpověděla podle očekávání: { $text }
+session-goes-on = { $name } pokračuje na pozadí. Návrat: vatra attach
+session-over = Relace skončila.
+session-earlier = Zobrazeno od vaší poslední zprávy. Celá historie: vatra attach --all
+session-waits = Práce čeká na vaše rozhodnutí. Spusťte v terminálu: vatra approve
+answered-elsewhere = Na tuto otázku už někdo odpověděl jinde.
+session-line = { $name }: { $state }. { $kind }, složka { $folder }
+session-idle = čeká na zprávu
+session-working = pracuje
+session-blocked = potřebuje vaše rozhodnutí
+session-done = hotová
+session-error = skončila chybou
+session-lost = přerušená
+session-unknown = relace s názvem { $name } neexistuje. Všechny relace: vatra sessions
+session-ended = { $name } už skončila
+session-stopped = Zastaveno: { $name }
+session-removed = Odstraněno i s historií: { $name }
+no-sessions = Žádné relace. Novou spustíte takto: vatra start "co je potřeba udělat"
+no-live-session = Neběží žádná relace. Všechny relace: vatra sessions
+message-sent = Odesláno do: { $name }
+kind-guest = agent { $agent }
+kind-terminal = terminál
+terminal-not-here = tato relace je terminál a nelze ji zobrazit po řádcích
+worktree-failed = kopii projektu na vlastní větvi se nepodařilo vytvořit: { $text }
+you-said = Vy: { $text }
+ask-next = Další zpráva? Prázdný řádek odejde, relace pokračuje.
+guest-asks = Jiný agent žádá o povolení. Vatra nedokáže ověřit, co tvrdí.
+field-guest-step = Krok
+field-guest-detail = Podrobnosti
+reason-guest = agent se ptá sám
+help-start = vatra start "úloha": udělá úlohu na pozadí
+help-name = --name slovo: název relace
+help-worktree = --worktree: na vlastní větvi Gitu, ve složce vedle projektu
+help-sessions = vatra sessions: seznam relací
+help-attach = vatra attach [název]: zobrazí relaci; bez názvu tu, která na vás čeká
+help-all = --all: celá historie
+help-say = vatra say název "zpráva": pošle zprávu relaci
+help-later = --later: až skončí současná práce
+help-end = vatra end název: zastaví relaci
+help-remove = --remove: odstraní i její historii
+older-sessions = { $n ->
+    [one] { $n } starší skončená relace není zobrazena.
+    [few] { $n } starší skončené relace nejsou zobrazeny.
+   *[other] { $n } starších skončených relací není zobrazeno.
+} Všechny: vatra sessions --all
+help-older = --all: i starší, které už skončily

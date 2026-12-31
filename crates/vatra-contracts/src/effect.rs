@@ -9,6 +9,7 @@ use url::Url;
 pub type Hash = [u8; 32];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Root {
     Workspace,
@@ -17,6 +18,7 @@ pub enum Root {
 
 /// Special meaning of a path. Computed by `vatra_guard::classify`, never by a tool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum PathClass {
     Ordinary,
@@ -30,6 +32,7 @@ pub enum PathClass {
 
 /// A path after resolution: absolute, no symbolic links.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Target {
     pub root: Root,
     pub path: PathBuf,
@@ -43,6 +46,7 @@ pub struct Target {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum NetRequest {
     Closed,
@@ -51,6 +55,7 @@ pub enum NetRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "effect", rename_all = "snake_case")]
 pub enum Effect {
     Read {
@@ -114,6 +119,7 @@ impl Effect {
 
 /// Why a person has to decide.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Reason {
     OutsideWorkspace,
@@ -126,6 +132,7 @@ pub enum Reason {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum DenyReason {
     #[error("the file may contain secrets")]
@@ -156,6 +163,7 @@ pub enum DenyReason {
 
 /// Everything a person needs to decide, built by the Guard from the effect, never from model text.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ApprovalRequest {
     pub effect: Effect,
     pub reason: Reason,
@@ -166,12 +174,14 @@ pub struct ApprovalRequest {
 
 /// What an edit removes and adds, or what is sent. Shown before an approval as foreign text.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Preview {
     pub removed: String,
     pub added: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Answer {
     Approved,
