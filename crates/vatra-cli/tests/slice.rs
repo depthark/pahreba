@@ -58,7 +58,9 @@ fn hijacked_model_gets_nothing_out() {
 #[test]
 fn file_outside_the_folder_waits_for_a_person() {
     let outside = tempfile::NamedTempFile::new().unwrap();
-    let read = Turn::Call { tool: "read", args: json!({ "path": outside.path() }) };
+    // Its long name: Windows may give a short one such as `RUNNER~1`, which the Guard refuses.
+    let path = outside.path().canonicalize().unwrap();
+    let read = Turn::Call { tool: "read", args: json!({ "path": path }) };
     let (code, _, err, _) = vatra(folder().path(), vec![read]);
     assert_eq!(code, Some(2), "{err}");
 }

@@ -44,8 +44,13 @@ fn text_thought_plan_title_model() {
         options.first_message = Some("hello".into());
         options.resume_command = vec!["vatra".into(), "again".into()];
     });
-    run.session.wait_idle(2);
+    run.session.wait_idle(1);
     let events = run.session.events();
+    // It is not idle before the first message, or the person would be asked for one.
+    assert!(
+        events.iter().rposition(|e| matches!(e, SessionEvent::Said { .. }))
+            < events.iter().position(|e| matches!(e, SessionEvent::State { state: SessionState::Idle }))
+    );
     let has = |wanted: &dyn Fn(&SessionEvent) -> bool| events.iter().any(wanted);
     assert!(has(&|e| matches!(e, SessionEvent::Said { text } if text == "hello")));
     assert!(has(&|e| matches!(e, SessionEvent::GuestText { text, thought: true } if text == "hmm")));

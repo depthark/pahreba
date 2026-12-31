@@ -10,12 +10,14 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use vatra_contracts::{Body, Exit, SessionInfo, SessionKind, gateway::Start};
+use vatra_core::without_secrets;
 use vatra_host::{Options as Session, new_id, serve, serve_again};
 use vatra_terminal::{Terminal, TerminalOptions};
 
 use crate::{
     App,
     args::ModelChoice,
+    keep_out::KeepOut,
     lang::Code,
     safe::safe,
     session_guest::{self, GuestBody},
@@ -181,7 +183,7 @@ pub fn session_process(id: &str, make: impl FnOnce(Code, Option<u16>) -> App) ->
     let session = Session {
         sessions: folder,
         id: id.to_owned(),
-        name: order.name.clone().unwrap_or_else(|| name_of(&order)),
+        name: without_secrets(&order.name.clone().unwrap_or_else(|| name_of(&order))),
         kind,
         folder: order.folder.to_string_lossy().into_owned(),
         branch: order.branch.clone(),
@@ -190,8 +192,8 @@ pub fn session_process(id: &str, make: impl FnOnce(Code, Option<u16>) -> App) ->
         resume: order.options(),
     };
     match body {
-        Ok(body) if order.again.is_some() => serve_again(session, body),
-        Ok(body) => serve(session, body),
+        Ok(body) if order.again.is_some() => serve_again(session, Box::new(KeepOut(body))),
+        Ok(body) => serve(session, Box::new(KeepOut(body))),
         Err(error) => {
             let _ = writeln!(std::io::stderr(), "{}", safe(&error, false));
             Exit::Error

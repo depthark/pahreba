@@ -267,12 +267,12 @@ enum End {
 impl Run {
     fn new(
         session: Arc<dyn Session>,
-        mut options: GuestOptions,
+        options: GuestOptions,
         folder: PathBuf,
         events: SyncSender<Event>,
         process: Process,
     ) -> Self {
-        let now = options.first_message.take().into_iter().collect();
+        let now = options.first_message.clone().into_iter().collect();
         Self {
             session,
             options,
@@ -653,7 +653,10 @@ impl Run {
             info.model.clone_from(&model);
             info.resume.clone_from(&again);
         });
-        self.set_state(SessionState::Idle);
+        // Idle would ask the person for a message, but the first one is here already.
+        if self.options.first_message.is_none() {
+            self.set_state(SessionState::Idle);
+        }
         self.go_on();
     }
 

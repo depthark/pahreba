@@ -254,7 +254,7 @@ mod tests {
             (".password-store", D::SecretFile),
             (".pi/.env", D::SecretFile),
             (".vatra", D::SecretFile),
-            (".VATRA/sessions", D::ControlFile),
+            (".VATRA/sessions", D::SecretFile),
             ("code/.vatra", D::SecretFile),
             ("code/.git", D::ControlFile),
             ("Library/LaunchAgents", D::ControlFile),

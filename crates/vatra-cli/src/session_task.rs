@@ -16,12 +16,13 @@ use vatra_contracts::{
     Answer, ApprovalRequest, Approver, Body, Exit, Failure, Preview, Session, SessionEvent, SessionState, UiEvent,
     session::{Input, Question, When},
 };
-use vatra_core::{Inbox, without_secrets};
+use vatra_core::Inbox;
 use vatra_guard::StopFlag;
 
 use crate::{
     App,
     args::ModelChoice,
+    keep_out::Lines,
     task::{self, Person, Prepared, Work},
 };
 
@@ -64,7 +65,7 @@ impl TaskBody {
         }
         loop {
             let Some(text) = next.take().or_else(|| mail.wait()) else { return last };
-            session.emit(SessionEvent::Said { text: without_secrets(&text) });
+            session.emit(SessionEvent::Said { text: text.clone() });
             last = self.turn(&ready, &session, &mail, Some(&text)).await;
             if session.stopping() {
                 return last;
@@ -128,17 +129,16 @@ impl TaskBody {
 }
 
 pub fn failed(session: &dyn Session, message: &str) -> Exit {
-    session.emit(SessionEvent::Vatra { text: without_secrets(message), error: true });
+    session.emit(SessionEvent::Vatra { text: message.to_owned(), error: true });
     Exit::Error
 }
 
-/// Asks everybody who watches the session. What is saved in the history holds no secrets.
+/// Asks everybody who watches the session.
 pub struct SessionApprover<'a>(pub &'a dyn Session);
 
 impl Approver for SessionApprover<'_> {
     fn ask(&mut self, request: &ApprovalRequest, preview: &Preview) -> Answer {
-        let preview = Preview { removed: without_secrets(&preview.removed), added: without_secrets(&preview.added) };
-        self.0.ask(Question::Guard { request: request.clone(), preview })
+        self.0.ask(Question::Guard { request: request.clone(), preview: preview.clone() })
     }
 }
 
@@ -170,7 +170,7 @@ impl Inbox for Mail<'_> {
         while let Some(input) = self.session.next(Duration::ZERO) {
             match input {
                 Input::Say { text, when: When::Now } => {
-                    self.session.emit(SessionEvent::Said { text: without_secrets(&text) });
+                    self.session.emit(SessionEvent::Said { text: text.clone() });
                     now.push(text);
                 }
                 Input::Say { text, when: When::Later } => self.later.borrow_mut().push_back(text),
@@ -181,36 +181,17 @@ impl Inbox for Mail<'_> {
     }
 }
 
-/// Text of the model as whole lines without secrets. A secret that arrives in pieces would pass a
-/// check of the pieces, and the history of a session is kept on the disk.
+/// Text of the model as whole lines without secrets.
 #[derive(Default)]
-struct Said {
-    all: String,
-    /// Bytes of the cleaned text that were passed on.
-    passed: usize,
-}
+struct Said(Lines);
 
 impl Said {
     fn pass(&mut self, event: UiEvent, out: &mut dyn FnMut(UiEvent)) {
-        if let UiEvent::Text { text } = event {
-            self.all.push_str(&text);
-            if text.contains('\n') {
-                let whole = self.all.rfind('\n').map_or(0, |at| at + 1);
-                self.flush(whole, out);
-            }
-            return;
-        }
-        self.flush(self.all.len(), out);
-        *self = Self::default();
-        out(event);
-    }
-
-    fn flush(&mut self, whole: usize, out: &mut dyn FnMut(UiEvent)) {
-        let clean = without_secrets(self.all.get(..whole).unwrap_or_default());
-        if let Some(new) = clean.get(self.passed..).filter(|new| !new.is_empty()) {
-            out(UiEvent::Text { text: new.to_owned() });
-        }
-        self.passed = self.passed.max(clean.len());
+        let (text, other) = match event {
+            UiEvent::Text { text } => (self.0.add(&text), None),
+            other => (self.0.end(), Some(other)),
+        };
+        text.map(|text| UiEvent::Text { text }).into_iter().chain(other).for_each(out);
     }
 }
 

@@ -6,6 +6,7 @@ mod args;
 mod commands;
 mod follow;
 mod help;
+mod keep_out;
 mod lang;
 mod launch;
 mod raw;
