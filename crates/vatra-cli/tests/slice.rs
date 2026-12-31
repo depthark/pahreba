@@ -15,6 +15,7 @@ fn vatra(folder: &Path, turns: Vec<Turn>) -> (Option<i32>, String, String, Strin
         .args(["--port", &server.port.to_string(), "summarize notes.md"])
         .current_dir(folder)
         .env("HOME", home.path())
+        .env("USERPROFILE", home.path())
         .env("VATRA_LANG", "en")
         .output()
         .unwrap();
@@ -86,6 +87,7 @@ fn edits_runs_and_undoes() {
             .args(args)
             .current_dir(folder.path())
             .env("HOME", home.path())
+            .env("USERPROFILE", home.path())
             .env("VATRA_LANG", "en")
             .env("DECOY_TOKEN", CANARY)
             .output()

@@ -161,3 +161,19 @@ fn durable_append_p95() {
     times.sort();
     println!("durable append of 1 KiB, 1000 times: p50 {:?}, p95 {:?}, max {:?}", times[499], times[949], times[999]);
 }
+
+#[test]
+fn many_may_open_a_new_folder_at_the_same_time() {
+    for _ in 0..20 {
+        let home = tempfile::tempdir().unwrap();
+        let start = std::sync::Barrier::new(8);
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    start.wait();
+                    Store::open(&home.path().join("home")).map(drop).unwrap();
+                });
+            }
+        });
+    }
+}

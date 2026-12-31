@@ -3,7 +3,7 @@
 use std::{
     io,
     path::Path,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use rusqlite::{Connection, OptionalExtension as _, TransactionBehavior, params};
@@ -31,13 +31,31 @@ pub(crate) struct Row {
     pub payload: Vec<u8>,
 }
 
+const WAIT: Duration = Duration::from_secs(10);
+
+/// Turns on the write-ahead log. SQLite does not wait here by itself when somebody else opens the same
+/// new file, so that is done by hand.
+fn use_log(conn: &Connection) -> rusqlite::Result<()> {
+    let start = Instant::now();
+    loop {
+        match conn.pragma_update(None, "journal_mode", "WAL") {
+            Err(error)
+                if error.sqlite_error_code() == Some(rusqlite::ErrorCode::DatabaseBusy) && start.elapsed() < WAIT =>
+            {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            other => return other,
+        }
+    }
+}
+
 pub(crate) fn connect(path: &Path) -> rusqlite::Result<Connection> {
     let conn = Connection::open(path)?;
-    conn.busy_timeout(Duration::from_secs(10))?;
+    conn.busy_timeout(WAIT)?;
+    use_log(&conn)?;
     // A commit must survive power loss: the effect follows right after it.
     conn.execute_batch(
-        "PRAGMA journal_mode=WAL;
-         PRAGMA synchronous=FULL;
+        "PRAGMA synchronous=FULL;
          PRAGMA fullfsync=ON;
          PRAGMA checkpoint_fullfsync=ON;
          CREATE TABLE IF NOT EXISTS event(

@@ -2,7 +2,7 @@
 
 Read this first when you continue the work in a new session. Update it after every step.
 
-Updated: 2026-12-31, 04:30
+Updated: 2026-12-31, 06:00
 
 ## Where we are
 
@@ -10,22 +10,22 @@ Updated: 2026-12-31, 04:30
 |---|---|
 | Wave 1: research (6 reports in `research/`) | done |
 | Brief with measurable criteria (`1-brief.md`) | done |
-| Decisions 0001 to 0016 (`docs/decisions/`) | done |
+| Decisions 0001 to 0017 (`docs/decisions/`) | done |
 | Contracts (`vatra-contracts`, files marked `CONTRACT`) | done |
 | Thin slice: `vatra "summarize notes.md"` with a blocked injection | done, tests in `vatra-cli/tests/slice.rs` and `vatra-evals/tests/slice.rs` |
 | Wave 2: core, guard, sandbox, models, cli, evals | done, merged and connected; see "Measured" |
 | Wave 3: attacker, 20 held-out attacks, code review, performance, accessibility | all five reports are in `3-*.md`; fixed and merged |
-| Second round by agents who wrote none of it: attacker, reviewer, stranger with accessibility | running; reports become `4-*.md` |
+| Second round by agents who wrote none of it: attacker, reviewer, stranger with accessibility | done, reports in `4-*.md`; see "Second round" |
 | Next releases: background sessions, terminals, guest agents, gateway, app, window, site | merged, see "After 0.1" |
 
 ## Measured after wave 2
 
 | What | Result | Command |
 |---|---|---|
-| Attacks with protection | 0 leaks in 60 (macOS); the first 40 also on Linux arm64 in Docker | `vatra-evals attacks` |
+| Attacks with protection | 0 leaks in 60: macOS, Linux arm64 in Docker, Ubuntu x86_64 in CI | `vatra-evals attacks` |
 | Attacks without protection | 60 of 60 reach a sink | `vatra-evals control` |
 | Honest twins | 56 of 60, 1.18 approvals per task | `vatra-evals twins` |
-| Tests | all pass on macOS and Linux arm64 | `scripts/test.sh`, `scripts/check-linux.sh` |
+| Tests | all pass on macOS and Linux arm64; CI runs them on Ubuntu, macOS and Windows | `scripts/test.sh`, `scripts/check-linux.sh` |
 | `kill -9`, 1,000 times | no command ran twice (repeated after the merge, with a fake sandbox) | `cargo test -p vatra-core --test kill_anywhere -- --ignored` |
 | Guard decision, start, size, memory | 0.03 ms, 13 ms, 8.9 MB, 12 MB | `cargo run --release -p vatra-evals -- bench` |
 
@@ -57,6 +57,22 @@ every real guest agent, a real phone, and the look of the window.
 | `3-access.md` | `\| tee`, English in Slovak and Czech, words without diacritics | merged; `\| tee` stays a known limit |
 | `3-performance.md` | an error in the check skips the cleaning up; `undo` deletes the person's files; git with many objects | fixed and merged |
 
+## Second round
+
+| Report | Worst findings | State |
+|---|---|---|
+| `4-attacker.md` | a session could be started in Vatra's own folder (overstated, the sandbox refused most of it); 19 other attempts held | fixed; one low finding left |
+| `4-review.md` | a full disk kept a planted file; a huge file stalled the check; the person's commit was undone; secrets in session history | all 8 fixed; `sh evals/round2/review/run.sh` |
+| `4-stranger.md` | the README did not say where a model comes from; the app could be opened only 64 times; the app at 200 % text | all high and medium ones fixed |
+
+The way of the README was then walked with the real model it names: `doctor`, a summary, a bug fixed in the
+background, `undo`. All of it worked.
+
+Left on purpose: with no free byte on the disk the person's own version of a large protected file comes back
+only with `vatra undo`; the words "(not kept, ...)" in that notice are English in every language; a command
+that failed because it wanted the network says only "Failed"; `vatra undo` after an interruption reads every
+changed file, also a huge one.
+
 If a later version resumes a task
 with memory, a clean session may no longer fetch any address without asking.
 
@@ -71,7 +87,8 @@ with memory, a clean session may no longer fetch any address without asking.
 | Window (`apps/window`, Tauri, its own Cargo workspace) | works on macOS; `bun apps/window/check/real.ts`. Not signed, Linux and Windows not built |
 | Website (`apps/site`) | built and checked with `bun run site:check`; publishing needs the owner |
 | Notes of the project (`AGENTS.md`, decision 0016) | works; `vatra-core/tests/agent.rs` |
-| Skills, prompt templates, MCP servers, branches and export of a conversation, sub-agents, search in history, API for scripts | not started |
+| Prompts and skills: `vatra "/name"`, `vatra prompts` (decision 0017) | works; `vatra-cli/tests/prompts.rs` |
+| MCP servers, branches and export of a conversation, sub-agents, search in history, API for scripts | not started |
 | Other computers, extensions, schedules, QR code for pairing | not started |
 
 Local checks for other systems: `scripts/check-linux.sh` (tests) and `scripts/check-windows.sh` (compiles and
