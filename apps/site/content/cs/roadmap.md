@@ -1,4 +1,4 @@
-<!-- source-sha256: 1e5cdda39c2986c6 -->
+<!-- source-sha256: 2fb9f947b50457ca -->
 # Plán
 
 Bez termínů. Vydání se zveřejní až tehdy, když ono i ta před ním prošla svými podmínkami. Stavět se může
@@ -7,7 +7,7 @@ podrobnostmi je v [design/host-and-clients.md](design/host-and-clients.md) (angl
 
 Stav k 31. prosinci 2026: z 0.2 a 0.3 jsou hotové relace, vlastní kopie projektu, terminály a hostující
 agenti, z 0.4 a 0.5 aplikace v prohlížeči, okno pro macOS, webová stránka a párování zařízení. Z 0.2 a 0.3
-ještě chybějí dovednosti (skills), šablony zadání a MCP servery pro vlastního agenta Vatry,
+ještě chybějí MCP servery pro vlastního agenta Vatry,
 hledání v historii, větvení a export rozhovoru, podagenti a API pro skripty. Nic z toho ještě není vydané:
 podmínky níže zůstávají otevřené.
 

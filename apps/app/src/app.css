@@ -118,7 +118,7 @@
   .stack-empty { min-height: 0; }
   .stack.page { flex: 1; max-height: none; padding-bottom: 0.5rem; }
   .stack.page > p { padding: 0.75rem; }
-  .approval { border-top: 2px solid var(--accent); padding: 0.6rem 0.75rem 0.75rem; background: var(--surface); }
+  .approval { border-top: 2px solid var(--accent); padding: 0.6rem 0.75rem 0.75rem; background: var(--surface); overflow-wrap: anywhere; }
   .approval + .approval { margin-top: 0.5rem; }
   .approval :is(h2, h3) { font-size: 0.95rem; }
   /* Focus is put here when a question closes; it must be seen. */

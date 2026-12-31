@@ -6,6 +6,8 @@ async function bigText(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Page.enable");
   await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  // The font of the system is wider on some computers than on others: this stands for a wide one.
+  await page.addInitScript(() => addEventListener("DOMContentLoaded", () => document.documentElement.style.setProperty("letter-spacing", "0.06em")));
 }
 
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

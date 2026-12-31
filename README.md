@@ -49,6 +49,13 @@ vatra journal verify
 `vatra undo` takes the last change back, also what you changed yourself in the same files while a command
 was running. `vatra --help` lists the rest. If the shell does not find `vatra`, add `~/.cargo/bin` to `PATH`.
 
+### Your own prompts
+
+Write a text you use often into `~/.vatra/prompts/review.md` and start it with `vatra "/review a.rs"`. In the
+text, `$ARGUMENTS` stands for the rest of the message. Skills are found in `~/.vatra/skills` and in
+`.agents/skills` of the project; `vatra prompts` lists them. Your own files count as your words, those of a
+project never do.
+
 ### Work in the background
 
 A task goes on when you close the terminal. A question waits for you, however long it takes.

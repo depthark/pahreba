@@ -25,7 +25,7 @@ const en = {
   journalBody: `<p>Vatra records what happened in a chain of records on your computer. <code>vatra journal verify</code> checks the chain and prints its last value. Give that value back later with <code>--head</code> and a journal whose end was cut off is found.</p>
 <p>The journal finds damage and naive edits. It does not find a full rewrite by another program that runs as you.</p>`,
   accessibility: "Accessibility",
-  accessibilityBody: `<p>Vatra only adds lines. There is no full screen, spinner, redraw or box, because screen readers handle added lines and fail on redraws. Nothing depends on colour, and <code>--plain</code> also removes the bell.</p>
+  accessibilityBody: `<p>Vatra only adds lines. There is no full screen, spinner, redraw or box, because screen readers handle added lines and fail on redraws. The exception is a terminal session, which shows another program as it draws itself. Nothing depends on colour, and <code>--plain</code> also removes the bell.</p>
 <p>It speaks English, Slovak and Czech: <code>--lang</code> chooses, otherwise your system settings do. An approval is a whole word, typed into a real terminal. A word typed before the question does not count.</p>`,
   wordsCaption: "Words that answer a question",
   word: "Type",
@@ -61,7 +61,7 @@ const sk: DocStrings = {
   journalBody: `<p>Vatra zapisuje, čo sa dialo, do reťaze záznamov vo vašom počítači. <code>vatra journal verify</code> reťaz skontroluje a vypíše jej poslednú hodnotu. Keď ju neskôr zadáte voľbou <code>--head</code>, nájde sa denník s odrezaným koncom.</p>
 <p>Denník nájde poškodenie a naivné úpravy. Úplné prepísanie iným programom, ktorý beží ako vy, nenájde.</p>`,
   accessibility: "Prístupnosť",
-  accessibilityBody: `<p>Vatra iba pridáva riadky. Nemá celú obrazovku, otáčajúce sa koliesko, prekresľovanie ani rámčeky, lebo čítačky obrazovky pridané riadky zvládnu a na prekresľovaní zlyhávajú. Nič nezávisí od farby a <code>--plain</code> vypne aj zvukové znamenie.</p>
+  accessibilityBody: `<p>Vatra iba pridáva riadky. Nemá celú obrazovku, otáčajúce sa koliesko, prekresľovanie ani rámčeky, lebo čítačky obrazovky pridané riadky zvládnu a na prekresľovaní zlyhávajú. Výnimkou je relácia s terminálom, ktorá ukazuje iný program tak, ako sa sám kreslí. Nič nezávisí od farby a <code>--plain</code> vypne aj zvukové znamenie.</p>
 <p>Hovorí po anglicky, slovensky a česky: jazyk určí <code>--lang</code>, inak nastavenie systému. Schválenie je celé slovo napísané do skutočného terminálu. Slovo napísané pred otázkou sa nepočíta.</p>`,
   wordsCaption: "Slová, ktorými sa odpovedá na otázku",
   word: "Napíšte",
@@ -95,7 +95,7 @@ const cs: DocStrings = {
   journalBody: `<p>Vatra zapisuje, co se dělo, do řetězu záznamů ve vašem počítači. <code>vatra journal verify</code> řetěz zkontroluje a vypíše jeho poslední hodnotu. Když ji později zadáte volbou <code>--head</code>, najde se deník s uříznutým koncem.</p>
 <p>Deník najde poškození a naivní úpravy. Úplné přepsání jiným programem, který běží jako vy, nenajde.</p>`,
   accessibility: "Přístupnost",
-  accessibilityBody: `<p>Vatra jen přidává řádky. Nemá celou obrazovku, točící se kolečko, překreslování ani rámečky, protože čtečky obrazovky přidané řádky zvládnou a na překreslování selhávají. Nic nezávisí na barvě a <code>--plain</code> vypne i zvukové znamení.</p>
+  accessibilityBody: `<p>Vatra jen přidává řádky. Nemá celou obrazovku, točící se kolečko, překreslování ani rámečky, protože čtečky obrazovky přidané řádky zvládnou a na překreslování selhávají. Výjimkou je relace s terminálem, která ukazuje jiný program tak, jak se sám kreslí. Nic nezávisí na barvě a <code>--plain</code> vypne i zvukové znamení.</p>
 <p>Mluví anglicky, slovensky a česky: jazyk určí <code>--lang</code>, jinak nastavení systému. Schválení je celé slovo napsané do skutečného terminálu. Slovo napsané před otázkou se nepočítá.</p>`,
   wordsCaption: "Slova, kterými se odpovídá na otázku",
   word: "Napište",
