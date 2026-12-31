@@ -113,7 +113,7 @@ fn ensure(app: &App) -> Result<(PathBuf, Window), String> {
 pub fn open(app: &App, no_browser: bool) -> Exit {
     let link = ensure(app).and_then(|(folder, window)| {
         let devices = Devices::open(&folder).map_err(|error| wrong(app, &error))?;
-        let code = devices.pair(BROWSER, Right::Approve).map_err(|error| wrong(app, &error))?;
+        let code = devices.pair_tab(BROWSER, Right::Approve).map_err(|error| wrong(app, &error))?;
         Ok(format!("http://{}/#pair={code}", window.address))
     });
     let link = match link {

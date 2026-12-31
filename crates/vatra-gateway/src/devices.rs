@@ -24,6 +24,8 @@ const FILE: &str = "devices.json";
 const LOCK: &str = "devices.lock";
 const MAX_DEVICES: usize = 64;
 const MAX_CODES: usize = 8;
+/// A browser keeps its token only as long as its tab, and nobody removes it by hand.
+const MAX_TABS: usize = 8;
 const NAME_CHARS: usize = 60;
 
 /// A paired device.
@@ -34,6 +36,9 @@ pub struct Device {
     pub right: Right,
     pub added_ms: u64,
     pub used_ms: Option<u64>,
+    /// A tab on this computer. The least used ones give way to a new one.
+    #[serde(default)]
+    tab: bool,
     token: String,
 }
 
@@ -43,12 +48,23 @@ struct Code {
     name: String,
     right: Right,
     expires_ms: u64,
+    #[serde(default)]
+    tab: bool,
 }
 
 #[derive(Default, Serialize, Deserialize)]
 struct Book {
     devices: Vec<Device>,
     codes: Vec<Code>,
+}
+
+impl Book {
+    fn make_room_for_tab(&mut self) {
+        let mut tabs: Vec<_> = self.devices.iter().filter(|device| device.tab).collect();
+        tabs.sort_by_key(|device| std::cmp::Reverse(device.used_ms.unwrap_or(device.added_ms)));
+        let old: Vec<String> = tabs.into_iter().skip(MAX_TABS - 1).map(|device| device.id.clone()).collect();
+        self.devices.retain(|device| !old.contains(&device.id));
+    }
 }
 
 /// What a redeemed code gives. The token is not stored and cannot be shown again.
@@ -179,12 +195,22 @@ impl Devices {
 
     /// A new one-time code for a device with this name and right. It works once, for ten minutes.
     pub fn pair(&self, name: &str, right: Right) -> Result<String, Error> {
+        self.code(name, right, false)
+    }
+
+    /// The same for a browser on this computer. Only the few newest ones are kept.
+    pub fn pair_tab(&self, name: &str, right: Right) -> Result<String, Error> {
+        self.code(name, right, true)
+    }
+
+    fn code(&self, name: &str, right: Right, tab: bool) -> Result<String, Error> {
         let code = secret(16)?;
         let mut name = clean(name, NAME_CHARS);
         if name.is_empty() {
             "device".clone_into(&mut name);
         }
-        let entry = Code { digest: digest(&code), name, right, expires_ms: now_ms() + CODE_LIFE.as_millis() as u64 };
+        let expires_ms = now_ms() + CODE_LIFE.as_millis() as u64;
+        let entry = Code { digest: digest(&code), name, right, expires_ms, tab };
         self.change(|book| {
             // The oldest open code gives way.
             if book.codes.len() >= MAX_CODES {
@@ -203,6 +229,9 @@ impl Devices {
         self.change(|book| {
             let at = book.codes.iter().position(|c| same(&c.digest, &wanted));
             let at = at.ok_or(Error::Devices("this code does not work; make a new one"))?;
+            if book.codes.get(at).is_some_and(|code| code.tab) {
+                book.make_room_for_tab();
+            }
             if book.devices.len() >= MAX_DEVICES {
                 return Err(Error::Devices("too many devices; remove one first"));
             }
@@ -213,6 +242,7 @@ impl Devices {
                 right: code.right,
                 added_ms: now_ms(),
                 used_ms: None,
+                tab: code.tab,
                 token: digest(&token),
             });
             Ok(Paired { id, right: code.right, token })
@@ -279,6 +309,21 @@ mod tests {
         assert!(devices.list().unwrap()[0].used_ms.is_some());
         assert!(devices.remove(&paired.id).unwrap());
         assert!(devices.enter(&digest(&paired.token)).is_none());
+    }
+
+    #[test]
+    fn tabs_of_this_computer_give_way_and_other_devices_stay() {
+        let (_temp, devices) = book();
+        devices.redeem(&devices.pair("phone", Right::Work).unwrap()).unwrap();
+        let mut last = Vec::new();
+        for _ in 0..70 {
+            last.push(devices.redeem(&devices.pair_tab("browser", Right::Approve).unwrap()).unwrap());
+        }
+        let all = devices.list().unwrap();
+        assert_eq!(all.len(), 1 + MAX_TABS);
+        assert_eq!(all[0].name, "phone");
+        assert!(devices.enter(&digest(&last[69].token)).is_some());
+        assert!(devices.enter(&digest(&last[0].token)).is_none());
     }
 
     #[test]
