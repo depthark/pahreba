@@ -1,6 +1,7 @@
 //! Showing a session in the terminal. Leaving it never stops the session.
 
 use std::{
+    path::PathBuf,
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -111,6 +112,7 @@ pub fn follow(app: &App, info: SessionInfo, until: Until, all: bool) -> Exit {
         }
         noting.over.store(true, Ordering::Release);
     });
+    crate::sessions::name_holder(app, PathBuf::from(&info.folder), Some(info.id.clone()));
     app.screen.lock().start_task(info.task.as_deref().unwrap_or(&info.id));
     let sent = usize::from(until == Until::Finished);
     Follower { app, info, sender, events, seen, until, exit: Exit::Done, sent, shown: 0 }.run(all)

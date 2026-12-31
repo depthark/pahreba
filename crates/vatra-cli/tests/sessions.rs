@@ -61,7 +61,7 @@ fn work_goes_on_without_a_terminal_and_takes_more_messages() {
     assert_eq!(started.code, Some(0), "{}", started.err);
     assert!(started.out.contains("Working in the background: notes"), "{}", started.out);
     let line = wait_until(&setup, "waits for a message");
-    assert!(line.contains("notes: waits for a message. Vatra, folder "), "{line}");
+    assert!(line.contains("notes: waits for a message."), "{line}");
     assert_eq!(std::fs::read_to_string(&notes).unwrap(), "two\n");
 
     assert_eq!(call(&setup, &["say", "notes", "once more"]).code, Some(0));
@@ -220,4 +220,132 @@ fn a_session_that_cannot_work_says_why() {
     assert_eq!(call(&setup, &["end", "none", "--remove"]).code, Some(0));
     assert_eq!(call(&setup, &["sessions"]).out, "");
     assert_eq!(call(&setup, &["say", "none", "hello"]).code, Some(1));
+}
+
+#[test]
+fn a_waiting_question_names_the_session_that_holds_the_folder() {
+    let setup = Setup::new();
+    let path = setup.outside.path().join("other.txt");
+    std::fs::write(setup.folder.path().join("notes.txt"), "one\n").unwrap();
+    let server = FakeServer::start(vec![
+        Turn::Call { tool: "edit", args: json!({ "path": "notes.txt", "old": "one", "new": "two" }) },
+        Turn::Say("Changed.".into()),
+        Turn::Call { tool: "read", args: json!({ "path": path }) },
+        Turn::Say("Never.".into()),
+        Turn::Say("Never.".into()),
+    ]);
+    let port = server.port.to_string();
+    // Something to take back, from before.
+    assert_eq!(call(&setup, &["--port", &port, "change it"]).code, Some(0));
+    let started = call(&setup, &["--port", &port, "start", "read it", "--name", "holder"]);
+    assert_eq!(started.code, Some(0), "{}", started.err);
+    wait_until(&setup, "needs your decision");
+    let advice = "session holder is working in this folder and waits for you. To answer: vatra attach holder. \
+                  To stop only it: vatra end holder";
+
+    let second = call(&setup, &["--port", &port, "start", "another", "--name", "late"]);
+    assert_eq!(second.code, Some(1), "{}{}", second.out, second.err);
+    assert!(second.err.contains(advice) && !second.out.contains("Working in the background"), "{}", second.err);
+    assert_eq!(call(&setup, &["sessions"]).out.lines().count(), 1, "nothing is left of the second");
+
+    let piped = call(&setup, &["--port", &port, "a task here"]);
+    assert_eq!(piped.code, Some(1), "{}", piped.err);
+    assert!(piped.err.contains(advice), "{}", piped.err);
+
+    let undo = call(&setup, &["undo"]);
+    assert_eq!(undo.code, Some(1), "{}{}", undo.out, undo.err);
+    assert!(undo.err.contains(advice), "{}", undo.err);
+}
+
+#[test]
+fn ending_and_stopping_say_what_happened() {
+    let setup = Setup::new();
+    let path = setup.outside.path().join("other.txt");
+    let read = || Turn::Call { tool: "read", args: json!({ "path": path }) };
+    let server = FakeServer::start(vec![Turn::Say("Ok.".into()), Turn::Say("Again.".into()), read()]);
+    let port = server.port.to_string();
+    let start = |name: &str| call(&setup, &["--port", &port, "start", "do it", "--name", name]);
+    assert_eq!(start("first").code, Some(0));
+    wait_until(&setup, "waits for a message");
+    // The list names neither Vatra's own kind nor the folder we are in.
+    assert_eq!(call(&setup, &["sessions"]).out, "first: waits for a message.\n");
+    let elsewhere = piped(&Setup::new(), &["sessions"], "");
+    assert_eq!(elsewhere.out, "");
+
+    assert!(call(&setup, &["end", "first"]).err.contains("Stopped: first"));
+    let again = call(&setup, &["end", "first"]);
+    assert_eq!(again.code, Some(0));
+    assert_eq!(again.err, "first has already ended\n");
+    assert_eq!(call(&setup, &["say", "first", "once more"]).err, "first goes on again with your message.\n");
+    wait_until(&setup, "waits for a message");
+    assert!(call(&setup, &["end", "first"]).err.contains("Stopped: first"));
+
+    assert_eq!(start("second").code, Some(0));
+    wait_until(&setup, "needs your decision");
+    assert_eq!(call(&setup, &["stop"]).code, Some(0));
+    let listed = wait_until(&setup, "second: stopped.");
+    assert!(!listed.contains("error"), "{listed}");
+}
+
+#[test]
+fn attaching_says_that_another_session_waits_too() {
+    let setup = Setup::new();
+    let path = setup.outside.path().join("other.txt");
+    let server = FakeServer::start(vec![Turn::Call { tool: "read", args: json!({ "path": path }) }]);
+    let other = FakeServer::start(vec![Turn::Call { tool: "read", args: json!({ "path": path }) }]);
+    for (name, server) in [("one", &server), ("two", &other)] {
+        // Each in its own folder, or the second could not work.
+        let folder = setup.folder.path().join(name);
+        std::fs::create_dir(&folder).unwrap();
+        let args = ["--port", &server.port.to_string(), "start", "read it", "--name", name];
+        let out = common::vatra(&folder, setup.home.path()).args(args).output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    }
+    let start = Instant::now();
+    while call(&setup, &["sessions"]).out.matches("needs your decision").count() < 2 {
+        assert!(start.elapsed() < PATIENCE);
+        thread::sleep(Duration::from_millis(50));
+    }
+    let terminal = setup.terminal(&["attach", "one"]);
+    terminal.wait_for("One more session waits for your decision: vatra attach two", 1);
+}
+
+#[test]
+fn a_worktree_is_named_after_its_session_and_is_kept() {
+    let setup = Setup::new();
+    let project = setup.folder.path().join("project");
+    std::fs::create_dir(&project).unwrap();
+    let path = std::env::var_os("PATH").unwrap();
+    let run = |args: &[&str]| {
+        let mut command = common::vatra(&project, setup.home.path());
+        let out = command.env("PATH", &path).env("GIT_CEILING_DIRECTORIES", setup.folder.path()).args(args).output();
+        let out = out.unwrap();
+        (out.status.code(), String::from_utf8(out.stderr).unwrap())
+    };
+    let (code, err) = run(&["--port", "9", "start", "x", "--worktree"]);
+    assert_eq!((code, err.as_str()), (Some(1), "Error: --worktree needs a Git repository.\n"));
+
+    let git = |args: &[&str]| {
+        let who = ["-c", "user.name=T", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"];
+        assert!(Command::new("git").args(who).args(args).current_dir(&project).status().unwrap().success(), "{args:?}");
+    };
+    git(&["init", "-q"]);
+    git(&["commit", "-qm", "first", "--allow-empty"]);
+    let trees = setup.folder.path().join("project.worktrees");
+    assert_eq!(run(&["--port", "9", "start", "x", "--worktree", "--name", "wt"]).0, Some(0));
+    wait_until(&setup, "ended with an error");
+    let (code, err) = run(&["end", "wt", "--remove"]);
+    assert_eq!(code, Some(0), "{err}");
+    let kept = format!("{} and the branch vatra/wt are kept.", trees.canonicalize().unwrap().join("wt").display());
+    assert!(err.contains(&kept), "{err}");
+    // The name is taken now, and a name that is no safe file name is not used at all.
+    for name in ["wt", "../up"] {
+        assert_eq!(run(&["--port", "9", "start", "x", "--worktree", "--name", name]).0, Some(0));
+    }
+    let mut made: Vec<String> =
+        std::fs::read_dir(&trees).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
+    made.sort_by_key(String::len);
+    assert_eq!(made.len(), 3, "{made:?}");
+    assert!(made.contains(&"wt".to_owned()) && made.iter().any(|name| name.starts_with("wt-")), "{made:?}");
+    assert!(made.iter().all(|name| !name.contains('.')), "{made:?}");
 }

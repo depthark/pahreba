@@ -213,6 +213,7 @@ pub async fn run(app: &App, task: &str) -> Exit {
     terminal::reset_interrupt();
     let choice = app.options.model.clone().unwrap_or(ModelChoice::Local);
     let folder = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    crate::sessions::name_holder(app, folder.clone(), None);
     let ready = match prepare(app, &choice, &folder).await {
         Ok(ready) => ready,
         Err(message) => return fail(app, &message),
@@ -269,6 +270,7 @@ pub async fn approve(app: &App, id: Option<&str>) -> Exit {
     };
     let Some((folder, recorded)) = started(&journal) else { return fail(app, &lang.t("task-incomplete")) };
     let choice = app.options.model.clone().unwrap_or(recorded);
+    crate::sessions::name_holder(app, PathBuf::from(folder), None);
     let ready = match prepare(app, &choice, Path::new(folder)).await {
         Ok(ready) => ready,
         Err(message) => return fail(app, &message),

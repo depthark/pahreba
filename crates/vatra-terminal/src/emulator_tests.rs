@@ -583,3 +583,37 @@ fn fuzz_never_panics_and_keeps_its_limits() {
     }
     assert!(rounds > 100, "{rounds}");
 }
+
+/// A client's own line stands above the screen, the cursor stays on its text and no empty rows are
+/// sent.
+#[test]
+fn a_line_of_the_client_stands_above_the_screen() {
+    use crate::replay::with_line;
+    let draw = |original: &mut Emulator, cols, rows| {
+        let mut copy = emulator(cols, rows);
+        copy.feed(&with_line(&replay(original.vt()), "HOW TO LEAVE", 1));
+        // What the program writes next must land beside its cursor.
+        copy.feed(b"NEXT");
+        copy
+    };
+    let visible = |emulator: &mut Emulator| -> Vec<String> {
+        text(&mut emulator.vt().term, TextRange::Screen).lines().map(str::to_owned).collect()
+    };
+    // A new shell, a screen with spare rows, one with scrollback and a spare row, and full ones.
+    for (input, expected) in [
+        ("$ ", vec!["HOW TO LEAVE", "$ NEXT"]),
+        ("one\r\ntwo\r\n$ ", vec!["HOW TO LEAVE", "one", "two", "$ NEXT"]),
+        ("1\r\n2\r\n3\r\n4\r\n5\r\n6\x1b[2;1H\x1b[J$ ", vec!["HOW TO LEAVE", "3", "$ NEXT"]),
+        ("1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n$ ", vec!["HOW TO LEAVE", "5", "6", "$ NEXT"]),
+        ("1\r\n2\r\n3\r\n$ ", vec!["HOW TO LEAVE", "2", "3", "$ NEXT"]),
+    ] {
+        let mut copy = draw(&mut fed(20, 4, input), 20, 4);
+        let mut got = visible(&mut copy);
+        while got.last().is_some_and(String::is_empty) {
+            got.pop();
+        }
+        assert_eq!(got, expected, "{input:?}");
+    }
+    let bytes = replay(fed(20, 24, "$ ").vt());
+    assert_eq!(bytes.iter().filter(|byte| **byte == b'\n').count(), 0, "{}", String::from_utf8_lossy(&bytes));
+}

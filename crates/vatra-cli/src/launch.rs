@@ -100,7 +100,11 @@ pub fn launch(app: &App, mut order: Order) -> Result<SessionInfo, String> {
     let why = |detail: &str| lang.detail(lang.t("session-not-started"), detail);
     let id = order.again.as_ref().map_or_else(new_id, |info| info.id.clone());
     if order.worktree {
-        let tree = worktree(&order.folder, &id).map_err(|error| lang.about("worktree-failed", "text", &error))?;
+        let wanted = order.name.clone().unwrap_or_else(|| name_of(&order));
+        let tree = worktree(&order.folder, &wanted, &id).map_err(|error| match error {
+            WorktreeError::NotGit => lang.t("worktree-needs-git"),
+            WorktreeError::Failed(detail) => lang.about("worktree-failed", "text", &detail),
+        })?;
         order.branch = Some(tree.branch);
         order.folder = tree.folder;
     }
@@ -137,9 +141,21 @@ struct Worktree {
     folder: PathBuf,
 }
 
-/// A copy of the project on its own branch, next to the project: `name.worktrees/<id>`.
-fn worktree(project: &Path, id: &str) -> Result<Worktree, String> {
-    let git = |args: &[&str]| -> Result<String, String> {
+enum WorktreeError {
+    NotGit,
+    Failed(String),
+}
+
+/// Safe as a folder and as the end of a branch name on every system.
+fn fits(name: &str) -> bool {
+    let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    name.len() <= 32 && name.starts_with(|c: char| c.is_ascii_alphanumeric()) && name.chars().all(plain)
+}
+
+/// A copy of the project on its own branch, next to the project: `name.worktrees/<session>`, with
+/// the session's name when that is a safe short one. A folder or branch that exists is left alone.
+fn worktree(project: &Path, wanted: &str, id: &str) -> Result<Worktree, WorktreeError> {
+    let git = |args: &[&str]| -> Result<String, WorktreeError> {
         let output = Command::new("git")
             // The project's own settings must not start programs.
             .args(["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"])
@@ -147,17 +163,34 @@ fn worktree(project: &Path, id: &str) -> Result<Worktree, String> {
             .current_dir(project)
             .stdin(Stdio::null())
             .output()
-            .map_err(|error| format!("git: {error}"))?;
+            .map_err(|error| WorktreeError::Failed(format!("git: {error}")))?;
         if output.status.success() {
             Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
         } else {
-            Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
+            Err(WorktreeError::Failed(String::from_utf8_lossy(&output.stderr).trim().to_owned()))
         }
     };
-    let top = PathBuf::from(git(&["rev-parse", "--show-toplevel"])?);
-    let name = top.file_name().ok_or("the project has no name")?.to_string_lossy().into_owned();
+    let top = git(&["rev-parse", "--show-toplevel"]).map_err(|error| match error {
+        // Git ran and said no.
+        WorktreeError::Failed(detail) if !detail.starts_with("git: ") => WorktreeError::NotGit,
+        other => other,
+    });
+    let top = PathBuf::from(top?);
+    let name = top.file_name().ok_or_else(|| WorktreeError::Failed("the project has no name".to_owned()))?;
+    let trees = top.with_file_name(format!("{}.worktrees", name.to_string_lossy()));
     let short = id.get(..6).unwrap_or(id);
-    let (branch, folder) = (format!("vatra/{short}"), top.with_file_name(format!("{name}.worktrees")).join(short));
+    let free = |name: &str| {
+        let branch = format!("refs/heads/vatra/{name}");
+        !trees.join(name).exists() && git(&["rev-parse", "--verify", "--quiet", &branch]).is_err()
+    };
+    let own = if !fits(wanted) {
+        short.to_owned()
+    } else if free(wanted) {
+        wanted.to_owned()
+    } else {
+        format!("{wanted}-{short}")
+    };
+    let (branch, folder) = (format!("vatra/{own}"), trees.join(&own));
     git(&["worktree", "add", "--quiet", "-b", &branch, &folder.to_string_lossy(), "HEAD"])?;
     Ok(Worktree { branch, folder })
 }

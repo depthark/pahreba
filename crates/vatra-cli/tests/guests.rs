@@ -152,3 +152,26 @@ fn an_unknown_or_missing_agent_is_named() {
     let terminal = setup.terminal(&["guest", "codex", "x"]);
     terminal.wait_for("codex-acp is not installed", 1);
 }
+
+/// Nothing is started and nothing reports success when a program is missing.
+#[test]
+fn a_missing_program_is_said_before_anything_starts() {
+    let setup = Setup::new();
+    // The agent is there, its adapter is not.
+    fs::remove_file(setup.programs.path().join("pi-acp")).unwrap();
+    for (lang, agent, program, said) in [
+        ("en", "codex", "codex-acp", "The agent was not started: codex-acp is not installed, or it is not in PATH"),
+        ("sk", "pi", "pi-acp", "Agent sa nespustil: pi-acp nie je nainštalovaný alebo nie je v PATH"),
+        ("cs", "pi", "pi-acp", "Agent se nespustil: pi-acp není nainstalovaný nebo není v PATH"),
+    ] {
+        for extra in [&[][..], &["--no-sandbox"]] {
+            let out = setup.vatra(&["--lang", lang, "guest", agent]).args(extra).output().unwrap();
+            assert_eq!(out.status.code(), Some(1), "{lang} {program}");
+            assert!(out.stdout.is_empty());
+            let text = String::from_utf8_lossy(&out.stderr).into_owned();
+            assert!(text.contains(said), "{lang}: {text}");
+        }
+    }
+    let listed = setup.vatra(&["sessions"]).output().unwrap();
+    assert!(listed.stdout.is_empty(), "{}", String::from_utf8_lossy(&listed.stdout));
+}

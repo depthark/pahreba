@@ -117,6 +117,7 @@ do-send = Odoslanie na adresu { $to }, počet bajtov: { $bytes }
 do-unknown = Použitie neznámeho nástroja { $tool }
 step-ok = Hotový krok: { $step }
 step-failed = Nepodarilo sa: { $step }
+step-not-isolated = Nepodarilo sa: { $step }. Dôvod: { $reason }. Spustite: vatra doctor
 step-denied = Zakázané: { $step }. Dôvod: { $reason }.
 note = Poznámka: { $text }
 error = Chyba: { $text }
@@ -140,7 +141,7 @@ approve-needs-terminal = Na schválenie treba terminál. Spustite v termináli: 
 nothing-waiting = Žiadna úloha nečaká na schválenie.
 task-incomplete = V denníku tejto úlohy chýba priečinok a model.
 no-tasks = Nie sú žiadne úlohy.
-task-line = Úloha { $id }: { $state }. Začiatok { $started } UTC. { $text }
+task-line = { $text }: { $state }. Začiatok { $started } UTC. Úloha { $id }
 state-running = beží
 state-waiting = čaká na schválenie
 state-interrupted = prerušená
@@ -153,6 +154,7 @@ undo-restored = Obnovené: { $path }
 undo-removed = Odstránené: { $path }
 undo-not-restored = Neobnovené, predtým sa neuložilo: { $path }
 undo-nothing-changed = Žiadny súbor nebolo treba meniť.
+undo-and-kept = { $done }. Kópia je uložená v priečinku { $folder }
 undo-force = Ak chcete tieto súbory uložiť a aj tak obnoviť, spustite: vatra undo --force
 journal-ok = Denník je v poriadku. Kontrolný odtlačok: { $head }
 local-model = Model v tomto počítači: { $model } ({ $provider })
@@ -167,9 +169,10 @@ key-stored = Kľúč je uložený.
 key-removed = Kľúč je odstránený.
 key-empty = Nenapísali ste kľúč. Nič sa neuložilo.
 doctor-sandbox-ok = Izolácia: funguje. Príkazy bežia oddelene.
-doctor-sandbox-bad = Izolácia: nefunguje, preto sa každý príkaz odmietne. Dôvod: { $reason }
-doctor-model = { $text }
-doctor-keys = { $text }
+doctor-sandbox-bad = Izolácia: nefunguje, preto sa každý príkaz odmietne. Dôvod: { $reason }. Pozrite SECURITY.md, časť Systems.
+doctor-model = Model: { $text }
+doctor-keys = Kľúče: { $text }
+doctor-key-cloud = Treba ich len pre model v cloude.
 doctor-journal = { $text }
 journal-none = Denník: zatiaľ žiadny
 
@@ -201,7 +204,8 @@ refusal-system = na tomto systéme sa príkazy zatiaľ nedajú izolovať
 refusal-helper = chýba program { $name }. Treba ho na izoláciu príkazov.
 refusal-not-allowed = systém nedovoľuje izoláciu
 refusal-setup = izoláciu sa nepodarilo pripraviť
-store-running = na tejto úlohe pracuje iná vatra
+run-doctor = Spustite: vatra doctor
+store-running = na tejto úlohe pracuje iné spustenie Vatry
 vault-bad-key = tento text nie je kľúč, nič sa neuložilo
 
 ## Limits, notes and failures
@@ -224,6 +228,8 @@ notice-runs-later = { $n ->
    *[other] { $n } zmenených súborov spúšťa kód, keď projekt zostavíte, nainštalujete alebo otvoríte. Najprv si ich prečítajte, napríklad: { $files }
 }
 failure-folder-busy = v tomto priečinku pracuje iná úloha; počkajte, kým skončí, alebo ju zastavte príkazom: vatra stop
+busy-waiting = v tomto priečinku pracuje relácia { $name } a čaká na vás. Odpovedať: vatra attach { $handle }. Zastaviť iba ju: vatra end { $handle }
+busy-working = v tomto priečinku pracuje relácia { $name }. Sledovať: vatra attach { $handle }. Zastaviť iba ju: vatra end { $handle }
 failure-limit = úloha dosiahla limit: { $limit }
 failure-repeating = model stále žiada to isté
 failure-answer-too-long = odpoveď je dlhšia ako limit
@@ -292,6 +298,7 @@ help-lang = --lang sk, cs alebo en: jazyk
 help-help-option = -h, --help: táto pomoc
 help-version = -V, --version: verzia
 usage-unknown = Neznámy argument: { $arg }
+usage-quotes = Úloha z viacerých slov patrí do úvodzoviek: vatra "{ $task }"
 usage-conflict = Toto sa nedá použiť naraz: { $arg } a { $other }
 usage-missing-value = Chýba hodnota za { $arg }
 usage-bad-value = { $arg } neprijíma hodnotu: { $value }
@@ -321,25 +328,36 @@ session-over = Relácia sa skončila.
 session-earlier = Zobrazené od vašej poslednej správy. Celá história: vatra attach --all
 session-waits = Práca čaká na vaše rozhodnutie. Spustite v termináli: vatra approve
 answered-elsewhere = Na túto otázku už niekto odpovedal inde.
-session-line = { $name }: { $state }. { $kind }, priečinok { $folder }
+session-line = { $name }: { $state }
+session-folder = Priečinok { $folder }
 session-idle = čaká na správu
 session-working = pracuje
 session-blocked = potrebuje vaše rozhodnutie
 session-done = hotová
 session-error = skončila chybou
+session-halted = zastavená
 session-lost = prerušená
 session-unknown = relácia s názvom { $name } neexistuje. Všetky relácie: vatra sessions
-session-ended = { $name } sa už skončila
+session-ended = Relácia { $name } sa už skončila.
 session-stopped = Zastavené: { $name }
 session-removed = Odstránené aj s históriou: { $name }
-no-sessions = Žiadne relácie. Novú spustíte takto: vatra start "čo treba urobiť"
+session-kept = Priečinok { $folder } a vetva { $branch } zostávajú.
+no-sessions = Nie sú žiadne relácie. Novú spustíte takto: vatra start "čo treba urobiť"
 no-live-session = Nebeží žiadna relácia. Všetky relácie: vatra sessions
+others-wait = { $n ->
+    [one] Na vaše rozhodnutie čaká ešte jedna relácia: vatra attach { $handle }
+    [few] Na vaše rozhodnutie čakajú ešte { $n } relácie. Ďalšia: vatra attach { $handle }
+    [many] Na vaše rozhodnutie čaká ešte { $n } relácie. Ďalšia: vatra attach { $handle }
+   *[other] Na vaše rozhodnutie čaká ešte { $n } relácií. Ďalšia: vatra attach { $handle }
+}
 message-sent = Odoslané do: { $name }
+message-woke = Relácia { $name } znova pokračuje s vašou správou.
 kind-guest = agent { $agent }
 kind-terminal = terminál
 worktree-failed = kópiu projektu na vlastnej vetve sa nepodarilo vytvoriť: { $text }
+worktree-needs-git = --worktree potrebuje repozitár Git.
 you-said = Vy: { $text }
-ask-next = Ďalšia správa? Prázdny riadok odíde, relácia pokračuje.
+ask-next = Ďalšia správa? Prázdnym riadkom odídete, relácia beží ďalej.
 guest-asks = Iný agent žiada o povolenie. Vatra nevie overiť, čo tvrdí.
 field-guest-step = Krok
 field-guest-detail = Podrobnosti

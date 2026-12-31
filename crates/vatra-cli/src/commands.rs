@@ -36,6 +36,10 @@ pub fn undo(app: &App, force: bool) -> Exit {
     let report = app.store().and_then(|store| {
         let folder = std::env::current_dir().map_err(|error| safe(&error.to_string(), false))?;
         store.undo_last(&folder, force).map_err(|error| {
+            if matches!(error, StoreError::FolderBusy) {
+                crate::sessions::name_holder(app, folder.clone(), None);
+                return app.screen.lock().busy();
+            }
             let mut text = app.lang.store_error(&error);
             if matches!(error, StoreError::ChangedSince(_)) {
                 text = format!("{text}\n{}", app.lang.t("undo-force"));
@@ -45,7 +49,9 @@ pub fn undo(app: &App, force: bool) -> Exit {
     });
     match report {
         Ok(report) => {
-            undo_lines(&report, &app.lang).into_iter().for_each(|(value, text)| item(app, value, &text));
+            let lines = undo_lines(&report, &app.lang);
+            let shown = lines.into_iter().filter(|(_, text)| app.options.json || !text.is_empty());
+            shown.for_each(|(value, text)| item(app, value, &text));
             Exit::Done
         }
         Err(message) => failed(app, &message),
@@ -59,18 +65,26 @@ fn undo_lines(report: &UndoReport, lang: &Lang) -> Vec<(serde_json::Value, Strin
         ("not_restored", "undo-not-restored", &report.not_restored),
         ("left_alone", "undo-left-alone", &report.left_alone),
     ];
+    let kept_in = report.kept_in.as_ref().map(|folder| folder.display().to_string());
+    let folder = safe(kept_in.as_deref().unwrap_or_default(), false);
+    let copied = |path: &String| kept_in.is_some() && report.moved_aside.contains(path);
     let mut lines = Vec::new();
     for (kind, key, paths) in groups {
         for path in paths {
-            lines.push((json!({ "type": kind, "path": path }), lang.about(key, "path", path)));
+            let mut text = lang.about(key, "path", path);
+            if matches!(kind, "restored" | "removed") && copied(path) {
+                text = lang.with("undo-and-kept", &[("done", Arg::Text(&text)), ("folder", Arg::Text(&folder))]);
+            }
+            lines.push((json!({ "type": kind, "path": path }), text));
         }
     }
-    if let Some(folder) = &report.kept_in {
-        let folder = folder.display().to_string();
+    if let Some(kept_in) = &kept_in {
         for path in &report.moved_aside {
-            let text =
-                lang.with("undo-kept", &[("path", Arg::Text(&safe(path, false))), ("folder", Arg::Text(&folder))]);
-            lines.push((json!({ "type": "moved_aside", "path": path, "kept_in": folder }), text));
+            // Said already, in one line with what happened to the file. A script gets both facts.
+            let said = report.restored.contains(path) || report.removed.contains(path);
+            let values = [("path", Arg::Text(&safe(path, false))), ("folder", Arg::Text(&folder))];
+            let text = if said { String::new() } else { lang.with("undo-kept", &values) };
+            lines.push((json!({ "type": "moved_aside", "path": path, "kept_in": kept_in }), text));
         }
     }
     if lines.is_empty() {
@@ -327,7 +341,18 @@ struct Health {
 
 /// The lines, and whether Vatra can work here.
 fn report(health: &Health, lang: &Lang) -> (Vec<(serde_json::Value, String)>, Exit) {
-    let (Ok(model) | Err(model)) = &health.model;
+    let wrap = |key: &str, text: &str| lang.with(key, &[("text", Arg::Text(text))]);
+    // The line about a model that runs has its own label.
+    let model = match &health.model {
+        Ok(line) => line.clone(),
+        Err(why) => wrap("doctor-model", why),
+    };
+    let mut keys = wrap("doctor-keys", &health.key.1);
+    if health.model.is_ok() && !health.key.0 {
+        // The model runs without a key, so this is nothing to repair.
+        let end = if keys.ends_with('.') { "" } else { "." };
+        keys = format!("{keys}{end} {}", lang.t("doctor-key-cloud"));
+    }
     let sandbox = match &health.sandbox {
         Ok(()) => lang.t("doctor-sandbox-ok"),
         Err(refusal) => lang.with("doctor-sandbox-bad", &[("reason", Arg::Text(&lang.refusal(refusal)))]),
@@ -338,13 +363,12 @@ fn report(health: &Health, lang: &Lang) -> (Vec<(serde_json::Value, String)>, Ex
         Some(Ok(_)) => lang.t("journal-whole"),
         Some(Err(message)) => message.clone(),
     };
-    let wrap = |key: &str, text: &str| lang.with(key, &[("text", Arg::Text(text))]);
     let journal_ok = !matches!(health.journal, Some(Err(_)));
     let model_ok = health.model.is_ok() || health.key.0;
     let checks = [
-        ("model", health.model.is_ok(), wrap("doctor-model", model)),
+        ("model", health.model.is_ok(), model),
         ("sandbox", health.sandbox.is_ok(), sandbox),
-        ("keys", health.key.0, wrap("doctor-keys", &health.key.1)),
+        ("keys", health.key.0, keys),
         ("journal", journal_ok, wrap("doctor-journal", &journal)),
     ];
     let lines = checks
@@ -453,6 +477,40 @@ mod tests {
     }
 
     #[test]
+    fn doctor_labels_its_lines_and_a_local_model_needs_no_key() {
+        let mut health = Health {
+            model: Err("no model".into()),
+            sandbox: Ok(()),
+            key: (false, "the key store of the system cannot be used: it is locked".into()),
+            journal: None,
+        };
+        let lines = |health: &Health| -> Vec<String> {
+            report(health, &Lang::new(Code::En)).0.into_iter().map(|(_, text)| text).collect()
+        };
+        assert_eq!(lines(&health)[0], "Model: no model");
+        assert_eq!(lines(&health)[2], "Keys: the key store of the system cannot be used: it is locked");
+        health.model = Ok("Model on this computer: m".into());
+        assert_eq!(
+            lines(&health)[2],
+            "Keys: the key store of the system cannot be used: it is locked. Only needed for a cloud model."
+        );
+    }
+
+    #[test]
+    fn a_removed_file_and_its_copy_are_one_line() {
+        let report = UndoReport {
+            removed: vec!["made.txt".into()],
+            moved_aside: vec!["made.txt".into(), "other".into()],
+            kept_in: Some("/k".into()),
+            ..UndoReport::default()
+        };
+        let lines = undo_lines(&report, &Lang::new(Code::En));
+        let said: Vec<&str> = lines.iter().map(|(_, text)| text.as_str()).filter(|text| !text.is_empty()).collect();
+        assert_eq!(said, ["Removed: made.txt. A copy is kept in /k", "Moved aside: other. It is kept in /k"]);
+        assert_eq!(lines.len(), 3, "a script still gets every fact");
+    }
+
+    #[test]
     fn lists_are_safe_lines() {
         let lang = Lang::new(Code::En);
         let task = TaskSummary {
@@ -463,10 +521,11 @@ mod tests {
         };
         let line = task_line(&task, &lang);
         assert!(
-            line.starts_with("Task 7: waiting for approval. Started 2026-12-30 16:02 UTC. fix it\\u{1b}"),
+            line.starts_with("fix it\\u{1b}")
+                && line.ends_with("...: waiting for approval. Started 2026-12-30 16:02 UTC. Task 7"),
             "{line}"
         );
-        assert!(line.ends_with("...") && !line.contains('\n'));
+        assert!(!line.contains('\n'));
         let report = UndoReport { restored: vec!["a\r".into()], removed: vec!["b".into()], ..UndoReport::default() };
         let lines: Vec<String> = undo_lines(&report, &lang).into_iter().map(|(_, text)| text).collect();
         assert_eq!(lines, ["Restored: a\\u{d}", "Removed: b"]);
@@ -485,7 +544,7 @@ mod tests {
         };
         let text: Vec<String> = report(&health, &Lang::new(Code::En)).0.into_iter().map(|(_, text)| text).collect();
         assert_eq!(text[0], "Model on this computer: m");
-        assert_eq!(text[2], "A key for anthropic is saved.");
+        assert_eq!(text[2], "Keys: A key for anthropic is saved.");
         assert_eq!(text[3], "The journal is whole.");
     }
 }

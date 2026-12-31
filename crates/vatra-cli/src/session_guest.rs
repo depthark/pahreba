@@ -17,6 +17,7 @@ use vatra_guests::{AgentEntry, Guest, GuestOptions, known_agents};
 use crate::{
     App,
     lang::Arg,
+    safe::safe,
     session_task::{SessionApprover, failed},
 };
 
@@ -77,6 +78,29 @@ pub fn entry(app: &App, name: &str) -> Result<AgentEntry, String> {
     Ok(entry)
 }
 
+fn not_started(app: &App, why: &str) -> String {
+    app.lang.about("guest-not-started", "why", why)
+}
+
+fn missing(app: &App, program: &str) -> String {
+    not_started(app, &app.lang.about("guest-missing", "name", program))
+}
+
+/// Whether the agent and its adapter are there, asked before anything is started. The `PATH` is the
+/// one the session will use: the commands' own in the sandbox, the person's without it.
+pub fn installed(app: &App, agent: &AgentEntry, folder: &Path, sandbox: bool) -> Result<(), String> {
+    let path = if sandbox {
+        let why = |error: &dyn std::fmt::Display| not_started(app, &safe(&error.to_string(), false));
+        let workspace = Workspace::open(folder).map_err(|error| why(&error))?;
+        let scratch = tempfile::Builder::new().prefix("vatra-").tempdir().map_err(|error| why(&error))?;
+        let tools = run_environment(&workspace, scratch.path());
+        tools.env.into_iter().find(|(name, _)| name == "PATH").map_or_else(Default::default, |(_, value)| value.into())
+    } else {
+        env::var_os("PATH").unwrap_or_default()
+    };
+    agent.installed(&path).map(drop).map_err(|program| missing(app, &program))
+}
+
 /// Keeps more hosts for this agent. The question before each start shows them all.
 pub fn remember(app: &App, mut entry: AgentEntry, hosts: Vec<String>) -> Result<(), String> {
     entry.hosts.clone_from(&hosts);
@@ -125,7 +149,7 @@ impl GuestBody {
 
     /// `None`: the person refused.
     fn start(&self, session: &dyn Session, scratch: &Path) -> Result<Option<Guest>, String> {
-        let why = |detail: &str| self.app.lang.about("guest-not-started", "why", detail);
+        let why = |detail: &str| not_started(&self.app, detail);
         if !self.sandbox {
             session.emit(SessionEvent::Vatra { text: self.app.lang.t("guest-unprotected"), error: false });
             // The agent runs as if the person had started it, with everything the person can do.
@@ -137,7 +161,7 @@ impl GuestBody {
         let tools = run_environment(&workspace, scratch);
         let path = tools.env.iter().find(|(name, _)| name == "PATH").map_or("", |(_, value)| value);
         let program = self.agent.installed(path.as_ref());
-        let program = program.map_err(|name| why(&self.app.lang.about("guest-missing", "name", &name)))?;
+        let program = program.map_err(|name| missing(&self.app, &name))?;
         let home = env::home_dir().ok_or_else(|| self.app.lang.t("no-home"))?;
         let effect = Effect::StartGuest {
             agent: self.agent.name.clone(),
@@ -165,7 +189,9 @@ impl GuestBody {
             env: variables,
         };
         let policy = permit.guest_policy(&environment).ok_or_else(|| why("no policy"))?;
-        let running = vatra_sandbox::system().spawn(&policy).map_err(|refusal| why(&refusal.to_string()))?;
+        let running = vatra_sandbox::system().spawn(&policy).map_err(|refusal| {
+            why(&format!("{}. {}", self.app.lang.refusal(&refusal), self.app.lang.t("run-doctor")))
+        })?;
         Guest::sandboxed(self.options(Vec::new()), running).map(Some).map_err(|error| why(&error.to_string()))
     }
 }

@@ -520,3 +520,22 @@ fn wait_until_full(pipe: &impl AsRawFd) {
         thread::sleep(Duration::from_millis(10));
     }
 }
+
+#[test]
+fn a_task_without_quotes_is_told_about_them() {
+    let setup = Setup::new();
+    for (lang, said) in [
+        ("en", "A task of several words goes in quotes: vatra \"summarize README.md\""),
+        ("sk", "Úloha z viacerých slov patrí do úvodzoviek: vatra \"summarize README.md\""),
+        ("cs", "Úloha z více slov patří do uvozovek: vatra \"summarize README.md\""),
+    ] {
+        let result = piped(&setup, &["--lang", lang, "summarize", "README.md"], "");
+        assert_eq!(result.code, Some(64));
+        assert!(result.err.contains(said), "{}", result.err);
+    }
+    // Nothing that a shell would read inside the quotes, and no commands.
+    for args in [&["say", "a", "$(x)", "y"][..], &["fix", "$(x)"], &["undo", "it"], &["x", "--keep"]] {
+        let result = piped(&setup, args, "");
+        assert!(!result.err.contains("in quotes"), "{args:?}: {}", result.err);
+    }
+}

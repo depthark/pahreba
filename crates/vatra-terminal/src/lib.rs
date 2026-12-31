@@ -31,6 +31,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use vatra_contracts::{Body, Exit, Session, SessionEvent};
 
 pub use blocks::CommandBlock;
+pub use replay::with_line;
 pub use text::TextRange;
 
 use emulator::Emulator;
