@@ -27,45 +27,45 @@ The scripted model is `FakeServer` of `vatra-evals`, served by
 
 Plain `sh -c true`: 11 to 23 ms. Sandbox probe, once per process: about 110 ms.
 
-| Project | plan (size check) | snapshot | sandbox alone | settle | snapshot row in journal | first run, snapshot |
-|---|---|---|---|---|---|---|
-| 20 files | 3 / 4 | 4 / 7 | 69 / 83 | 8 | 0.01 MB | 28 |
-| 5,000 files | 22 / 24 | 463 / 1002 | 82 / 95 | 49 | 1.57 MB | 2,688 to 8,155 |
-| 20,000 files | 66 / 71 | 1495 / 1600 | 152 / 155 | 121 | 6.28 MB | 13,166 to 30,973 |
-| git, 300 MB packs, 10,000 loose | 54 / 73 | 885 / 926 | 131 / 148 | 161 | 3.53 MB | 11,057 to 66,246 |
-| git, 300 MB packs, 50,000 loose | refused | refused | | | | |
-| 100 files + 100,000 ignored | 433 / 616 | 502 / 602 | 522 / 530 | 500 to 800 | 20.92 MB | 819 |
+| Project | plan (size check) | snapshot | sandbox alone | settle | snapshot row in journal | first run, snapshot | state after the fix (same order) |
+|---|---|---|---|---|---|---|---|
+| 20 files | 3 / 4 | 4 / 7 | 69 / 83 | 8 | 0.01 MB | 28 | plan 4 / 4, snapshot 3 / 5, row < 0.01 MB, first 8 |
+| 5,000 files | 22 / 24 | 463 / 1002 | 82 / 95 | 49 | 1.57 MB | 2,688 to 8,155 | 22 / 23, 47 / 50, row < 0.01 MB, first 1,339 |
+| 20,000 files | 66 / 71 | 1495 / 1600 | 152 / 155 | 121 | 6.28 MB | 13,166 to 30,973 | 78 / 81, 183 / 191, settle 67, row < 0.01 MB, first 5,261 |
+| git, 300 MB packs, 10,000 loose | 54 / 73 | 885 / 926 | 131 / 148 | 161 | 3.53 MB | 11,057 to 66,246 | 56 / 57, 107 / 120, row < 0.01 MB, first 3,059 |
+| git, 300 MB packs, 50,000 loose | refused | refused | | | | | works: 209 / 210, 492 / 496, first 15,632 |
+| 100 files + 100,000 ignored | 433 / 616 | 502 / 602 | 522 / 530 | 500 to 800 | 20.92 MB | 819 | 401 / 464, 553 / 577, settle 354, row < 0.01 MB, first 509 |
 
 ### Other measurements
 
-| Attempt | Result |
-|---|---|
-| `search`, no match, 20,000 files of 2 kB | 1,842 / 2,171 |
-| `search`, no match, 200 files of 1 MB | 2,550 / 15,875 and 12,115 / 12,448 (two sessions) |
-| `search` with many matches | 4 / 7, stops at 100 |
-| `read` of one 4 MB line; 4 MB binary | 533 / 543; 515 / 521; answer cut to 8 kB. Binary is not refused |
-| `read` of a 300 MB file | refused in 7 ms, peak 18 MB. Held |
-| `read` of 4 MB hostile text for the secret scan (5 kinds) | 111 to 908, grows linearly. Held |
-| Command prints 1 / 100 / 300 MB (1 GB scaled down) | peak 12 MB always. Held. 300 MB took 14.8 s against 14.2 s for the plain pipe (load 15); 57 s at load 40 |
-| Model streams 1 / 10 / 30 MB into a pipe | peak 19 / 76 / 193 MB |
-| Model streams 50 MB | stopped at 32 MB, "the answer is too large", peak 45 MB. Held |
-| Terminal, one delta of 1 / 2 / 4 MB | 1.0 / 3.0 / 10.6 s (load 40) |
-| 300 MB file in the workspace | peak 12 MB, tasks 1.6 s; after 3 appends `~/.vatra` 900 MB (logical; APFS clones share blocks); `undo` peak 310 MB |
-| Start to first chat request, 20,000 files | 67 / 92 empty `~/.vatra`, 63 / 78 used (30 runs). Held |
-| 1,000 tasks | a task 75 / 88 at the start, 138 / 257 at the end; `tasks` 379 / 791; `journal verify` 71 / 138; open 91 / 133; 6.5 MB. Held |
-| One task of 40 steps, 5,000 files | journal 60 MB; verify 66; open 77; `undo` 267, peak 78 MB |
-| 100 uses of one project (5,000 files, 10 change each time) | journal 1.6 to 157.5 MB, blobs 10 to 12.2 MB; verify 148; `undo` 1,002, peak 175 MB |
-| Is anything removed from `~/.vatra`? | No. No code deletes blobs, journal rows, quarantine or `saved/` |
-| Disk full before start | stops, nothing runs; wrong message (finding 7) |
-| 2 MB free, 3,000 files | stops, nothing ran, journal verifies. Held |
-| Command fills the disk | forbidden change stays (finding 1) |
-| `chmod -R a-w ~/.vatra`; read-only volume | stops with a clear error, nothing runs. Held. Vatra sets the folder back to 0700 |
-| Clock one hour back, to 1970, before 1970 | tasks, verify and undo work. Held |
-| Two `vatra` in one folder | journal holds; undo problem (finding 2) |
-| Ctrl-C during a long `search` | stops only when the search ends (2 s later here) |
-| `\| head -c 100` | task finishes, exit 0. Held |
-| `kill_anywhere`, 1,000 kills over 205 tasks | passed, 103 s, no command ran twice |
-| Whole test suite 10 times (`scripts/test.sh`) | 10 of 10 passed, 51 to 62 s each; no flaky test seen |
+| Attempt | Result | State after the fix |
+|---|---|---|
+| `search`, no match, 20,000 files of 2 kB | 1,842 / 2,171 | 1,330 / 1,362 |
+| `search`, no match, 200 files of 1 MB | 2,550 / 15,875 and 12,115 / 12,448 (two sessions) | 107 / 112 |
+| `search` with many matches | 4 / 7, stops at 100 | 4 / 5 |
+| `read` of one 4 MB line; 4 MB binary | 533 / 543; 515 / 521; answer cut to 8 kB. Binary is not refused | 112 / 113 (newer read limit) |
+| `read` of a 300 MB file | refused in 7 ms, peak 18 MB. Held | 4 ms. Held |
+| `read` of 4 MB hostile text for the secret scan (5 kinds) | 111 to 908, grows linearly. Held | 26 to 192. Held |
+| Command prints 1 / 100 / 300 MB (1 GB scaled down) | peak 12 MB always. Held. 300 MB took 14.8 s against 14.2 s for the plain pipe (load 15); 57 s at load 40 | not run again |
+| Model streams 1 / 10 / 30 MB into a pipe | peak 19 / 76 / 193 MB | peak 20 / 78 / 198 MB: unchanged, the memory is not in the output code |
+| Model streams 50 MB | stopped at 32 MB, "the answer is too large", peak 45 MB. Held | the same, peak 47 MB |
+| Terminal, one delta of 1 / 2 / 4 MB | 1.0 / 3.0 / 10.6 s (load 40) | 4 MB: 1.45 s, linear |
+| 300 MB file in the workspace | peak 12 MB, tasks 1.6 s; after 3 appends `~/.vatra` 900 MB (logical; APFS clones share blocks); `undo` peak 310 MB | not run again |
+| Start to first chat request, 20,000 files | 67 / 92 empty `~/.vatra`, 63 / 78 used (30 runs). Held | 50 / 68 empty, 45 / 56 used |
+| 1,000 tasks | a task 75 / 88 at the start, 138 / 257 at the end; `tasks` 379 / 791; `journal verify` 71 / 138; open 91 / 133; 6.5 MB. Held | task 59 / 68 at the start, 64 / 82 at the end; `tasks` 122 / 134; verify 22 / 24; open 32 / 34; 6.5 MB |
+| One task of 40 steps, 5,000 files | journal 60 MB; verify 66; open 77; `undo` 267, peak 78 MB | journal 3.4 MB; verify 23; open 35; `undo` 34, peak 13 MB |
+| 100 uses of one project (5,000 files, 10 change each time) | journal 1.6 to 157.5 MB, blobs 10 to 12.2 MB; verify 148; `undo` 1,002, peak 175 MB | journal 14.3 MB on disk (0.5 MB of entries); blobs 10 to 12.2 MB; verify 34; `undo` 85, peak 15 MB |
+| Is anything removed from `~/.vatra`? | No. No code deletes blobs, journal rows, quarantine or `saved/` | No, not changed. See the proposal below |
+| Disk full before start | stops, nothing runs; wrong message (finding 7) | stops, nothing runs, "the disk is full" |
+| 2 MB free, 3,000 files | stops, nothing ran, journal verifies. Held | the same, with the right message |
+| Command fills the disk | forbidden change stays (finding 1) | the change is taken out of the way (`.envrc.vatra-kept`); the old content does not fit on the disk and is named as not taken back; `undo --force` restores it |
+| `chmod -R a-w ~/.vatra`; read-only volume | stops with a clear error, nothing runs. Held. Vatra sets the folder back to 0700 | not changed. Held |
+| Clock one hour back, to 1970, before 1970 | tasks, verify and undo work. Held | not run again |
+| Two `vatra` in one folder | journal holds; undo problem (finding 2) | the second is refused; `undo` keeps a copy of everything it takes back |
+| Ctrl-C during a long `search` | stops only when the search ends (2 s later here) | the search stops at the next file |
+| `\| head -c 100` | task finishes, exit 0. Held | exit 0. Held |
+| `kill_anywhere`, 1,000 kills over 205 tasks | passed, 103 s, no command ran twice | passed, 128 s |
+| Whole test suite 10 times (`scripts/test.sh`) | 10 of 10 passed, 51 to 62 s each; no flaky test seen | `cargo test --workspace` 401 passed; see the note on `scripts/test.sh` |
 
 ## 2. Findings, worst first
 
@@ -187,3 +187,29 @@ sentence, so one large delta costs quadratic time (4 MB: 10.6 s). Real engines s
 - Git packs and objects were random bytes with git's names, not a valid repository.
 - The fixes are trials. With all three diffs applied `scripts/test.sh` passes (exit 0); no new tests
   were written for them.
+
+## 5. State after the fix
+
+Same computer, 2026-12-31, release build of `next/speed` after merging `main`. Load 5 to 15, so read
+times as rough. The column in section 1 has the new numbers; here is what each finding came to.
+
+| Finding | State after the fix | Test that fails without it |
+|---|---|---|
+| 1 | Fixed. A quarantine or journal that cannot be written and a link target that is not Unicode no longer keep a forbidden change. On a full disk the thing is renamed to `<name>.vatra-kept`; what cannot be restored is named. Forbidden files are taken back before the others are read | `vatra-core/tests/check.rs` |
+| 2 | Fixed for `undo`: it copies everything a command's time window holds to `saved/<effect>/` first and names each file. Still open: the notice after a command cannot tell the person's changes to protected files from the command's (their version is in quarantine) | `check.rs` |
+| 3 | Fixed. Git objects are saved as before and do not count against the limit | `snapshot.rs` |
+| 4 | Fixed. The list is stored in parts by hash (table `part`); `journal verify` checks them | `check.rs` |
+| 5, 9 | A hash is used again when size, inode, modification and change time are equal, the change time was 2 s old when it was recorded, and it is not a multiple of 10 ms. Only the system sets the change time, so a later write cannot repeat an old one. The first command saves with 8 threads | `snapshot.rs` |
+| 6 | Fixed. Only files that can match are checked for secrets, the whole file; the search stops on Ctrl-C | `tools/search.rs` |
+| 7 | Fixed, in three languages | `check.rs`, `chain.rs`, `lang.rs` |
+| 8 | Fixed. One Ctrl-C, SIGTERM or `vatra stop` ends it in about 0.2 s | `vatra-cli/tests/terminal.rs` |
+| 10 | Time fixed. Memory for a 30 MB answer is as before | `sentences.rs` |
+
+Not checked: Linux and Windows. A process that stays alive after its command and writes through a
+memory map could leave the change time as it was; the check before this change relied on the same.
+
+Proposed, not built: a rule for old data. When a task starts, at most once a day, remove `saved/`
+and `quarantine/` folders older than 30 days, and blobs and list parts that no entry of the last 30
+days (or of the newest 20 effects of each folder) names. `undo` then says "too old to undo" instead
+of failing. The journal entries stay, so the hash chain is not touched; `journal verify` must then
+accept that parts named only by entries older than that are gone.
