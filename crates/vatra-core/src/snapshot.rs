@@ -12,11 +12,11 @@ use std::{
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::{Deserialize, Serialize};
 use vatra_contracts::{Hash, PathClass};
-use vatra_guard::classify;
+use vatra_guard::{StopFlag, classify};
 
 use crate::{
     blobs::Blobs,
-    files::{clear_locks, hash, hash_file, mode_of, open_nofollow, set_mode, write_new},
+    files::{clear_locks, hash, hash_while, mode_of, open_nofollow, set_mode, write_new},
 };
 
 #[derive(Clone, Copy)]
@@ -402,6 +402,110 @@ fn is_bare_part(path: &str, repositories: &BTreeSet<String>) -> bool {
     })
 }
 
+/// What ordinary git work writes in a git folder: a commit, a fetch, a merge, a rebase. A lock file
+/// of one of these counts too. This is an allow list: a name that is not here is treated as strictly
+/// as `config` and `hooks`, which can make git run a program.
+const GIT_WORK_FILES: &[&str] = &[
+    "HEAD",
+    "ORIG_HEAD",
+    "FETCH_HEAD",
+    "MERGE_HEAD",
+    "CHERRY_PICK_HEAD",
+    "REVERT_HEAD",
+    "REBASE_HEAD",
+    "BISECT_HEAD",
+    "AUTO_MERGE",
+    "COMMIT_EDITMSG",
+    "MERGE_MSG",
+    "MERGE_MODE",
+    "SQUASH_MSG",
+    "TAG_EDITMSG",
+    "index",
+    "packed-refs",
+];
+
+/// Folders that hold ordinary git work. They stay where they are themselves.
+const GIT_WORK_FOLDERS: &[&str] = &["refs", "logs", "objects"];
+
+/// Is this what git writes when the person works? The sandbox keeps commands out of `.git`, so such
+/// a change during a command is the person's and is left alone (decision 0005). The new thing must
+/// be a plain file with one name, not executable, or a real folder.
+fn is_git_work(root: &Path, before: &Tree, now: &Tree, change: &Change) -> bool {
+    let parts: Vec<&str> = change.path.split('/').collect();
+    let Some(at) = parts.iter().position(|part| is_git(part)) else { return false };
+    let mut inside = at + 1;
+    // The git folder of a worktree or a submodule, when it is one and was one before.
+    if let Some(["worktrees" | "modules", _, _, ..]) = parts.get(inside..) {
+        let head = format!("{}/HEAD", parts.get(..inside + 2).unwrap_or_default().join("/"));
+        if !before.nodes.get(&head).is_some_and(|node| matches!(node.kind, Kind::File { .. })) {
+            return false;
+        }
+        inside += 2;
+    }
+    let inner = parts.get(inside..).unwrap_or_default();
+    let top_folder = matches!(inner, [name] if GIT_WORK_FOLDERS.contains(name));
+    let known = match inner {
+        [file] => top_folder || GIT_WORK_FILES.contains(&file.strip_suffix(".lock").unwrap_or(file)),
+        ["refs" | "logs", ..] => true,
+        ["objects", folder, rest @ ..] => {
+            let hashed = folder.len() == 2 && folder.bytes().all(|byte| byte.is_ascii_hexdigit());
+            (hashed || *folder == "pack") && rest.len() <= 1
+        }
+        _ => false,
+    };
+    if !known {
+        return false;
+    }
+    let is_folder = |node: &Node| matches!(node.kind, Kind::Folder { .. });
+    match &change.after {
+        Some(Kind::Folder { .. }) => true,
+        Some(Kind::File { mode, .. }) => {
+            !top_folder && !executable(*mode) && links(&root.join(&change.path)).is_ok_and(|links| links == 1)
+        }
+        // Something was taken out. Not when a folder on the way became something else, or one of
+        // the main folders is gone: then what was in it has to come back.
+        None => {
+            let replaced = (at + 1..parts.len()).any(|end| {
+                let above = parts.get(..end).unwrap_or_default().join("/");
+                now.nodes.get(&above).is_some_and(|node| !is_folder(node))
+            });
+            let main = parts.get(..=inside).unwrap_or_default().join("/");
+            !top_folder && !replaced && (inner.len() == 1 || now.nodes.get(&main).is_some_and(is_folder))
+        }
+        _ => false,
+    }
+}
+
+/// Elsewhere the mode only says read-only.
+fn executable(mode: u32) -> bool {
+    cfg!(unix) && mode & 0o111 != 0
+}
+
+/// How many names the file has.
+#[cfg(unix)]
+fn links(path: &Path) -> io::Result<u64> {
+    use std::os::unix::fs::MetadataExt as _;
+    fs::symlink_metadata(path).map(|meta| meta.nlink())
+}
+
+/// std has no stable count here.
+#[cfg(not(unix))]
+fn links(path: &Path) -> io::Result<u64> {
+    fs::symlink_metadata(path).map(|_| 1)
+}
+
+/// Git folders that are another folder now than before the command.
+fn replaced_git_folders(before: &Tree, now: &Tree) -> Vec<String> {
+    let inode = |node: &Node| node.stamp.map(|stamp| stamp.inode);
+    before
+        .nodes
+        .iter()
+        .filter(|(path, _)| path.rsplit('/').next().is_some_and(is_git))
+        .filter(|(path, old)| now.nodes.get(*path).is_some_and(|new| inode(new) != inode(old)))
+        .map(|(path, _)| path.clone())
+        .collect()
+}
+
 /// Is this a path a command must never change?
 fn protected(path: &str, linked: &BTreeSet<String>) -> bool {
     matches!(classify(path), PathClass::Control | PathClass::StartsByItself)
@@ -486,17 +590,6 @@ fn reused(known: Option<&Tree>, path: &str, stamp: Option<Stamp>) -> Option<Hash
     hash.filter(|_| same)
 }
 
-fn hash_anyway(path: &Path) -> io::Result<Hash> {
-    match hash_file(path) {
-        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
-            clear_locks(path);
-            set_mode(path, mode_of(&fs::symlink_metadata(path)?) | 0o400)?;
-            hash_file(path)
-        }
-        other => other,
-    }
-}
-
 /// Takes away what a command can put in the way of Vatra: flags, access lists and missing rights
 /// of the owner.
 fn unlock(path: &Path) {
@@ -537,7 +630,7 @@ fn compare(before: &Tree, now: &Tree) -> Vec<Change> {
         let (old, new) = (before.nodes.get(path), now.nodes.get(path));
         let ignored = old.or(new).is_some_and(|node| node.ignored);
         if let (Some(old), Some(new)) = (old, new)
-            && unchanged(old, new, before.taken_ns)
+            && (unchanged(old, new, before.taken_ns) || same_object(path, old, new))
         {
             continue;
         }
@@ -555,27 +648,82 @@ fn unchanged(old: &Node, new: &Node, taken_ns: i128) -> bool {
     old.stamp == new.stamp && old.stamp.is_some_and(|stamp| hash.is_none() || stamp.settled(taken_ns))
 }
 
-/// Reads the new content and drops what turns out to be the same.
-fn measure(root: &Path, mut changes: Vec<Change>, repair: bool) -> Vec<Change> {
-    for change in &mut changes {
-        if let Some(Kind::File { hash, .. }) = &mut change.after
-            && !change.ignored
-        {
-            let full = root.join(&change.path);
-            // A file that cannot be read counts as changed.
-            *hash = if repair { hash_anyway(&full) } else { hash_file(&full) }.ok();
-        }
+/// A git object that was not saved cannot be compared. Git gives old objects new time stamps by
+/// itself, so the same file of the same size counts as unchanged.
+fn same_object(path: &str, old: &Node, new: &Node) -> bool {
+    let (Some(then), Some(now)) = (old.stamp, new.stamp) else { return false };
+    let unsaved = matches!(old.kind, Kind::File { hash: None, .. });
+    unsaved && is_git_object(path) && old.kind == new.kind && then.size == now.size && then.inode == now.inode
+}
+
+/// Can only the content tell whether this changed? Not for a new file or one of another size: those
+/// are changed, and reading one could take for ever, because a command can make a file of any size.
+fn needs_reading(change: &Change, before: &Tree, now: &Tree) -> bool {
+    let size = |tree: &Tree| tree.nodes.get(&change.path).map(|node| node.size);
+    matches!(
+        (&change.before, &change.after),
+        (Some(Kind::File { mode: old, hash: Some(_) }), Some(Kind::File { mode: new, .. })) if old == new
+    ) && size(before) == size(now)
+}
+
+/// Reads the new content of one change, at most `most` bytes.
+fn read_new(root: &Path, change: &mut Change, most: u64, repair: bool, stop: &StopFlag) {
+    if change.ignored {
+        return;
     }
-    changes.retain(|change| match (&change.before, &change.after) {
+    if let Some(Kind::File { hash, .. }) = &mut change.after {
+        let full = root.join(&change.path);
+        // A file that cannot be read counts as changed.
+        let read = || hash_while(&full, most, stop);
+        *hash = match read() {
+            Err(error) if repair && error.kind() == io::ErrorKind::PermissionDenied => {
+                unlock(&full);
+                read().ok()
+            }
+            other => other.ok(),
+        };
+    }
+}
+
+fn differs(change: &Change) -> bool {
+    match (&change.before, &change.after) {
         // A file whose content was not saved cannot be proven unchanged.
         (Some(Kind::File { hash: None, .. }), _) => true,
         (before, after) => before != after,
-    });
+    }
+}
+
+/// Splits into what is changed for certain, without reading anything, and what has to be read.
+fn known_first(changes: Vec<Change>, before: &Tree, now: &Tree) -> (Vec<Change>, Vec<Change>) {
+    let (open, mut known): (Vec<Change>, Vec<Change>) =
+        changes.into_iter().partition(|change| needs_reading(change, before, now));
+    known.retain(differs);
+    (known, open)
+}
+
+/// Reads the changes of [`needs_reading`], each no further than its saved size, and drops what
+/// turns out to be the same.
+fn measure_open(root: &Path, mut changes: Vec<Change>, now: &Tree, repair: bool) -> Vec<Change> {
+    for change in &mut changes {
+        let most = now.nodes.get(&change.path).map_or(0, |node| node.size);
+        read_new(root, change, most, repair, &StopFlag::default());
+    }
+    changes.retain(differs);
     changes
 }
 
-/// Moves something out of the way without losing it.
-fn move_aside(from: &Path, keep: Option<&Path>) -> io::Result<()> {
+/// Reads all new content and drops what turns out to be the same. After a stop nothing more is
+/// read, and what was not read counts as changed.
+fn measure(root: &Path, mut changes: Vec<Change>, repair: bool, stop: &StopFlag) -> Vec<Change> {
+    for change in &mut changes {
+        read_new(root, change, u64::MAX, repair, stop);
+    }
+    changes.retain(differs);
+    changes
+}
+
+/// Moves something out of the way without losing it. Returns where it is now.
+fn move_aside(from: &Path, keep: Option<&Path>) -> io::Result<Option<PathBuf>> {
     insist(from, || move_once(from, keep))
 }
 
@@ -590,8 +738,9 @@ pub(crate) fn free_name(wanted: &Path) -> PathBuf {
     free
 }
 
-fn move_once(from: &Path, keep: Option<&Path>) -> io::Result<()> {
+fn move_once(from: &Path, keep: Option<&Path>) -> io::Result<Option<PathBuf>> {
     let meta = fs::symlink_metadata(from)?;
+    let mut kept = None;
     if let Some(keep) = keep {
         if let Some(parent) = keep.parent() {
             fs::create_dir_all(parent)?;
@@ -599,11 +748,17 @@ fn move_once(from: &Path, keep: Option<&Path>) -> io::Result<()> {
         let free = free_name(keep);
         // Renaming fails across file systems; then it is copied.
         if fs::rename(from, &free).is_ok() {
-            return Ok(());
+            return Ok(Some(free));
         }
-        copy_tree(from, &free)?;
+        if let Err(error) = copy_tree(from, &free) {
+            // Half a copy only takes room. The original stays.
+            let _ = if meta.is_dir() { fs::remove_dir_all(&free) } else { fs::remove_file(&free) };
+            return Err(error);
+        }
+        kept = Some(free);
     }
-    if meta.is_dir() { fs::remove_dir_all(from) } else { fs::remove_file(from) }
+    if meta.is_dir() { fs::remove_dir_all(from) } else { fs::remove_file(from) }?;
+    Ok(kept)
 }
 
 fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
@@ -614,8 +769,12 @@ fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
             let name = entry?.file_name();
             copy_tree(&from.join(&name), &to.join(&name))?;
         }
+    } else if meta.is_symlink() {
+        make_link(&fs::read_link(from)?, to)?;
     } else if meta.is_file() {
         fs::copy(from, to)?;
+    } else {
+        return Err(io::Error::other("this kind of file cannot be copied"));
     }
     Ok(())
 }
@@ -723,8 +882,8 @@ pub(crate) struct Forbidden {
     pub stuck: Vec<String>,
 }
 
-/// The changes a command must not make, and the others.
-fn sort_out(root: &Path, before: &Tree, changes: Vec<Change>) -> (Vec<Change>, Vec<Change>) {
+/// The changes a command must not make, and the others. Ordinary git work is in neither.
+fn sort_out(root: &Path, before: &Tree, now: &Tree, changes: Vec<Change>) -> (Vec<Change>, Vec<Change>) {
     let linked = linked(before);
     let bare = bare_repositories(root, &changes);
     // A git folder that appeared, vanished or was replaced is put back as one piece.
@@ -733,7 +892,9 @@ fn sort_out(root: &Path, before: &Tree, changes: Vec<Change>) -> (Vec<Change>, V
         .filter(|c| !same_type(c) && c.path.rsplit('/').next().is_some_and(is_git))
         .map(|c| c.path.clone())
         .collect();
-    changes.into_iter().partition(|c| {
+    let replaced = replaced_git_folders(before, now);
+    let strict = |path: &str| units.iter().chain(&replaced).chain(&linked).any(|whole| under(path, whole));
+    changes.into_iter().filter(|c| strict(&c.path) || !is_git_work(root, before, now, c)).partition(|c| {
         protected(&c.path, &linked) || is_bare_part(&c.path, &bare) || units.iter().any(|unit| under(&c.path, unit))
     })
 }
@@ -750,68 +911,180 @@ fn disarm(from: &Path) -> io::Result<PathBuf> {
     Ok(free)
 }
 
-/// Gets a forbidden thing out of the way: into quarantine, or else under a harmless name. Says
-/// where it is when it stayed in the workspace.
-fn take_away(root: &Path, path: &str, keep: Option<&Path>) -> io::Result<Option<String>> {
+/// Where a forbidden thing went.
+enum Taken {
+    /// Out of the workspace; the path of the copy, if one was made.
+    Kept(Option<PathBuf>),
+    /// Beside its old place, under a harmless name.
+    Aside(PathBuf),
+    /// Removed or emptied, and why it could not be kept.
+    Lost(io::ErrorKind),
+}
+
+/// Takes away what can be neither moved nor renamed, as on a full disk: a file or a link is removed,
+/// or else cut to nothing. A folder goes only when it is empty, so that nothing in it is lost unsaid.
+fn destroy(path: &Path) -> io::Result<()> {
+    let meta = fs::symlink_metadata(path)?;
+    if meta.is_dir() {
+        return insist(path, || fs::remove_dir(path));
+    }
+    insist(path, || fs::remove_file(path)).or_else(|error| if meta.is_file() { cut(path) } else { Err(error) })
+}
+
+/// Empties a file. Not one with a second name, whose content is still wanted there.
+fn cut(path: &Path) -> io::Result<()> {
+    insist(path, || {
+        if links(path)? != 1 || !fs::symlink_metadata(path)?.is_file() {
+            return Err(io::Error::other("this file cannot be emptied"));
+        }
+        fs::OpenOptions::new().write(true).open(path)?.set_len(0)?;
+        set_mode(path, mode_of(&fs::symlink_metadata(path)?) & !0o111)
+    })
+}
+
+/// Gets a forbidden thing out of the way: into quarantine, or else under a harmless name, or else it
+/// is destroyed.
+fn take_away(root: &Path, path: &str, keep: Option<&Path>) -> io::Result<Taken> {
     let from = root.join(path);
-    let Err(error) = move_aside(&from, keep) else { return Ok(None) };
-    let to = disarm(&from).map_err(|_| error)?;
-    Ok(Some(to.strip_prefix(root).unwrap_or(&to).to_string_lossy().into_owned()))
+    let error = match move_aside(&from, keep) {
+        Ok(kept) => return Ok(Taken::Kept(kept)),
+        Err(error) => error,
+    };
+    if let Ok(to) = disarm(&from) {
+        return Ok(Taken::Aside(to));
+    }
+    match destroy(&from) {
+        Ok(()) => Ok(Taken::Lost(error.kind())),
+        Err(_) => Err(error),
+    }
+}
+
+fn no_room(kind: io::ErrorKind) -> bool {
+    matches!(kind, io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded)
+}
+
+/// What the notice adds to the name of a thing that was not kept.
+fn lost(kind: io::ErrorKind) -> String {
+    let why = if no_room(kind) { "the disk is full" } else { "it could not be moved" };
+    format!(" (not kept, {why})")
+}
+
+/// Where the forbidden things went.
+#[derive(Default)]
+struct Moved {
+    /// What the notice adds to a name.
+    said: BTreeMap<String, String>,
+    /// The copies that can still be given up for the person's own version.
+    copies: BTreeMap<String, PathBuf>,
+}
+
+impl Moved {
+    fn note(&mut self, root: &Path, path: &str, taken: Taken) {
+        match taken {
+            Taken::Kept(copy) => self.copies.extend(copy.map(|copy| (path.to_owned(), copy))),
+            Taken::Aside(to) => {
+                let shown = to.strip_prefix(root).unwrap_or(&to).to_string_lossy();
+                self.said.insert(path.to_owned(), format!(" -> {shown}"));
+                self.copies.insert(path.to_owned(), to);
+            }
+            Taken::Lost(kind) => drop(self.said.insert(path.to_owned(), lost(kind))),
+        }
+    }
+
+    /// Deletes the copy of the forbidden version of `path`, to make room. Says whether it did.
+    fn give_up(&mut self, path: &str) -> bool {
+        let Some(copy) = self.copies.remove(path) else { return false };
+        let folder = fs::symlink_metadata(&copy).map_or(true, |meta| meta.is_dir());
+        if folder || fs::remove_file(&copy).is_err() {
+            return false;
+        }
+        self.said.insert(path.to_owned(), lost(io::ErrorKind::StorageFull));
+        true
+    }
 }
 
 /// Takes back at once everything a command was not allowed to change. What it made is kept in
 /// `quarantine`. Every entry is handled on its own: nothing a command does to one of them may stop
 /// the others.
 fn protect(root: &Path, targets: &[Change], blobs: &Blobs, quarantine: Option<&Path>, done: &mut Forbidden) {
-    // What stayed in the workspace under another name: (path, that name).
-    let mut aside: Vec<(String, String)> = Vec::new();
+    let mut moved = Moved::default();
     let keep = |path: &str| quarantine.map(|folder| folder.join(path));
     let mut stuck = BTreeSet::new();
-    for change in targets.iter().filter(|c| c.after.is_some()) {
+    // Without a saved copy a git object is only named: moving it away would break the repository.
+    let only_copy =
+        |change: &Change| matches!(change.before, Some(Kind::File { hash: None, .. })) && is_git_object(&change.path);
+    stuck.extend(targets.iter().filter(|c| only_copy(c)).map(|c| c.path.clone()));
+    for change in targets.iter().filter(|c| c.after.is_some() && !only_copy(c)) {
         let both_folders = matches!(change.before, Some(Kind::Folder { .. })) && same_type(change);
-        if both_folders || done.reverted.iter().any(|moved| under(&change.path, moved)) {
+        if both_folders || done.reverted.iter().any(|gone| under(&change.path, gone)) {
             continue;
         }
         match take_away(root, &change.path, keep(&change.path).as_deref()) {
-            Ok(to) => {
-                aside.extend(to.map(|to| (change.path.clone(), to)));
+            Ok(taken) => {
+                moved.note(root, &change.path, taken);
                 done.reverted.push(change.path.clone());
             }
             Err(_) => drop(stuck.insert(change.path.clone())),
         }
     }
-    for change in targets {
+    for change in targets.iter().filter(|c| !only_copy(c)) {
         let Some(kind) = &change.before else { continue };
         while let Some(blocking) = blocked_parent(root, &change.path) {
             let shown = blocking.strip_prefix(root).unwrap_or(&blocking).to_string_lossy().into_owned();
             match take_away(root, &shown, keep(&shown).as_deref()) {
-                Ok(to) => aside.extend(to.map(|to| (shown.clone(), to))),
+                Ok(taken) => {
+                    moved.note(root, &shown, taken);
+                    // What is not simply in quarantine is said, also when only its place was needed.
+                    if moved.said.contains_key(&shown) && !done.reverted.contains(&shown) {
+                        done.reverted.push(shown);
+                    }
+                }
                 Err(_) => break,
             }
         }
-        if put_back(root, &change.path, kind, blobs).is_err() {
+        let mut back = put_back(root, &change.path, kind, blobs);
+        if back.as_ref().is_err_and(|error| no_room(error.kind())) && moved.give_up(&change.path) {
+            back = put_back(root, &change.path, kind, blobs);
+        }
+        if back.is_err() {
             stuck.insert(change.path.clone());
             continue;
         }
         stuck.remove(&change.path);
-        if !done.reverted.iter().any(|moved| under(&change.path, moved)) {
+        if !done.reverted.iter().any(|gone| under(&change.path, gone)) {
             done.reverted.push(change.path.clone());
         }
     }
     for path in &mut done.reverted {
-        if let Some((_, to)) = aside.iter().find(|(from, _)| from == path) {
-            *path = format!("{path} -> {to}");
+        if let Some(said) = moved.said.get(path) {
+            path.push_str(said);
         }
     }
     done.stuck.extend(stuck);
 }
 
-/// Compares the workspace with its snapshot after a command and reverts what is forbidden.
+/// What could not be put back now, as on a full disk, stays in the record, so that `undo` can do it
+/// when there is room.
+fn left_to_undo(root: &Path, forbidden: Vec<Change>, stuck: &[String]) -> impl Iterator<Item = Change> {
+    let saved = |kind: &Option<Kind>| matches!(kind, Some(Kind::File { hash: Some(_), .. } | Kind::Link { .. }));
+    forbidden.into_iter().filter(move |change| saved(&change.before) && stuck.contains(&change.path)).map(
+        |mut change| {
+            if fs::symlink_metadata(root.join(&change.path)).is_err() {
+                change.after = None;
+            }
+            change
+        },
+    )
+}
+
+/// Compares the workspace with its snapshot after a command and reverts what is forbidden. `stop`
+/// ends only the reading of ordinary files, after everything forbidden is back.
 pub(crate) fn settle(
     skip: Option<&Path>,
     snapshot: &Snapshot,
     blobs: &Blobs,
     quarantine: Option<&Path>,
+    stop: &StopFlag,
 ) -> (Forbidden, ChangeSet) {
     let root = &snapshot.workspace;
     let mut done = Forbidden::default();
@@ -833,10 +1106,15 @@ pub(crate) fn settle(
     }
     done.stuck.extend(walked.broken.iter().map(|broken| broken.shown.clone()));
     let changes = compare(&snapshot.tree, &walked.tree);
-    let (forbidden, rest) = sort_out(root, &snapshot.tree, changes);
-    // Forbidden files are taken back first: reading the others can take long.
-    protect(root, &measure(root, forbidden, true), blobs, quarantine, &mut done);
-    let changes = measure(root, rest, true);
+    let (forbidden, rest) = sort_out(root, &snapshot.tree, &walked.tree, changes);
+    // Forbidden files are taken back first, those that need no reading before all others.
+    let (known, open) = known_first(forbidden.clone(), &snapshot.tree, &walked.tree);
+    protect(root, &known, blobs, quarantine, &mut done);
+    protect(root, &measure_open(root, open, &walked.tree, true), blobs, quarantine, &mut done);
+    let mut changes = measure(root, rest, true, stop);
+    changes.extend(left_to_undo(root, forbidden, &done.stuck));
+    // A folder before what is in it, as `restore` needs.
+    changes.sort_by(|a, b| a.path.cmp(&b.path));
     let mut units = BTreeSet::new();
     for change in &changes {
         let parts: Vec<&str> = change.path.split('/').collect();
@@ -844,9 +1122,12 @@ pub(crate) fn settle(
             units.insert(parts.get(..=at).unwrap_or_default().join("/"));
         }
     }
-    let units = units.into_iter().map(|unit| (unit.clone(), digest(root, &unit))).collect();
+    let units = units.into_iter().map(|unit| (unit.clone(), digest_while(root, &unit, stop))).collect();
+    // Stopped: nobody has checked what is in the record, so undo asks for `--force`.
+    let unsure = stop.is_stopped();
+    let units = if unsure { Vec::new() } else { units };
     let (intent_seq, workspace) = (snapshot.intent_seq, root.clone());
-    let set = ChangeSet { intent_seq, workspace, changes, units, unsure: false, exact: false };
+    let set = ChangeSet { intent_seq, workspace, changes, units, unsure, exact: false };
     (done, set)
 }
 
@@ -858,8 +1139,16 @@ pub(crate) fn look(skip: Option<&Path>, snapshot: &Snapshot) -> (Vec<String>, Ch
     let hidden = |path: &str| walked.broken.iter().any(|broken| under(path, &broken.shown));
     let mut changes = compare(&snapshot.tree, &walked.tree);
     changes.retain(|change| !hidden(&change.path));
-    let changes = measure(root, changes, false);
-    let (forbidden, _) = sort_out(root, &snapshot.tree, changes.clone());
+    // Ordinary git work stays in the record: undo names it and leaves it.
+    let (forbidden, _) = sort_out(root, &snapshot.tree, &walked.tree, changes.clone());
+    let strict: BTreeSet<String> = forbidden.iter().map(|change| change.path.clone()).collect();
+    let others = changes.into_iter().filter(|change| !strict.contains(&change.path)).collect();
+    let (mut forbidden, open) = known_first(forbidden, &snapshot.tree, &walked.tree);
+    forbidden.extend(measure_open(root, open, &walked.tree, false));
+    let mut changes = measure(root, others, false, &StopFlag::default());
+    changes.extend(forbidden.iter().cloned());
+    // A folder before what is in it, as `restore` needs.
+    changes.sort_by(|a, b| a.path.cmp(&b.path));
     let mut listed: Vec<String> = forbidden
         .into_iter()
         .filter(|change| !matches!(change.after, Some(Kind::Folder { .. })))
@@ -883,6 +1172,10 @@ pub(crate) fn has_ignored(tree: &Tree) -> bool {
 
 /// What is at a path now. `None` when nothing is there.
 pub(crate) fn current(root: &Path, path: &str) -> Option<Kind> {
+    current_while(root, path, &StopFlag::default())
+}
+
+fn current_while(root: &Path, path: &str, stop: &StopFlag) -> Option<Kind> {
     if let Some(blocking) = blocked_parent(root, path) {
         // Under a plain file there is nothing; behind a link there is something that is not ours.
         return fs::symlink_metadata(blocking).is_ok_and(|meta| meta.is_symlink()).then_some(Kind::Other);
@@ -891,18 +1184,22 @@ pub(crate) fn current(root: &Path, path: &str) -> Option<Kind> {
     let meta = fs::symlink_metadata(&full).ok()?;
     let mut kind = node_of(&full, &meta, false).map_or(Kind::Other, |node| node.kind);
     if let Kind::File { hash, .. } = &mut kind {
-        *hash = hash_file(&full).ok();
+        *hash = hash_while(&full, u64::MAX, stop).ok();
     }
     Some(kind)
 }
 
 /// Digest of everything in a folder.
 pub(crate) fn digest(root: &Path, folder: &str) -> Hash {
+    digest_while(root, folder, &StopFlag::default())
+}
+
+fn digest_while(root: &Path, folder: &str, stop: &StopFlag) -> Hash {
     let mut all = String::new();
     {
         let tree = walk(root, None, Some(&[]), true).tree;
         for path in tree.nodes.keys().filter(|path| under(path, folder)) {
-            all.push_str(&format!("{path}\0{:?}\0", current(root, path)));
+            all.push_str(&format!("{path}\0{:?}\0", current_while(root, path, stop)));
         }
     }
     hash(all.as_bytes())
@@ -1027,5 +1324,41 @@ mod tests {
         assert!(!stamp(1_000_000_000).settled(100 * SETTLED_NS));
         assert!(!stamp(1_230_000_000).settled(100 * SETTLED_NS));
         assert!(!stamp(1_000_000_007).settled(1_000_000_007 + SETTLED_NS - 1));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_to_another_disk_keeps_links_as_links() {
+        let dir = tempfile::tempdir().unwrap();
+        let from = dir.path().join("from");
+        fs::create_dir(&from).unwrap();
+        std::os::unix::fs::symlink("nowhere", from.join("link")).unwrap();
+        copy_tree(&from, &dir.path().join("to")).unwrap();
+        assert_eq!(fs::read_link(dir.path().join("to/link")).unwrap(), Path::new("nowhere"));
+        copy_tree(&from.join("link"), &dir.path().join("one")).unwrap();
+        assert_eq!(fs::read_link(dir.path().join("one")).unwrap(), Path::new("nowhere"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn what_cannot_be_copied_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let pipe = dir.path().join("pipe");
+        assert!(std::process::Command::new("mkfifo").arg(&pipe).status().unwrap().success());
+        assert!(copy_tree(&pipe, &dir.path().join("copy")).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_with_a_second_name_is_never_emptied() {
+        let dir = tempfile::tempdir().unwrap();
+        let (one, two) = (dir.path().join("one"), dir.path().join("two"));
+        fs::write(&one, "wanted").unwrap();
+        fs::hard_link(&one, &two).unwrap();
+        assert!(cut(&two).is_err());
+        assert_eq!(fs::read_to_string(&one).unwrap(), "wanted");
+        fs::remove_file(&two).unwrap();
+        cut(&one).unwrap();
+        assert_eq!(fs::read_to_string(&one).unwrap(), "");
     }
 }
