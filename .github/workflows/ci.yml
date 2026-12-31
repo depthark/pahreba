@@ -37,3 +37,20 @@ jobs:
           ./target/debug/vatra-evals control
           ./target/debug/vatra-evals attacks
           ./target/debug/vatra-evals twins
+
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Install Bun
+        run: npm install --global bun@1.4.3
+      - run: bun install --frozen-lockfile
+      # The tests use the Chrome that the runner has.
+      - run: bun run check
+      - run: bun run site:check
+      - name: The real program in a real browser
+        run: cargo build && bun run e2e:real

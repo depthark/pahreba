@@ -5,15 +5,16 @@
 //! official Rust crate brings an async runtime interface and a large generated schema, while we
 //! need five methods and read every message as untrusted JSON anyway.
 //!
-//! Vatra's promise does **not** cover a guest agent: it has its own loop. It is meant to run in
-//! our sandbox. Until `vatra-sandbox` can hold a long running process (see `SANDBOX.md`),
-//! [`Guest::new`] refuses `sandbox: true` and never runs such a request without a sandbox.
+//! Vatra's promise does **not** cover a guest agent: it has its own loop. It runs in our sandbox
+//! (see `SANDBOX.md`): the caller lets the Guard ask the person, starts the agent with
+//! `Sandbox::spawn` and hands the result to [`Guest::sandboxed`]. [`Guest::new`] runs an agent
+//! without a sandbox, only on the person's word, and refuses `sandbox: true`.
 //!
 //! What the client never does: announce file system or terminal abilities, answer a permission
 //! question with "always", or read what the agent writes to standard error.
 //!
-//! The program that starts a guest passes the whole environment of the agent in
-//! [`GuestOptions::env`]; nothing is inherited. `PATH` there is used to find the program.
+//! Nothing is inherited. Without a sandbox the program that starts a guest passes the whole
+//! environment in [`GuestOptions::env`], and `PATH` there is used to find the program.
 
 mod agents;
 mod ask;

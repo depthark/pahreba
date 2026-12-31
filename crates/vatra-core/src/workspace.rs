@@ -208,12 +208,11 @@ fn link_count(path: &Path) -> io::Result<u64> {
     path.metadata().map(|_| 1)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 #[allow(clippy::unwrap_used, reason = "a failed step must fail the test")]
 mod tests {
     use super::*;
 
-    #[cfg(unix)]
     #[test]
     fn a_new_secret_link_counts_right_after_the_step_that_made_it() {
         let folder = tempfile::tempdir().unwrap();

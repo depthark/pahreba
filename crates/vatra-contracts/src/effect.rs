@@ -90,6 +90,15 @@ pub enum Effect {
         bytes: u64,
         content: Hash,
     },
+    /// Another agent in the sandbox, for as long as it runs. It decides by itself inside `folder`,
+    /// so it is never reversible. `settings` are folders below the home folder.
+    StartGuest {
+        agent: String,
+        program: String,
+        folder: Target,
+        settings: Vec<String>,
+        hosts: Vec<String>,
+    },
     /// The model asked for a tool that does not exist.
     Unknown {
         tool: String,
@@ -103,7 +112,7 @@ impl Effect {
         match self {
             Self::Read { .. } | Self::Search { .. } | Self::Edit { .. } => true,
             Self::Run { net, undoable, .. } => *undoable && *net == NetRequest::Closed,
-            Self::Fetch { .. } | Self::Send { .. } | Self::Unknown { .. } => false,
+            Self::Fetch { .. } | Self::Send { .. } | Self::StartGuest { .. } | Self::Unknown { .. } => false,
         }
     }
 }
@@ -119,6 +128,7 @@ pub enum Reason {
     NetworkAccess,
     AddressNotFromUser,
     SendsData,
+    StartsGuest,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]

@@ -35,6 +35,11 @@ pub fn stdout_is_file() -> bool {
     handle.map(std::fs::File::from).and_then(|file| file.metadata()).is_ok_and(|data| data.is_file())
 }
 
+/// Standard output is a terminal.
+pub fn shows_output() -> bool {
+    std::io::stdout().is_terminal()
+}
+
 /// Columns of the terminal that shows the output, 80 when it cannot be asked.
 pub fn width() -> usize {
     sys::width().filter(|width| *width > 0).unwrap_or(80)
@@ -137,11 +142,28 @@ impl Keyboard for Tty {
     }
 
     fn read_line(&mut self) -> Option<String> {
-        sys::read_line()
+        sys::read_line(&|| false)
     }
 }
 
-pub use sys::{read_secret, watch_interrupts};
+/// The same, until `gone` says that nobody needs the line any more.
+pub struct TtyUntil<F>(pub F);
+
+impl<F: Fn() -> bool> Keyboard for TtyUntil<F> {
+    fn discard(&mut self) {
+        sys::discard_input();
+    }
+
+    fn read_line(&mut self) -> Option<String> {
+        sys::read_line(&self.0)
+    }
+
+    fn withdrawn(&self) -> bool {
+        (self.0)()
+    }
+}
+
+pub use sys::{RawMode, read_keys, read_secret, size, watch_interrupts};
 
 #[cfg(unix)]
 mod sys {
@@ -186,10 +208,10 @@ mod sys {
         unsafe { libc::tcflush(libc::STDIN_FILENO, libc::TCIFLUSH) };
     }
 
-    /// Waits without a time limit, looking for Ctrl-C ten times a second.
-    fn wait_for_input() -> bool {
+    /// Waits without a time limit, looking for Ctrl-C and `gone` ten times a second.
+    fn wait_for_input(gone: &dyn Fn() -> bool) -> bool {
         loop {
-            if interrupted() {
+            if interrupted() || gone() {
                 return false;
             }
             // SAFETY: the set and the timeout are local and initialised; descriptor 0 fits the set.
@@ -209,8 +231,8 @@ mod sys {
         }
     }
 
-    pub fn read_line() -> Option<String> {
-        if !wait_for_input() {
+    pub fn read_line(gone: &dyn Fn() -> bool) -> Option<String> {
+        if !wait_for_input(gone) {
             return None;
         }
         let mut bytes = [0_u8; 4096];
@@ -220,6 +242,59 @@ mod sys {
         // Without the newline the line was ended by end of input, which never approves.
         let line = line.strip_suffix(b"\n")?;
         Some(String::from_utf8_lossy(line).into_owned())
+    }
+
+    /// Columns and rows of the terminal on standard output.
+    pub fn size() -> Option<(u16, u16)> {
+        // SAFETY: a zeroed `winsize` is valid and the call only fills it.
+        let size = unsafe {
+            let mut size: libc::winsize = std::mem::zeroed();
+            (libc::ioctl(libc::STDOUT_FILENO, libc::TIOCGWINSZ, &mut size) == 0).then_some(size)
+        }?;
+        (size.ws_col > 0 && size.ws_row > 0).then_some((size.ws_col, size.ws_row))
+    }
+
+    /// While it lives, every key arrives as it is typed and is not shown.
+    pub struct RawMode(libc::termios);
+
+    impl RawMode {
+        pub fn start() -> Option<Self> {
+            let mut old = MaybeUninit::<libc::termios>::uninit();
+            // SAFETY: `tcgetattr` fills the whole structure when it returns 0.
+            let old = unsafe {
+                if libc::tcgetattr(libc::STDIN_FILENO, old.as_mut_ptr()) != 0 {
+                    return None;
+                }
+                old.assume_init()
+            };
+            let mut raw = old;
+            // SAFETY: a valid structure, changed and then set.
+            let set = unsafe {
+                libc::cfmakeraw(&mut raw);
+                libc::tcsetattr(libc::STDIN_FILENO, libc::TCSANOW, &raw)
+            };
+            (set == 0).then_some(Self(old))
+        }
+    }
+
+    impl Drop for RawMode {
+        fn drop(&mut self) {
+            // SAFETY: the settings read at the start.
+            unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSAFLUSH, &self.0) };
+        }
+    }
+
+    /// What was typed within `wait`; 0 when nothing was. `None` at the end of input.
+    pub fn read_keys(into: &mut [u8], wait: std::time::Duration) -> Option<usize> {
+        let mut poll = libc::pollfd { fd: libc::STDIN_FILENO, events: libc::POLLIN, revents: 0 };
+        // SAFETY: one valid structure.
+        let ready = unsafe { libc::poll(&mut poll, 1, i32::try_from(wait.as_millis()).unwrap_or(i32::MAX)) };
+        if ready <= 0 {
+            return Some(0);
+        }
+        // SAFETY: the buffer is valid for its whole length.
+        let count = unsafe { libc::read(libc::STDIN_FILENO, into.as_mut_ptr().cast(), into.len()) };
+        usize::try_from(count).ok().filter(|count| *count > 0)
     }
 
     /// Reads a line without showing it. `prompt` is called when typing is already hidden.
@@ -239,7 +314,7 @@ mod sys {
             return None;
         }
         prompt();
-        let secret = read_line();
+        let secret = read_line(&|| false);
         // SAFETY: the settings read above.
         unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSAFLUSH, &old) };
         secret
@@ -260,6 +335,27 @@ mod sys {
     };
 
     use super::{INTERRUPTED, interrupted};
+
+    /// Not written yet: a terminal session is shown on Unix only.
+    pub struct RawMode;
+
+    impl RawMode {
+        pub fn start() -> Option<Self> {
+            None
+        }
+    }
+
+    impl Drop for RawMode {
+        fn drop(&mut self) {}
+    }
+
+    pub fn size() -> Option<(u16, u16)> {
+        None
+    }
+
+    pub fn read_keys(_: &mut [u8], _: std::time::Duration) -> Option<usize> {
+        None
+    }
 
     unsafe extern "system" fn on_control(_: u32) -> BOOL {
         // Not handled the second time, so that the system ends the process.
@@ -288,7 +384,11 @@ mod sys {
         unsafe { FlushConsoleInputBuffer(GetStdHandle(STD_INPUT_HANDLE)) };
     }
 
-    pub fn read_line() -> Option<String> {
+    /// Waits in the system: `gone` is only looked at before.
+    pub fn read_line(gone: &dyn Fn() -> bool) -> Option<String> {
+        if gone() {
+            return None;
+        }
         let mut units = [0_u16; 4096];
         let mut count = 0;
         // SAFETY: the buffer holds as many units as the length says.
@@ -319,7 +419,7 @@ mod sys {
         }
         discard_input();
         prompt();
-        let secret = read_line();
+        let secret = read_line(&|| false);
         // SAFETY: restores the mode read above.
         unsafe { SetConsoleMode(handle, old) };
         secret

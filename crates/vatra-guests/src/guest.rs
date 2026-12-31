@@ -23,6 +23,7 @@ use vatra_contracts::{
     Answer, Body, Exit, Failure, Session, SessionEvent, SessionKind, SessionState, UiEvent,
     session::{Input, When},
 };
+use vatra_guard::Running;
 
 use crate::{
     agents::AgentEntry,
@@ -61,9 +62,10 @@ pub struct GuestOptions {
     pub agent: AgentEntry,
     pub folder: PathBuf,
     pub first_message: Option<String>,
-    /// `true` is refused until the sandbox can hold a guest. `false` only on the person's word.
+    /// `true`: the agent already runs in the sandbox, see [`Guest::sandboxed`]. `false` only on
+    /// the person's word.
     pub sandbox: bool,
-    /// The whole environment of the agent.
+    /// The whole environment of an agent that runs without a sandbox.
     pub env: Vec<(String, String)>,
     /// The agent's session id of a conversation to go on with.
     pub resume: Option<String>,
@@ -90,7 +92,7 @@ impl GuestOptions {
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum GuestError {
-    #[error("guest agents cannot run in the sandbox yet, so nothing was started")]
+    #[error("no sandbox was given for this guest, so nothing was started")]
     NoSandbox,
     #[error("this agent entry cannot be used: {0}")]
     BadAgent(&'static str),
@@ -106,12 +108,19 @@ pub enum GuestError {
 #[derive(Debug)]
 pub struct Guest {
     options: GuestOptions,
-    program: PathBuf,
     folder: PathBuf,
+    start: Start,
+}
+
+#[derive(Debug)]
+enum Start {
+    /// The program that was found in `PATH`.
+    Own(PathBuf),
+    Sandbox(Running),
 }
 
 impl Guest {
-    /// Checks everything that can be checked without starting the agent.
+    /// A guest without a sandbox: checks everything that can be checked without starting it.
     ///
     /// # Errors
     /// See [`GuestError`].
@@ -120,20 +129,38 @@ impl Guest {
         if options.sandbox {
             return Err(GuestError::NoSandbox);
         }
-        options.agent.check().map_err(GuestError::BadAgent)?;
-        if options.resume.as_deref().is_some_and(|id| !clean::is_id(id)) {
-            return Err(GuestError::BadResume);
-        }
-        let folder = options.folder.canonicalize().ok().filter(|folder| folder.is_dir());
-        let folder = folder.ok_or(GuestError::BadFolder)?;
+        let folder = checked(&options)?;
         let path = options.env.iter().find(|(name, _)| name == "PATH").map_or("", |(_, value)| value);
         let program = options.agent.installed(path.as_ref()).map_err(GuestError::NotInstalled)?;
         // A project must not bring its own "agent" through an entry of PATH.
         if program.canonicalize().is_ok_and(|real| real.starts_with(&folder)) {
             return Err(GuestError::BadAgent("its program lies in the folder of the session"));
         }
-        Ok(Self { options, program, folder })
+        Ok(Self { options, folder, start: Start::Own(program) })
     }
+
+    /// A guest that `Sandbox::spawn` has started in `options.folder`. Its program, arguments and
+    /// environment are those of the sandbox's policy, not of the options.
+    ///
+    /// # Errors
+    /// See [`GuestError`]. The guest is stopped then.
+    pub fn sandboxed(options: GuestOptions, running: Running) -> Result<Self, GuestError> {
+        if !options.sandbox {
+            return Err(GuestError::BadAgent("a sandboxed agent was given although none was asked for"));
+        }
+        let folder = checked(&options)?;
+        Ok(Self { options, folder, start: Start::Sandbox(running) })
+    }
+}
+
+/// What holds for every guest. Returns the real folder.
+fn checked(options: &GuestOptions) -> Result<PathBuf, GuestError> {
+    options.agent.check().map_err(GuestError::BadAgent)?;
+    if options.resume.as_deref().is_some_and(|id| !clean::is_id(id)) {
+        return Err(GuestError::BadResume);
+    }
+    let folder = options.folder.canonicalize().ok().filter(|folder| folder.is_dir());
+    folder.ok_or(GuestError::BadFolder)
 }
 
 enum Event {
@@ -182,10 +209,14 @@ struct Run {
 
 impl Body for Guest {
     fn run(self: Box<Self>, session: Arc<dyn Session>) -> Exit {
-        let Self { options, program, folder } = *self;
+        let Self { options, folder, start } = *self;
         let (events, inbox) = sync_channel(64);
-        let started =
-            Process::start(&program, &options.agent.args, &folder, &options.env, events.clone(), Event::Agent);
+        let started = match start {
+            Start::Own(program) => {
+                Process::start(&program, &options.agent.args, &folder, &options.env, events.clone(), Event::Agent)
+            }
+            Start::Sandbox(running) => Process::sandboxed(running, events.clone(), Event::Agent),
+        };
         let process = match started {
             Ok(process) => process,
             Err(error) => {
@@ -268,7 +299,7 @@ impl Run {
     }
 
     fn work(&mut self, inbox: &Receiver<Event>) -> Exit {
-        let kind = SessionKind::Guest { agent: self.options.agent.name.clone(), sandboxed: false };
+        let kind = SessionKind::Guest { agent: self.options.agent.name.clone(), sandboxed: self.options.sandbox };
         self.session.update(&mut |info| info.kind = kind.clone());
         self.set_state(SessionState::Working);
         let capabilities = json!({
@@ -338,9 +369,7 @@ impl Run {
         }
         let exit = match end {
             End::Stopped => Exit::Interrupted,
-            End::Closed if self.ready && self.call.is_none() && status.is_some_and(|status| status.success()) => {
-                Exit::Done
-            }
+            End::Closed if self.ready && self.call.is_none() && status == Some(true) => Exit::Done,
             End::Closed => {
                 let program = clean::line(&self.options.agent.program, 200);
                 self.report(&format!("the agent ended by itself; run {program} in a terminal to see why"));

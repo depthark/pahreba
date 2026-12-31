@@ -1,9 +1,9 @@
 import type { Start } from "@vatra/protocol";
-import { Button, Field, visible } from "@vatra/ui";
+import { Button, Field, oneLine, visible } from "@vatra/ui";
 import { useEffect, useId, useState } from "react";
 import { useApp, useSnapshot } from "../state/context.ts";
 
-const AGENTS = { pi: "Pi", "claude-code": "Claude Code", codex: "Codex" } as const;
+const AGENTS = { claude: "Claude Code", codex: "Codex", pi: "Pi", opencode: "opencode", gemini: "Gemini CLI" } as const;
 type What = "task" | "terminal" | keyof typeof AGENTS;
 
 function what(choice: What, text: string): Start {
@@ -19,7 +19,7 @@ export function NewSession() {
   const [text, setText] = useState("");
   const [folder, setFolder] = useState("");
   const [name, setName] = useState("");
-  const [worktree, setWorktree] = useState(true);
+  const [worktree, setWorktree] = useState(false);
   const [folders, setFolders] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -45,7 +45,7 @@ export function NewSession() {
     try {
       const reply = await client.start({ what: what(choice, text.trim()), folder, name: name.trim() || null, worktree });
       if (reply.result === "started") show({ kind: "session", session: reply.session });
-      else setError(t("new.failed", { why: reply.result === "failed" ? t(`error.${reply.code}` as "error.failed") : "" }));
+      else setError(t("new.failed", { why: reply.result !== "failed" ? "" : reply.detail && reply.code === "failed" ? oneLine(reply.detail) : t(`error.${reply.code}` as "error.failed") }));
     } catch {
       setError(t("new.offline"));
     } finally {
@@ -71,7 +71,8 @@ export function NewSession() {
                 {label}
               </option>
             ))}
-            <option value="terminal">{t("new.terminal")}</option>
+            {/* A shell can do everything the person can. */}
+            {status.kind === "open" && status.right === "approve" && <option value="terminal">{t("new.terminal")}</option>}
           </select>
         )}
       </Field>

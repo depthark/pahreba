@@ -6,7 +6,7 @@ import { useApp, useSnapshot } from "../state/context.ts";
 
 export type Pending = { session: string; ask: number; question: Question; at: number };
 
-const KNOWN: Effect["effect"][] = ["read", "search", "edit", "run", "fetch", "send", "unknown"];
+const KNOWN: Effect["effect"][] = ["read", "search", "edit", "run", "fetch", "send", "unknown", "start_guest"];
 const ARM_MS = 500;
 
 /** Open questions, oldest first, so that a new one never moves the ones above it. */
@@ -90,7 +90,14 @@ function Facts({ question }: { question: Question }) {
       </dd>
       <dt>{t("ask.data")}</dt>
       <dd>
-        {preview.removed || preview.added ? (
+        {effect.effect === "start_guest" ? (
+          <>
+            <p className="warning">
+              {t("ask.guest.may", { folder: oneLine(effect.folder.path), settings: effect.settings.map((s) => oneLine(`~/${s}`)).join(", ") || t("ask.guest.none") })}
+            </p>
+            <p>{effect.hosts.length ? t("ask.guest.hosts", { hosts: oneLine(effect.hosts.join(", ")) }) : t("ask.guest.closed")}</p>
+          </>
+        ) : preview.removed || preview.added ? (
           <>
             <span className="hint">{t("ask.foreign")}</span>
             {(["removed", "added"] as const).map(

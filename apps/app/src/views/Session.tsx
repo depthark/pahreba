@@ -69,6 +69,8 @@ function Entry({ item, agent }: { item: Item; agent: string }) {
       );
     case "steps":
       return <Steps steps={item.steps} />;
+    case "vatra":
+      return <p className={item.error ? "note warning" : "note"}>{item.text}</p>;
     case "notice":
       return <p className="note">{notice(item.notice, t)}</p>;
     case "failure":

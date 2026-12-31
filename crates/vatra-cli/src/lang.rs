@@ -148,6 +148,7 @@ impl Lang {
             Reason::NetworkAccess => "reason-network-access",
             Reason::AddressNotFromUser => "reason-address-not-from-user",
             Reason::SendsData => "reason-sends-data",
+            Reason::StartsGuest => "reason-starts-guest",
         })
     }
 
@@ -374,6 +375,7 @@ mod tests {
     #[test]
     fn every_key_in_the_code_exists() {
         let sources = [
+            include_str!("app.rs"),
             include_str!("approval.rs"),
             include_str!("commands.rs"),
             include_str!("follow.rs"),
@@ -381,6 +383,7 @@ mod tests {
             include_str!("lang.rs"),
             include_str!("launch.rs"),
             include_str!("main.rs"),
+            include_str!("raw.rs"),
             include_str!("render.rs"),
             include_str!("session_task.rs"),
             include_str!("sessions.rs"),

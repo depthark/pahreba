@@ -31,6 +31,10 @@ cargo build --workspace
   too. Read the changes first.
 
 **The model provider**
+- Another agent (`vatra guest`) decides by itself. The Guard asks you once, before it starts. Then only the
+  sandbox holds it: the folder, its own settings and login, and the hosts that were shown. It can send what
+  it reads to those hosts, and change its own settings, which also run outside Vatra later. With
+  `--no-sandbox` nothing holds it.
 - A cloud provider sees everything the agent reads. Vatra says so at the start of a task.
 - Secrets are recognised by file name and by pattern. A weak password, a secret in base64 or one split
   into pieces is not recognised.
@@ -41,6 +45,16 @@ cargo build --workspace
 - Vatra does not judge whether an answer is true, or whether an approved change is good.
 
 **Your own computer**
+- Every session listens on a local socket that only your user can open. Commands in the sandbox cannot
+  reach it. Any other program that runs as you can: it can read the session and answer its questions.
+- The app listens on a port of this computer and lets in only devices with a token. The token of the
+  running app is in `~/.vatra/gateway`, readable only by you, so any program that runs as you can use it.
+- A paired device may read and write to sessions. Only with `--may approve` may it answer the Guard or use
+  terminals, because a shell can do everything you can. Pair such a device only if you would hand it your
+  keyboard. Vatra has no encryption of its own: bring your own, such as Tailscale, and never open the
+  port to a network.
+- The history of sessions stays in `~/.vatra/sessions` until you remove it with `vatra end --remove`.
+  Secrets that Vatra recognises are left out of it.
 - Other programs of the same user can change Vatra's files. The journal finds damage and naive edits, not
   a full rewrite.
 - Copies for undo are kept in `~/.vatra`, readable only by you. They hold the contents of files, secret

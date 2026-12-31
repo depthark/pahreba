@@ -227,6 +227,8 @@ pub enum FromSession {
         at_ms: u64,
         event: Box<SessionEvent>,
     },
+    /// Once: everything saved before the client came has been sent. What follows is happening now.
+    Current,
     Refused {
         why: Refusal,
     },

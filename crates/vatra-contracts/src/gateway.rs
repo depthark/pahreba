@@ -17,7 +17,8 @@ pub enum Right {
     Read,
     /// Start, write to and stop sessions.
     Work,
-    /// Answer questions of the Guard. Never given to a program that acts for an agent.
+    /// Answer questions of the Guard and use terminals, because a shell can do all the person can.
+    /// Never given to a program that acts for an agent.
     Approve,
 }
 

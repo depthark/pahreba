@@ -53,9 +53,13 @@ impl Terminal {
 
     /// Like `start`, with standard output or standard error going elsewhere, as after `>` or `|`.
     pub fn redirected(folder: &Path, home: &Path, args: &[&str], out: Option<Stdio>, err: Option<Stdio>) -> Self {
-        let (master, slave) = pseudo_terminal();
         let mut command = vatra(folder, home);
         command.args(args);
+        Self::of(command, pseudo_terminal(), out, err)
+    }
+
+    pub fn of(mut command: Command, pair: (File, File), out: Option<Stdio>, err: Option<Stdio>) -> Self {
+        let (master, slave) = pair;
         command.stdin(Stdio::from(slave.try_clone().unwrap()));
         command.stdout(out.unwrap_or_else(|| Stdio::from(slave.try_clone().unwrap())));
         command.stderr(err.unwrap_or_else(|| Stdio::from(slave)));

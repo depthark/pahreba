@@ -1,0 +1,2 @@
+# The same bytes everywhere: tests read these files, and attacks are compared byte by byte.
+* text=auto eol=lf

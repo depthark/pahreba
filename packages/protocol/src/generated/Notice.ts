@@ -4,4 +4,4 @@ import type { LimitKind } from "./LimitKind";
 /**
  * Something the person should know. The task goes on.
  */
-export type Notice = { "code": "cloud_model", provider: string, } | { "code": "limit_near", limit: LimitKind, } | { "code": "interrupted_edit", file: string, } | { "code": "unknown_result" } | { "code": "reverted", files: Array<string>, kept_in: string | null, } | { "code": "cannot_undo", files: Array<string>, total: number, } | { "code": "runs_later", files: Array<string>, total: number, };
+export type Notice = { "code": "cloud_model", provider: string, } | { "code": "limit_near", limit: LimitKind, } | { "code": "interrupted_edit", file: string, } | { "code": "unknown_result" } | { "code": "reverted", files: Array<string>, kept_in: string | null, } | { "code": "cannot_undo", files: Array<string>, total: number, } | { "code": "not_reverted", files: Array<string>, total: number, } | { "code": "ignored_not_saved" } | { "code": "runs_later", files: Array<string>, total: number, };

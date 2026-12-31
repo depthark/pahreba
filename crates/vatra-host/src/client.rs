@@ -24,6 +24,8 @@ enum Source {
     Live(BufReader<net::Reader>),
     /// The process is gone: what it wrote.
     Saved(History, u64),
+    /// Nothing more will come.
+    End,
 }
 
 /// A session being followed. Dropping it leaves the session running.
@@ -45,6 +47,15 @@ impl Sender {
         line.push(b'\n');
         let mut writer = writer.lock().unwrap_or_else(PoisonError::into_inner);
         writer.write_all(&line).map_err(|_| Error::NotRunning)
+    }
+
+    /// Says that nothing more comes. The session takes what was sent before, then ends the
+    /// connection, so that a thread waiting in [`Connection::recv`] comes back. It goes on itself.
+    /// UNVERIFIED on Windows: a pipe cannot be closed by half, so nothing happens there.
+    pub fn finish(&self) {
+        if let Some(writer) = &self.0 {
+            net::finish(&writer.lock().unwrap_or_else(PoisonError::into_inner));
+        }
     }
 }
 
@@ -74,8 +85,12 @@ impl Connection {
             }
             Source::Saved(history, after) => match history.line(*after, u64::MAX).context("read the history")? {
                 Some(line) => line.into_bytes(),
-                None => return Ok(None),
+                None => {
+                    self.source = Source::End;
+                    return Ok(Some(FromSession::Current));
+                }
             },
+            Source::End => return Ok(None),
         };
         serde_json::from_slice(&line).map(Some).map_err(io::Error::from).context("understand the session")
     }
@@ -198,7 +213,9 @@ impl Watcher {
     }
 }
 
-fn detach(command: &mut Command) {
+/// Makes `command` start apart from this process: closing the terminal does not reach it, and it
+/// inherits only its input and output.
+pub fn detach(command: &mut Command) {
     #[cfg(unix)]
     crate::sys::detach(command);
     #[cfg(windows)]

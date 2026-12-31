@@ -29,7 +29,7 @@ export function TerminalView({ session, name }: { session: string; name: string 
   const search = useRef<SearchAddon | null>(null);
   // The terminal lives as long as the view; its handlers read the current values from here.
   const live = useRef({ shortcuts, mac, mayType: false });
-  live.current = { shortcuts, mac, mayType: status.kind === "open" && status.right !== "read" };
+  live.current = { shortcuts, mac, mayType: status.kind === "open" && status.right === "approve" };
   const [text, setText] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [note, setNote] = useState("");

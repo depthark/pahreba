@@ -8,6 +8,7 @@ export type Item = { key: number } & (
   | { kind: "said"; text: string }
   | { kind: "answer"; text: string; thought: boolean }
   | { kind: "steps"; steps: Step[] }
+  | { kind: "vatra"; text: string; error: boolean }
   | { kind: "notice"; notice: Notice }
   | { kind: "failure"; failure: Failure }
   | { kind: "decided"; question: Question; answer: Answer }
@@ -42,6 +43,9 @@ export function timeline(events: readonly Stored[]): Item[] {
     switch (event.type) {
       case "said":
         items.push({ key, kind: "said", text: event.text });
+        break;
+      case "vatra":
+        items.push({ key, kind: "vatra", text: event.text, error: event.error });
         break;
       case "guest_text":
         text(key, event.text, event.thought);

@@ -34,6 +34,13 @@
         "vite": "8.4.6",
       },
     },
+    "apps/site": {
+      "name": "@vatra/site",
+      "version": "0.0.0",
+      "dependencies": {
+        "@vatra/ui": "workspace:*",
+      },
+    },
     "packages/client": {
       "name": "@vatra/client",
       "version": "0.0.0",
@@ -220,6 +227,8 @@
     "@vatra/client": ["@vatra/client@workspace:packages/client"],
 
     "@vatra/protocol": ["@vatra/protocol@workspace:packages/protocol"],
+
+    "@vatra/site": ["@vatra/site@workspace:apps/site"],
 
     "@vatra/tools": ["@vatra/tools@workspace:packages/tools"],
 

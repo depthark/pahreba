@@ -15,4 +15,21 @@ vatra-guard.workspace = true
 vatra-host.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
+axum.workspace = true
+tokio = { workspace = true, features = ["sync", "net"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+getrandom = "0.4"
+subtle = "2.6"
+
+# Opens files one step at a time without following links, with no unsafe code of our own.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+tungstenite = "0.29"
+
+[target.'cfg(unix)'.dev-dependencies]
+libc.workspace = true

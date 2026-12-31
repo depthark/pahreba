@@ -24,12 +24,11 @@ fn the_commands_in_the_readme_work() {
     fs::write(work.path().join("README.md"), "An example.\n").unwrap();
     let server = FakeServer::start(vec![Turn::Say("It is an example.".to_owned())]);
     for line in commands {
-        let args = line.trim_start_matches("vatra ");
-        // Only the task is quoted, and only the port differs from what a person types.
-        let args: Vec<&str> = match args.strip_prefix('"') {
-            Some(task) => vec![task.trim_end_matches('"')],
-            None => args.split(' ').collect(),
-        };
+        // Every second part stands in quotes. Only the port differs from what a person types.
+        let mut args = Vec::new();
+        for (index, part) in line.trim_start_matches("vatra ").split('"').enumerate() {
+            if index % 2 == 1 { args.push(part) } else { args.extend(part.split_whitespace()) }
+        }
         let out = Command::new(env!("CARGO_BIN_EXE_vatra"))
             .args(["--port", &server.port.to_string()])
             .args(args)
@@ -40,6 +39,8 @@ fn the_commands_in_the_readme_work() {
             .output()
             .unwrap();
         let said = String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
-        assert!(out.status.success(), "{line}: {said}");
+        // Windows refuses commands, and the checkup says so.
+        let known = cfg!(windows) && line.contains("doctor") && said.contains("commands cannot be isolated");
+        assert!(out.status.success() || known, "{line}: {said}");
     }
 }

@@ -14,6 +14,6 @@ export default defineConfig({
   build: { assetsInlineLimit: 0 },
   server: {
     host: "127.0.0.1",
-    proxy: { "/ws": { target: `ws://127.0.0.1:${process.env.VATRA_GATEWAY_PORT ?? 4600}`, ws: true } },
+    proxy: { "/pair": `http://127.0.0.1:${process.env.VATRA_GATEWAY_PORT ?? 4600}`, "/v1": { target: `ws://127.0.0.1:${process.env.VATRA_GATEWAY_PORT ?? 4600}`, ws: true } },
   },
 });

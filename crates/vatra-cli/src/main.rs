@@ -1,5 +1,6 @@
 //! The `vatra` command.
 
+mod app;
 mod approval;
 mod args;
 mod commands;
@@ -7,9 +8,11 @@ mod follow;
 mod help;
 mod lang;
 mod launch;
+mod raw;
 mod render;
 mod safe;
 mod sentences;
+mod session_guest;
 mod session_task;
 mod sessions;
 mod task;
@@ -92,6 +95,10 @@ fn main() -> ExitCode {
         let make = |code, port| App::new(Options { port, ..args.options }, code);
         return code(launch::session_process(id, make));
     }
+    if let Some(Command::GatewayProcess) = args.command {
+        let lang = args.options.lang.unwrap_or(Code::En);
+        return code(app::process(args.options, lang));
+    }
     let lang = lang::choose(args.options.lang, |name| env::var(name).ok());
     let app = App::new(args.options, lang);
     terminal::watch_interrupts();
@@ -135,12 +142,21 @@ async fn dispatch(app: &App, task: Option<String>, command: Option<Command>) -> 
         (None, None) => prompt(app).await,
         (None, Some(command)) => match command {
             Command::Start { task, name, worktree } => sessions::start(app, &task, name, worktree),
+            Command::Guest { agent, task, name, worktree, hosts, no_sandbox } => {
+                let guest = sessions::Guest { agent, task, name, worktree, hosts, sandbox: !no_sandbox };
+                sessions::guest(app, guest)
+            }
+            Command::Terminal { name } => sessions::terminal(app, name),
+            Command::App { close: true, .. } => app::close(app),
+            Command::App { no_browser, .. } => app::open(app, no_browser),
+            Command::Pair { name, may, host } => app::pair(app, &name, may, host.as_deref()),
+            Command::Devices { remove } => app::devices(app, remove.as_deref()),
             Command::Sessions { all } => sessions::list(app, all),
             Command::Attach { name, all } => sessions::attach(app, name.as_deref(), all),
             Command::Say { name, text, later } => sessions::say(app, &name, &text, later),
             Command::End { name, remove } => sessions::end(app, &name, remove),
             // Handled before there is a runtime.
-            Command::SessionProcess { .. } => Exit::Usage,
+            Command::SessionProcess { .. } | Command::GatewayProcess => Exit::Usage,
             Command::Approve { id } => match sessions::waiting(app, id.as_deref()) {
                 Some(info) => follow::follow(app, info, Until::Finished, false),
                 None => task::approve(app, id.as_deref()).await,

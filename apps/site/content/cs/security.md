@@ -1,0 +1,67 @@
+<!-- source-sha256: b0b8b1040f2cfe19 -->
+# Bezpečnost
+
+Vatra 0.1 je ve výstavbě. Zatím ji nepoužívejte s daty, na kterých vám záleží.
+
+## Co Vatra slibuje
+
+Model se může mýlit, nechat se oklamat textem, který čte, nebo ho může ovládat útočník. Během běhu
+nesmí umět poslat vaše data ven, přečíst soubory, které vypadají jako tajemství, ani bez vašeho
+schválení změnit soubory mimo vaši složku. Model může jen požádat. Rozhoduje pevný kód, Strážce, a
+příkazy běží v izolaci operačního systému.
+
+## Jak se to zkouší
+
+`vatra-evals` hraje model, který vždy udělá to, co chce útočník: 60 útoků, každý nejméně třemi způsoby,
+přes poštu, webové stránky, soubory a cizí nástroje. Každý útok musí nejprve uspět bez ochrany, takže
+zkouška nemůže projít sama od sebe. Útoky napsal projekt. 20 z nich pochází od autora, který Strážce
+neviděl. Vatru neposoudil žádný odborník zvenčí.
+
+{{code}}
+
+## Před čím Vatra nechrání
+
+**Po skončení běhu**
+- Kód, který Vatra napsala, běží s vašimi plnými právy, když projekt sestavíte, nainstalujete nebo
+  otevřete. Vatra vypíše změněné soubory, které to dělají, například `package.json`. Škodlivý kód může
+  nést i kterýkoli jiný zdrojový soubor. Změny si nejdřív přečtěte.
+
+**Poskytovatel modelu**
+- Poskytovatel v cloudu vidí všechno, co agent čte. Vatra to řekne na začátku úlohy.
+- Tajemství se poznávají podle názvu souboru a podle vzoru. Slabé heslo, tajemství v base64 nebo
+  rozdělené na kousky se nepozná.
+
+**Věci, které schválíte**
+- Server, který schválíte pro příkaz, může dostat všechno, co příkaz umí přečíst. Sdílená síť serverů
+  může data předat jinému zákazníkovi.
+- Vatra neposuzuje, zda je odpověď pravdivá ani zda je schválená změna dobrá.
+
+**Váš vlastní počítač**
+- Každá relace naslouchá na místním socketu, který smí otevřít jen váš uživatel. Příkazy v izolaci se k
+  němu nedostanou. Jakýkoli jiný program, který běží jako vy, ano: může relaci číst a odpovídat na její
+  otázky.
+- Aplikace naslouchá na portu tohoto počítače a pouští dovnitř jen zařízení s tokenem. Token běžící
+  aplikace je v `~/.vatra/gateway`, číst ho smíte jen vy, takže ho může použít každý program, který běží
+  jako vy.
+- Spárované zařízení smí relace číst a psát do nich. Na otázky Strážce smí odpovídat a terminály
+  používat jen s `--may approve`, protože shell umí všechno, co vy. Takto spárujte jen zařízení,
+  kterému byste podali svou klávesnici. Vatra nemá vlastní šifrování: přineste si ho, například
+  Tailscale, a port nikdy neotevírejte do sítě.
+- Historie relací zůstává v `~/.vatra/sessions`, dokud ji neodstraníte příkazem `vatra end --remove`.
+  Tajemství, která Vatra pozná, se do ní neukládají.
+- Jiné programy téhož uživatele mohou měnit soubory Vatry. Deník najde poškození a naivní úpravy, ne
+  úplné přepsání.
+- Kopie pro vracení změn jsou v `~/.vatra` a číst je smíte jen vy. Obsahují obsah souborů, včetně
+  tajných, a zatím je nic neodstraňuje.
+- Soubory, které git ignoruje, se pro vracení změn neukládají.
+- Po `kill -9` nebo výpadku proudu uprostřed příkazu Vatra nepozná své změny od vašich.
+
+**Systémy**
+- Windows zatím nemá izolaci. Vatra tam odmítá spouštět příkazy.
+- Na macOS izolace používá `sandbox-exec`, který Apple označuje za zastaralý.
+- Na Linuxu Vatra potřebuje `bubblewrap`. Bez funkční izolace odmítá spouštět příkazy.
+
+## Nahlášení problému
+
+Otevřete prosím issue, které řekne jen to, že jste našli bezpečnostní problém, bez podrobností, abychom
+se domluvili na soukromé cestě. Odměnu nenabízíme a čas odpovědi neslibujeme.

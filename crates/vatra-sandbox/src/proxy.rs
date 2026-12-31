@@ -2,13 +2,14 @@
 //! It runs inside `vatra` and lives as long as one command.
 
 use std::{
+    collections::HashMap,
     io::{self, Read, Write},
     net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs},
     os::unix::net::{UnixListener, UnixStream},
     path::Path,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
     thread::{self, JoinHandle},
     time::Duration,
@@ -17,6 +18,7 @@ use std::{
 use crate::address::is_public;
 
 const MAX_HEADER: usize = 8 * 1024;
+/// For one command. A guest runs for hours and asks for more, see [`Proxy::allow`].
 const MAX_CONNECTIONS: usize = 64;
 const WAIT: Duration = Duration::from_secs(20);
 const PORT: u16 = 443;
@@ -78,13 +80,17 @@ macro_rules! conn {
 conn!(TcpStream);
 conn!(UnixStream);
 
-type Closers = Mutex<Vec<Box<dyn Fn() + Send>>>;
+/// How to shut each live connection, by its number. A finished one leaves, or every connection
+/// ever made would keep a file descriptor until the proxy goes.
+type Closers = Mutex<HashMap<u64, Vec<Box<dyn Fn() + Send>>>>;
 
 struct Shared {
     hosts: Vec<String>,
     dialer: Arc<dyn Dialer>,
     stopped: AtomicBool,
     open: AtomicUsize,
+    limit: AtomicUsize,
+    next: AtomicU64,
     closers: Closers,
 }
 
@@ -100,9 +106,16 @@ impl Proxy {
             dialer,
             stopped: AtomicBool::new(false),
             open: AtomicUsize::new(0),
-            closers: Mutex::new(Vec::new()),
+            limit: AtomicUsize::new(MAX_CONNECTIONS),
+            next: AtomicU64::new(0),
+            closers: Mutex::default(),
         };
         Self { shared: Arc::new(shared), acceptors: Vec::new() }
+    }
+
+    /// How many connections may be open at once.
+    pub(crate) fn allow(&self, connections: usize) {
+        self.shared.limit.store(connections, Ordering::SeqCst);
     }
 
     /// Listens on the same port of `127.0.0.1` and `::1`: the macOS profile allows `localhost`,
@@ -140,7 +153,7 @@ impl Proxy {
                     thread::sleep(Duration::from_millis(5));
                     continue;
                 };
-                if shared.open.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
+                if shared.open.fetch_add(1, Ordering::SeqCst) >= shared.limit.load(Ordering::SeqCst) {
                     shared.open.fetch_sub(1, Ordering::SeqCst);
                     continue;
                 }
@@ -148,8 +161,12 @@ impl Proxy {
                 thread::spawn(move || {
                     // The kept copy would hold the connection open, so it is closed for real.
                     let finished = stream.duplicate();
+                    let id = shared.next.fetch_add(1, Ordering::Relaxed);
                     // A failed connection is the command's problem; it sees it as closed.
-                    let _ = serve(&shared, stream);
+                    let _ = serve(&shared, id, stream);
+                    if let Ok(mut closers) = shared.closers.lock() {
+                        closers.remove(&id);
+                    }
                     if let Ok(finished) = finished {
                         finished.close(Shutdown::Both);
                     }
@@ -167,23 +184,27 @@ impl Drop for Proxy {
             let _ = acceptor.join();
         }
         if let Ok(closers) = self.shared.closers.lock() {
-            for close in closers.iter() {
+            for close in closers.values().flatten() {
                 close();
             }
         }
     }
 }
 
-fn remember<C: Conn>(shared: &Shared, stream: &C) -> io::Result<()> {
+fn remember<C: Conn>(shared: &Shared, id: u64, stream: &C) -> io::Result<()> {
     let copy = stream.duplicate()?;
     let mut closers = shared.closers.lock().map_err(|_| io::Error::other("lock"))?;
-    closers.push(Box::new(move || copy.close(Shutdown::Both)));
+    // Under the lock: a proxy that is going away has already closed what it knew.
+    if shared.stopped.load(Ordering::SeqCst) {
+        return Err(io::Error::other("the proxy is stopping"));
+    }
+    closers.entry(id).or_default().push(Box::new(move || copy.close(Shutdown::Both)));
     Ok(())
 }
 
-fn serve<C: Conn>(shared: &Shared, mut client: C) -> io::Result<()> {
+fn serve<C: Conn>(shared: &Shared, id: u64, mut client: C) -> io::Result<()> {
     client.prepare()?;
-    remember(shared, &client)?;
+    remember(shared, id, &client)?;
     let header = read_header(&mut client)?;
     let upstream = match target(shared, &header).and_then(|host| dial(shared, &host)) {
         Ok(stream) => stream,
@@ -191,7 +212,7 @@ fn serve<C: Conn>(shared: &Shared, mut client: C) -> io::Result<()> {
             return write!(client, "HTTP/1.1 403 Forbidden\r\nContent-Length: {}\r\n\r\n{why}", why.len());
         }
     };
-    remember(shared, &upstream)?;
+    remember(shared, id, &upstream)?;
     client.write_all(b"HTTP/1.1 200 Connection established\r\n\r\n")?;
     relay(client, upstream)
 }
@@ -279,6 +300,43 @@ mod tests {
         let _ = stream.read_to_string(&mut answer);
         let tried = dialer.1.lock().unwrap().clone();
         (answer, tried)
+    }
+
+    /// Accepts and answers with a closed connection, like a server after one reply.
+    struct Short(SocketAddr);
+
+    impl Dialer for Short {
+        fn resolve(&self, _: &str) -> io::Result<Vec<IpAddr>> {
+            Ok(vec!["93.184.216.34".parse().unwrap()])
+        }
+        fn connect(&self, _: SocketAddr) -> io::Result<TcpStream> {
+            TcpStream::connect(self.0)
+        }
+    }
+
+    #[test]
+    fn finished_connections_are_forgotten() {
+        let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let address = server.local_addr().unwrap();
+        thread::spawn(move || server.incoming().flatten().for_each(drop));
+        let (proxy, port) = Proxy::tcp(&["ok.example".to_owned()], Arc::new(Short(address))).unwrap();
+        let open = || std::fs::read_dir("/dev/fd").unwrap().count();
+        let before = open();
+        for _ in 0..500 {
+            let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
+            stream.write_all(b"CONNECT ok.example:443 HTTP/1.1\r\n\r\n").unwrap();
+            let mut answer = String::new();
+            let _ = stream.read_to_string(&mut answer);
+            assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+        }
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while proxy.shared.open.load(Ordering::SeqCst) > 0 {
+            assert!(std::time::Instant::now() < deadline, "connections stayed open");
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(proxy.shared.closers.lock().unwrap().is_empty());
+        // Other tests open a few of their own; a leak here would be a thousand.
+        assert!(open() < before + 200, "{before} then {}", open());
     }
 
     #[test]

@@ -12,7 +12,14 @@ use serde::{Deserialize, Serialize};
 use vatra_contracts::{Body, Exit, SessionInfo, SessionKind, gateway::Start};
 use vatra_host::{Options as Session, new_id, serve, serve_again};
 
-use crate::{App, args::ModelChoice, lang::Code, safe::safe, session_task::TaskBody};
+use crate::{
+    App,
+    args::ModelChoice,
+    lang::Code,
+    safe::safe,
+    session_guest::{self, GuestBody},
+    session_task::TaskBody,
+};
 
 /// A model server that is loading may need a while before the session can say that it works.
 const START: Duration = Duration::from_secs(20);
@@ -25,6 +32,8 @@ pub struct Order {
     pub name: Option<String>,
     pub folder: PathBuf,
     pub worktree: bool,
+    /// `false` only when the person wants another agent without the sandbox.
+    pub sandbox: bool,
     pub port: Option<u16>,
     pub lang: String,
     /// The session that is over and goes on.
@@ -39,6 +48,7 @@ impl Order {
             name: None,
             folder,
             worktree: false,
+            sandbox: true,
             port: app.options.port,
             lang: app.lang.code().tag().to_owned(),
             again: None,
@@ -57,6 +67,9 @@ impl Order {
             *model = had("--model");
         }
         order.port = order.port.or_else(|| had("--port")?.parse().ok());
+        if let SessionKind::Guest { sandboxed, .. } = info.kind {
+            order.sandbox = sandboxed;
+        }
         order.branch.clone_from(&info.branch);
         order.again = Some(info);
         order
@@ -64,7 +77,8 @@ impl Order {
 
     /// The options that `again` reads.
     fn options(&self) -> Option<Vec<String>> {
-        let Start::Task { model, .. } = &self.what else { return None };
+        // A guest can go on with its own conversation until it says otherwise.
+        let Start::Task { model, .. } = &self.what else { return self.again.as_ref()?.resume.clone() };
         let model = model.iter().flat_map(|model| ["--model".to_owned(), model.clone()]);
         let port = self.port.iter().flat_map(|port| ["--port".to_owned(), port.to_string()]);
         Some(model.chain(port).collect())
@@ -195,9 +209,19 @@ fn body(app: App, order: &Order) -> (SessionKind, Result<Box<dyn Body>, String>)
             });
             (SessionKind::Task, body)
         }
-        Start::Guest { agent, .. } => {
-            let kind = SessionKind::Guest { agent: agent.clone(), sandboxed: false };
-            (kind, Err("other agents are not connected yet".to_owned()))
+        Start::Guest { agent, text } => {
+            let kind = SessionKind::Guest { agent: agent.clone(), sandboxed: order.sandbox };
+            let body = session_guest::entry(&app, agent).map(|entry| {
+                Box::new(GuestBody {
+                    app,
+                    agent: entry,
+                    folder: order.folder.clone(),
+                    first: text.clone().filter(|text| !text.trim().is_empty()),
+                    again: order.again.as_ref().and_then(session_guest::conversation),
+                    sandbox: order.sandbox,
+                }) as Box<dyn Body>
+            });
+            (kind, body)
         }
         Start::Terminal { .. } => (SessionKind::Terminal, Err("terminals are not connected yet".to_owned())),
     }

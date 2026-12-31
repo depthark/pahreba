@@ -5,7 +5,7 @@ attacker cannot leak your data during a run.
 
 > **Under construction. Do not use it with data you care about yet.** An internal review on 2026-12-30
 > found serious bugs, mostly in undo and in cleaning up after commands. They are being fixed. Vatra has
-> not been tested with a real model or with a screen reader.
+> been tried with one small real model (Qwen3.5 4B through llama.cpp) and not with a screen reader.
 
 Vatra works in one folder. It can read, search and edit files and run commands. Every action is
 decided by fixed code, the Guard, not by the model. Commands run in a sandbox without network. Files
@@ -45,6 +45,36 @@ vatra journal verify
 ```
 
 `vatra undo` takes the last change back. `vatra --help` lists the rest.
+
+### Work in the background
+
+A task goes on when you close the terminal. A question waits for you, however long it takes.
+
+```bash
+vatra start "summarize README.md" --name notes
+vatra sessions
+vatra attach notes
+vatra say notes "make it shorter"
+vatra end notes
+```
+
+`vatra attach` without a name shows the session that waits for your decision, or the newest one. With
+`vatra start --worktree` the work is done on a Git branch of its own, in a folder next to the project.
+
+### Other agents
+
+`vatra guest claude "fix the test"` runs another agent in the same list: `claude`, `codex`, `pi`,
+`opencode` or `gemini`, through the [Agent Client Protocol](https://agentclientprotocol.com). Install the
+agent and its adapter yourself. The sandbox shows it only the folder, its own settings and the hosts you
+approve at the start; **the promise above does not hold for it**, because it decides by itself. This was
+tried only with a scripted agent, not yet with a real one.
+
+### The app
+
+`vatra app` opens the same sessions in the browser: a list, approvals, changes and terminals. It listens
+only on this computer. It is part of the program when you build it with [Bun](https://bun.sh) first:
+`bun install && bun run build && cargo install --path crates/vatra-cli`. `vatra pair phone` connects a
+phone through your own encrypted network. No real phone has been tried yet.
 
 ## More
 

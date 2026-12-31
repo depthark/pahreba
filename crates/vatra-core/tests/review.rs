@@ -141,9 +141,11 @@ fn a_path_that_is_too_long_does_not_keep_forbidden_files() {
     let (_dir, ws) = folder(&[("src/kept.rs", "old")]);
     let tools = tools(&ws, |_, root| {
         write(root, ".envrc", "planted");
-        let deeper = "i=0; while [ $i -lt 14 ]; do mkdir $0 && cd -P $0; i=$((i+1)); done; echo x > deep";
+        let deeper = "i=0; while [ $i -lt $1 ]; do mkdir $0 && cd -P $0; i=$((i+1)); done; echo x > deep";
         let name = "d".repeat(100);
-        let made = Command::new("/bin/sh").args(["-c", deeper, &name]).current_dir(root.join("src")).status();
+        // macOS takes 1024 bytes, Linux 4096.
+        let folders = if cfg!(target_os = "macos") { "14" } else { "45" };
+        let made = Command::new("/bin/sh").args(["-c", deeper, &name, folders]).current_dir(root.join("src")).status();
         assert!(made.unwrap().success());
         (0, String::new())
     });

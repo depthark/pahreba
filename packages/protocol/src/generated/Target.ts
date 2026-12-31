@@ -10,6 +10,10 @@ export type Target = { root: Root, path: string,
  */
 shown: string, 
 /**
+ * The name that was asked for, when a link makes it differ from the real one. The Guard judges both.
+ */
+asked?: string | null, 
+/**
  * Number of hard links; 0 when the file does not exist yet.
  */
 links: number, };

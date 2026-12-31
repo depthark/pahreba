@@ -18,7 +18,7 @@ export const test = base.extend<{ problems: string[] }>({
 
 export async function enter(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Token").fill("demo");
+  await page.getByLabel("Code").fill("demo");
   await page.getByRole("button", { name: "Connect" }).click();
   await expect(page.getByText("Connected to demo-computer")).toBeVisible();
 }
