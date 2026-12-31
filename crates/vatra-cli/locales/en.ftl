@@ -169,6 +169,7 @@ journal-none = Journal: none yet
 
 ## Errors
 store-io = Vatra's data folder cannot be used
+store-full = the disk is full. Free some space and try again
 store-damaged = the journal is damaged at entry { $seq }
 store-truncated = the end of the journal is missing
 store-no-task = there is no such task

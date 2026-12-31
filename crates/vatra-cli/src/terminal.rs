@@ -2,8 +2,13 @@
 #![allow(unsafe_code, reason = "terminal control has no safe interface in std")]
 
 use std::{
-    io::IsTerminal,
-    sync::atomic::{AtomicBool, Ordering},
+    io::{self, IsTerminal, Write},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, RecvTimeoutError},
+    },
+    thread,
+    time::{Duration, Instant},
 };
 
 use crate::approval::Keyboard;
@@ -42,6 +47,85 @@ pub fn width() -> usize {
 
 pub fn interrupted() -> bool {
     INTERRUPTED.load(Ordering::SeqCst)
+}
+
+/// After Ctrl-C a write still gets this long, so that a slow reader sees the end.
+const PATIENCE: Duration = Duration::from_millis(500);
+
+/// A stream whose writes a Ctrl-C or `vatra stop` can give up on. Nobody may read a full pipe, and
+/// a write into it never returns: the task could then neither stop nor write down that it did.
+///
+/// A thread writes; `flush` waits for it, so that the order of the two outputs stays and a question
+/// is on the screen before the answer is read. Only an interrupted task gives up on it.
+struct Escapable {
+    chunks: mpsc::Sender<Vec<u8>>,
+    written: mpsc::Receiver<io::Result<()>>,
+    buffer: Vec<u8>,
+    /// A chunk is on its way and nothing has come back.
+    pending: bool,
+    gave_up: bool,
+    interrupted: fn() -> bool,
+}
+
+impl Escapable {
+    fn new(mut stream: Box<dyn Write + Send>, interrupted: fn() -> bool) -> Self {
+        let (chunks, incoming) = mpsc::channel::<Vec<u8>>();
+        let (done, written) = mpsc::channel();
+        thread::spawn(move || {
+            for chunk in incoming {
+                let result = stream.write_all(&chunk).and_then(|()| stream.flush());
+                if done.send(result).is_err() {
+                    break;
+                }
+            }
+        });
+        Self { chunks, written, buffer: Vec::new(), pending: false, gave_up: false, interrupted }
+    }
+
+    /// Waits for the chunk on its way.
+    fn wait(&mut self) -> io::Result<()> {
+        let start = Instant::now();
+        while self.pending {
+            // Once given up, an interrupted task does not wait again for every line.
+            let patience = if self.gave_up { Duration::ZERO } else { PATIENCE };
+            match self.written.recv_timeout(Duration::from_millis(20).min(patience)) {
+                Ok(result) => {
+                    (self.pending, self.gave_up) = (false, false);
+                    return result;
+                }
+                Err(RecvTimeoutError::Disconnected) => return Err(io::ErrorKind::BrokenPipe.into()),
+                Err(RecvTimeoutError::Timeout) if (self.interrupted)() && start.elapsed() >= patience => {
+                    self.gave_up = true;
+                    return Err(io::ErrorKind::TimedOut.into());
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Write for Escapable {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.buffer.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        if self.buffer.is_empty() {
+            return Ok(());
+        }
+        let chunk = std::mem::take(&mut self.buffer);
+        // What cannot follow a stuck chunk is dropped, so that memory does not grow.
+        self.wait()?;
+        self.chunks.send(chunk).map_err(|_| io::Error::from(io::ErrorKind::BrokenPipe))?;
+        self.pending = true;
+        self.wait()
+    }
+}
+
+pub fn escapable(stream: Box<dyn Write + Send>) -> Box<dyn Write + Send> {
+    Box::new(Escapable::new(stream, interrupted))
 }
 
 /// Before a new task, so that an old Ctrl-C does not stop it.
@@ -339,5 +423,53 @@ mod sys {
         // SAFETY: restores the mode read above.
         unsafe { SetConsoleMode(handle, old) };
         secret
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex, atomic::AtomicBool};
+
+    use super::*;
+
+    /// A full pipe: a write returns only after the test lets it.
+    struct Held {
+        release: mpsc::Receiver<()>,
+        written: Arc<Mutex<Vec<u8>>>,
+    }
+
+    impl Write for Held {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            let _ = self.release.recv();
+            self.written.lock().map_err(|_| io::Error::other("poisoned"))?.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    static STOPPED: AtomicBool = AtomicBool::new(false);
+
+    /// Giving up is for an interrupted task only. Without an interrupt a line, such as a question,
+    /// is on the screen when `flush` returns, also right after lines were given up on.
+    #[test]
+    fn only_an_interrupted_task_gives_up_on_a_write() {
+        let (release, held) = mpsc::channel();
+        let written = Arc::new(Mutex::new(Vec::new()));
+        let stream = Held { release: held, written: Arc::clone(&written) };
+        let mut out = Escapable::new(Box::new(stream), || STOPPED.load(Ordering::SeqCst));
+        STOPPED.store(true, Ordering::SeqCst);
+        let mut say = |line: &str| out.write_all(line.as_bytes()).and_then(|()| out.flush());
+        assert!(say("stuck ").is_err());
+        assert!(say("dropped ").is_err());
+        STOPPED.store(false, Ordering::SeqCst);
+        let later = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(100));
+            drop(release);
+        });
+        assert!(say("question").is_ok());
+        assert_eq!(written.lock().map(|bytes| bytes.clone()).unwrap_or_default(), b"stuck question");
+        assert!(later.join().is_ok());
     }
 }

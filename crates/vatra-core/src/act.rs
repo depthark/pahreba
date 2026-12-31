@@ -148,6 +148,7 @@ impl Agent<'_> {
             },
             Ok(snapshot) => {
                 let seq = intent.seq();
+                self.workspace.set_stop(&self.stop);
                 let output = tool.execute(intent, payload, self.workspace);
                 self.workspace.files_changed();
                 if let Some(snapshot) = snapshot {
@@ -173,10 +174,11 @@ impl Agent<'_> {
         match effect {
             Effect::Run { undoable, .. } => {
                 let folder = state.journal.folder();
-                let tree = snapshot::take(root, folder.as_deref(), &mut state.journal.blobs, *undoable)
+                let known = state.journal.last_tree(root);
+                let tree = snapshot::take(root, folder.as_deref(), &mut state.journal.blobs, *undoable, known.as_ref())
                     .map_err(|error| error.to_string())?;
                 let snapshot = Snapshot { intent_seq: seq, workspace: root.to_path_buf(), tree };
-                state.journal.note(chain::SNAPSHOT, &snapshot).map_err(|error| error.to_string())?;
+                state.journal.note_snapshot(&snapshot).map_err(|error| error.to_string())?;
                 if !state.said_ignored && snapshot::has_ignored(&snapshot.tree) {
                     state.said_ignored = true;
                     state.notice(Notice::IgnoredNotSaved);
@@ -191,6 +193,7 @@ impl Agent<'_> {
                     changes,
                     units: Vec::new(),
                     unsure: false,
+                    exact: true,
                 };
                 state.journal.note(chain::CHANGES, &set).map_err(|error| error.to_string())?;
                 Ok(None)
@@ -277,20 +280,16 @@ impl Agent<'_> {
         if !trace.iter().any(|entry| matches!(entry.record, Record::ResultUnknown { .. })) {
             state.log(Record::ResultUnknown { call_id: call.id.clone() })?;
         }
-        let notes = |state: &Task<'_>, kind| state.journal.notes(kind).map_err(|error| error.to_string());
-        let checked = notes(state, chain::CHANGES)?
+        let checked = state
+            .journal
+            .notes(chain::CHANGES)
+            .map_err(|error| error.to_string())?
             .iter()
             .filter_map(|payload| serde_json::from_slice::<ChangeSet>(payload).ok())
             .any(|set| set.intent_seq == seq);
         // The command may have changed forbidden files before Vatra stopped.
-        if !checked {
-            let snapshot = notes(state, chain::SNAPSHOT)?
-                .iter()
-                .filter_map(|payload| serde_json::from_slice::<Snapshot>(payload).ok())
-                .find(|snapshot| snapshot.intent_seq == seq);
-            if let Some(snapshot) = snapshot {
-                look(state, &snapshot)?;
-            }
+        if !checked && let Some(snapshot) = state.journal.snapshot(seq).map_err(|error| error.to_string())? {
+            look(state, &snapshot)?;
         }
         let text = "Vatra stopped while this was running, so its result is unknown. It was not run again.";
         state.notice(Notice::UnknownResult);
@@ -363,13 +362,16 @@ fn check(state: &mut Task<'_>, snapshot: &Snapshot) -> Result<(), Failure> {
     let folder = state.journal.folder();
     let quarantine = folder.as_ref().map(|f| f.join("quarantine").join(snapshot.intent_seq.to_string()));
     let (done, set) = snapshot::settle(folder.as_deref(), snapshot, &state.journal.blobs, quarantine.as_deref());
-    record(state, &set)?;
+    // Said before anything is written down: a full disk must not hide what happened.
     if !done.reverted.is_empty() {
         let kept_in = quarantine.map(|q| q.display().to_string());
         state.notice(Notice::Reverted { files: done.reverted, kept_in });
     }
     if !done.stuck.is_empty() {
         not_reverted(state, &done.stuck);
+    }
+    record(state, &set)?;
+    if !done.stuck.is_empty() {
         return Err("some forbidden changes could not be taken back".to_owned().into());
     }
     Ok(())

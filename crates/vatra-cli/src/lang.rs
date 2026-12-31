@@ -10,6 +10,9 @@ use vatra_models::VaultError;
 
 use crate::safe::safe;
 
+/// How SQLite and the systems name a full disk.
+const FULL_DISK: [&str; 3] = ["database or disk is full", "No space left on device", "not enough space on the disk"];
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, clap::ValueEnum)]
 pub enum Code {
     Sk,
@@ -181,6 +184,7 @@ impl Lang {
 
     pub fn store_error(&self, error: &StoreError) -> String {
         match error {
+            StoreError::Io(detail) if detail.kind() == std::io::ErrorKind::StorageFull => self.t("store-full"),
             StoreError::Io(detail) => self.detail(self.t("store-io"), &detail.to_string()),
             StoreError::Damaged { seq } => self.with("store-damaged", &[("seq", Arg::Number(*seq))]),
             StoreError::Truncated => self.t("store-truncated"),
@@ -306,6 +310,10 @@ impl Lang {
             Failure::OtherFolder { folder } => self.about("failure-other-folder", "folder", folder),
             Failure::NothingToContinue => self.t("failure-nothing-to-continue"),
             Failure::Model { error } => self.model_error(error),
+            // The journal and the system say a full disk in their own words.
+            Failure::Other { detail } if FULL_DISK.iter().any(|words| detail.contains(words)) => {
+                self.detail(self.t("store-full"), detail)
+            }
             // Errors of the journal and the system, which are English.
             Failure::Other { detail } if self.code == Code::En => safe(detail, false),
             Failure::Other { detail } => self.detail(self.t("failure-internal"), detail),
@@ -456,5 +464,16 @@ mod tests {
         assert_eq!(choose(None, env(&[("VATRA_LANG", "cs"), ("LC_ALL", "sk")])), Code::Cs);
         assert_eq!(choose(Some(Code::En), env(&[("VATRA_LANG", "cs")])), Code::En);
         assert_eq!(choose(None, env(&[])), Code::En);
+    }
+
+    #[test]
+    fn a_full_disk_is_called_a_full_disk() {
+        for (code, word) in [(Code::En, "disk is full"), (Code::Sk, "plný"), (Code::Cs, "plný")] {
+            let lang = Lang::new(code);
+            let full = std::io::Error::new(std::io::ErrorKind::StorageFull, "x");
+            assert!(lang.store_error(&StoreError::Io(full)).contains(word), "{code:?}");
+            let journal = "the journal could not be written: database or disk is full".to_owned();
+            assert!(lang.failure(&Failure::from(journal)).contains(word), "{code:?}");
+        }
     }
 }

@@ -16,7 +16,11 @@ use serde_json::Value;
 use vatra_contracts::{Effect, Label, Record};
 use vatra_guard::Permit;
 
-use crate::{blobs::Blobs, chain, locks};
+use crate::{
+    blobs::Blobs,
+    chain, listing, locks,
+    snapshot::{Snapshot, Tree},
+};
 
 /// Put where [`vatra_guard::scan_secrets`] found something.
 pub(crate) const REMOVED: &str = "[secret removed by Vatra]";
@@ -150,6 +154,34 @@ impl Journal {
             None => self.notes.push((kind, payload)),
         }
         Ok(())
+    }
+
+    /// Stores a snapshot, its file list in parts (see [`listing`]).
+    pub(crate) fn note_snapshot(&mut self, snapshot: &Snapshot) -> Result<(), JournalError> {
+        let Some(disk) = &mut self.disk else { return self.note(chain::SNAPSHOT, snapshot) };
+        let (listed, parts) = listing::pack(snapshot).map_err(write_error)?;
+        let payload = serde_json::to_vec(&listed).map_err(write_error)?;
+        chain::append_with(&mut disk.conn, &disk.task, chain::SNAPSHOT, Label::EMPTY, &payload, &parts)
+            .map_err(write_error)?;
+        Ok(())
+    }
+
+    /// The snapshot of this task before the effect `seq`.
+    pub(crate) fn snapshot(&self, seq: u64) -> Result<Option<Snapshot>, JournalError> {
+        for payload in self.notes(chain::SNAPSHOT)? {
+            let listed: listing::Listed = serde_json::from_slice(&payload).map_err(write_error)?;
+            if listed.intent_seq == seq {
+                let conn = self.disk.as_ref().map(|disk| &disk.conn);
+                let unpacked = listing::unpack(conn, listed);
+                return unpacked.map(Some).ok_or_else(|| write_error("a part of a file list is damaged"));
+            }
+        }
+        Ok(None)
+    }
+
+    /// The newest file list of this folder, of any task.
+    pub(crate) fn last_tree(&self, workspace: &Path) -> Option<Tree> {
+        listing::latest(&self.disk.as_ref()?.conn, workspace)
     }
 
     pub(crate) fn notes(&self, kind: &str) -> Result<Vec<Vec<u8>>, JournalError> {

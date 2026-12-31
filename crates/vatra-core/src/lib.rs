@@ -8,6 +8,7 @@ mod chain;
 mod environment;
 mod files;
 pub mod journal;
+mod listing;
 mod locks;
 mod resume;
 #[cfg(test)]

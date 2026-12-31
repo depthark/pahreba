@@ -15,6 +15,7 @@ use crate::{
     lang::{Arg, Lang},
     safe::{safe, safe_json},
     sentences::{Sentences, width_of, wrap},
+    terminal::escapable,
 };
 
 const STILL_WORKING: Duration = Duration::from_secs(30);
@@ -71,6 +72,7 @@ impl Screen {
 
 impl Renderer {
     pub fn new(streams: Streams, lang: Arc<Lang>, level: Level, json: bool) -> Self {
+        let streams = Streams { out: escapable(streams.out), err: escapable(streams.err), ..streams };
         Self {
             streams,
             lang,

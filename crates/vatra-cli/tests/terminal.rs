@@ -1,12 +1,21 @@
 //! What a person sees in a terminal and what their keys do.
 #![cfg(unix)]
+#![allow(unsafe_code, reason = "signals and pipes need libc")]
 #![allow(clippy::unwrap_used, clippy::panic, reason = "a failed step must fail the test")]
 
 mod common;
 
-use std::{fs::File, io::Read, process::Stdio, thread, time::Duration};
+use std::{
+    fs::File,
+    io::{BufRead, BufReader, Read, Write},
+    net::{TcpListener, TcpStream},
+    os::fd::AsRawFd,
+    process::Stdio,
+    thread,
+    time::{Duration, Instant},
+};
 
-use common::{PROMPT, Setup, Terminal, model_saw_the_file, piped, vatra};
+use common::{PATIENCE, PROMPT, Setup, Terminal, model_saw_the_file, piped, vatra};
 use serde_json::json;
 use vatra_evals::fake_server::{FakeServer, Turn};
 
@@ -412,4 +421,102 @@ fn an_empty_journal_is_not_a_row_of_zeros() {
     let setup = Setup::new();
     let result = piped(&setup, &["journal", "verify"], "");
     assert!(!result.out.contains("000000"), "{}", result.out);
+}
+
+/// Nobody reads the output and the pipe is full: one Ctrl-C, or `vatra stop`, still ends the task,
+/// and the journal says so.
+#[test]
+fn one_signal_ends_a_task_whose_output_nobody_reads() {
+    for signal in [libc::SIGINT, libc::SIGTERM] {
+        let setup = Setup::new();
+        let port = endless_answer().to_string();
+        let mut command = vatra(setup.folder.path(), setup.home.path());
+        command.args(["--port", &port, "x"]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+        let mut child = command.spawn().unwrap();
+        wait_until_full(child.stdout.as_ref().unwrap());
+        // SAFETY: a signal to the child started above, which has not been waited for.
+        assert_eq!(unsafe { libc::kill(child.id() as i32, signal) }, 0);
+        let start = Instant::now();
+        let status = loop {
+            if let Some(status) = child.try_wait().unwrap() {
+                break status;
+            }
+            if start.elapsed() > PATIENCE {
+                child.kill().unwrap();
+                child.wait().unwrap();
+                panic!("still running after signal {signal}");
+            }
+            thread::sleep(Duration::from_millis(10));
+        };
+        assert_eq!(status.code(), Some(130), "signal {signal}");
+        let tasks = piped(&setup, &["tasks"], "");
+        assert!(tasks.out.contains("interrupted"), "{}", tasks.out);
+    }
+}
+
+/// A model that is still answering when the signal comes, and never ends. Gives its port.
+fn endless_answer() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            thread::spawn(move || answer_without_end(stream));
+        }
+    });
+    port
+}
+
+/// Ends when the client goes away.
+fn answer_without_end(stream: TcpStream) -> std::io::Result<()> {
+    let mut reader = BufReader::new(stream.try_clone()?);
+    let mut to = stream;
+    let (mut first, mut length) = (String::new(), 0);
+    reader.read_line(&mut first)?;
+    loop {
+        let mut line = String::new();
+        if reader.read_line(&mut line)? == 0 || line.trim().is_empty() {
+            break;
+        }
+        if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+            length = value.trim().parse().unwrap_or(0);
+        }
+    }
+    reader.read_exact(&mut vec![0; length])?;
+    let chat = first.starts_with("POST /v1/chat/completions ");
+    let (kind, body) = if first.starts_with("GET /v1/models") {
+        ("application/json", json!({ "data": [{ "id": "endless", "meta": { "n_ctx": 1_000_000 } }] }).to_string())
+    } else if chat {
+        ("text/event-stream", String::new())
+    } else {
+        ("application/json", json!({ "input_tokens": 10 }).to_string())
+    };
+    write!(to, "HTTP/1.1 200 OK\r\ncontent-type: {kind}\r\nconnection: close\r\n\r\n{body}")?;
+    if !chat {
+        return Ok(());
+    }
+    for number in 0_u64.. {
+        // Every sentence is different, or Vatra would take the model for stuck.
+        let delta = json!({ "choices": [{ "index": 0, "delta": { "content": format!("Sentence {number}. ") } }] });
+        write!(to, "data: {delta}\n\n")?;
+    }
+    Ok(())
+}
+
+/// Waits until a writer is stuck on this pipe: it holds bytes and takes no more.
+fn wait_until_full(pipe: &impl AsRawFd) {
+    let start = Instant::now();
+    let (mut before, mut same_since) = (0, Instant::now());
+    loop {
+        let mut waiting: libc::c_int = 0;
+        // SAFETY: fills one integer for a descriptor that is open.
+        unsafe { libc::ioctl(pipe.as_raw_fd(), libc::FIONREAD as _, &mut waiting) };
+        if waiting != before {
+            (before, same_since) = (waiting, Instant::now());
+        }
+        if waiting >= 8192 && same_since.elapsed() > Duration::from_millis(500) {
+            return;
+        }
+        assert!(start.elapsed() < PATIENCE, "the pipe never filled: {waiting}");
+        thread::sleep(Duration::from_millis(10));
+    }
 }
