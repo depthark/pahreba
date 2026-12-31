@@ -6,8 +6,10 @@
 use std::{
     ffi::OsStr,
     io::Read,
+    iter,
     path::Path,
     process::{Child, Command, Stdio},
+    sync::mpsc,
     thread,
     time::{Duration, Instant},
 };
@@ -19,6 +21,7 @@ use crate::{address::gateway_link, waiting::clean};
 const LIMIT: Duration = Duration::from_secs(20);
 /// Far more than one line of JSON.
 const MAX_ANSWER: u64 = 64 * 1024;
+const SILENCE: Duration = Duration::from_millis(500);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Failure {
@@ -61,16 +64,24 @@ pub fn ask(program: &Path, lang: &str, home: Option<&Path>, path: Option<&OsStr>
 
 pub(crate) fn finish(mut child: Child, limit: Duration) -> Result<(String, bool), Failure> {
     let out = child.stdout.take().ok_or(Failure::NoAnswer)?;
-    let reader = thread::spawn(move || {
-        let mut answer = Vec::new();
-        let _ = out.take(MAX_ANSWER).read_to_end(&mut answer);
-        String::from_utf8_lossy(&answer).into_owned()
+    let (send, pieces) = mpsc::channel();
+    // Not joined: a program that the child left running can hold the output open for as long as it likes.
+    thread::spawn(move || {
+        let mut out = out.take(MAX_ANSWER);
+        let mut piece = [0; 4096];
+        while let Ok(count @ 1..) = out.read(&mut piece) {
+            if send.send(piece[..count].to_vec()).is_err() {
+                return;
+            }
+        }
     });
     let start = Instant::now();
     loop {
         if let Ok(Some(status)) = child.try_wait() {
-            let answer = reader.join().map_err(|_| Failure::NoAnswer)?;
-            return Ok((answer, status.success()));
+            // What the child wrote is in the pipe already, so a short silence means that this is all.
+            let next = || pieces.recv_timeout(SILENCE.min((limit + SILENCE).saturating_sub(start.elapsed()))).ok();
+            let answer: Vec<u8> = iter::from_fn(next).flatten().collect();
+            return Ok((String::from_utf8_lossy(&answer).into_owned(), status.success()));
         }
         if start.elapsed() > limit {
             let _ = child.kill();
@@ -113,6 +124,16 @@ mod tests {
         let child = Command::new("/bin/sleep").arg("30").stdout(Stdio::piped()).spawn().unwrap();
         let start = Instant::now();
         assert_eq!(finish(child, Duration::from_millis(100)), Err(Failure::NoAnswer));
+        assert!(start.elapsed() < Duration::from_secs(10));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_left_running_does_not_hold_the_answer() {
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", "/bin/sleep 20 & echo here"]).stdout(Stdio::piped());
+        let start = Instant::now();
+        assert_eq!(finish(command.spawn().unwrap(), Duration::from_secs(5)), Ok(("here\n".into(), true)));
         assert!(start.elapsed() < Duration::from_secs(10));
     }
 

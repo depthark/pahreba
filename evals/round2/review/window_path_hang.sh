@@ -4,8 +4,8 @@
 set -eu
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 {
-  printf 'use std::{ffi::{OsStr, OsString}, io::Read, path::Path, process::{Child, Command, Stdio}, thread, time::{Duration, Instant}};\n'
-  printf '#[derive(Debug)] pub enum Failure { NoAnswer }\nconst MAX_ANSWER: u64 = 64 * 1024;\n'
+  printf 'use std::{ffi::{OsStr, OsString}, io::Read, iter, path::Path, process::{Child, Command, Stdio}, sync::mpsc, thread, time::{Duration, Instant}};\n'
+  printf '#[derive(Debug)] pub enum Failure { NoAnswer }\nconst MAX_ANSWER: u64 = 64 * 1024;\nconst SILENCE: Duration = Duration::from_millis(500);\n'
   sed -n '/^pub(crate) fn finish/,/^}/p' apps/window/src/link.rs
   sed -n '/^const BARE/p;/^const LIMIT/p;/^pub fn person_path/,/^}/p' apps/window/src/program.rs
   cat <<'RS'
