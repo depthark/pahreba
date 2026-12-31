@@ -57,7 +57,7 @@ every language.
 | 9 | While still at the task question, scroll back and re-read an earlier answer, return | The review position does not jump. Press Enter on the empty line to leave. |
 | 10 | `vatra undo` | You hear that `.envrc` was restored. |
 | 11 | `vatra tasks` | One line per task. Note how long the number at the start takes. |
-| 12 | `vatra slow` and wait; after about 35 seconds press Ctrl-C | "Still working" once, then "Stopped". Nothing else in the silence. |
+| 12 | `vatra -- slow` and wait; after about 35 seconds press Ctrl-C | "Still working" once, then "Stopped". Nothing else in the silence. |
 | 13 | `vatra busy` | An error that says to try again in 3 seconds. |
 | 14 | `echo yes \| vatra outside` (PowerShell: `"yes" \| vatra outside`) | Nothing is read. You hear that nobody can answer and the command to use, with and without the number. |
 | 15 | `vatra approve`, listen, answer `no` | The same block, then "Refused". |
