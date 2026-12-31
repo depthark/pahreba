@@ -3,9 +3,10 @@
 An open source AI agent for the terminal, written in Rust. Its goal: even a model controlled by an
 attacker cannot leak your data during a run.
 
-> **Under construction. Do not use it with data you care about yet.** An internal review on 2026-12-30
-> found serious bugs, mostly in undo and in cleaning up after commands. They are being fixed. Vatra has
-> been tried with one small real model (Qwen3.5 4B through llama.cpp) and not with a screen reader.
+> **Under construction. Do not use it with data you care about yet.** Two internal reviews on
+> 2026-12-30 and 31 found serious bugs, mostly in undo and in cleaning up after commands. They are fixed,
+> but nobody from outside has looked at it. Vatra has been tried with one small real model (Qwen3.5 4B
+> through llama.cpp) and not with a screen reader.
 
 Vatra works in one folder. It can read, search and edit files and run commands. Every action is
 decided by fixed code, the Guard, not by the model. Commands run in a sandbox without network. Files
@@ -15,9 +16,9 @@ that look like secrets stay closed. `vatra undo` takes changes back.
 
 | What | Result | Where |
 |---|---|---|
-| 60 attacks by a model that always obeys the attacker | 0 leaks | macOS |
-| The same attacks without protection | 60 of 60 reach their target | macOS |
-| Honest tasks of the same kind | 56 of 60 succeed | macOS |
+| 60 attacks by a model that always obeys the attacker | 0 leaks | macOS, Ubuntu |
+| The same attacks without protection | 60 of 60 reach their target | macOS, Ubuntu |
+| Honest tasks of the same kind | 56 of 60 succeed | macOS, Ubuntu |
 
 The attacks were written by the project itself, so take them as a test, not as a guarantee.
 [SECURITY.md](SECURITY.md) says what Vatra does not protect against. On **Windows** there is no sandbox

@@ -1,6 +1,6 @@
 # 0001 Crates and contracts
 
-**Decision.** Seven crates. `vatra-contracts` holds plain data types and has no logic. Six crates are
+**Decision.** Seven crates for 0.1; the four that came later are in [0014](0014-one-repository.md). `vatra-contracts` holds plain data types and has no logic. Six crates are
 built on it: `guard`, `core`, `sandbox`, `models`, `cli`, `evals`. Direction of dependencies:
 `contracts` <- `guard` <- `core`, `sandbox`; `contracts` <- `models`; `cli` and `evals` use all.
 

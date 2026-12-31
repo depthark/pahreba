@@ -20,6 +20,14 @@ leak data during a run. Read `docs/crisp/0.1/STATUS.md` for the current state an
 | `vatra-cli` | The `vatra` program, approvals, languages | all but evals (tests may use it) |
 | `vatra-evals` | Attacks, benign twins, fake servers, measurements | all but cli |
 
+| Package | Owns |
+|---|---|
+| `packages/protocol` | TypeScript types, generated from `vatra-contracts`. Never edit them by hand |
+| `packages/client`, `packages/ui` | Connection to the gateway; accessible components |
+| `apps/app` | One interface for browser, phone and window. It asks, Rust decides |
+| `apps/window` | The app in its own window (Tauri), its own Cargo workspace, not in `cargo build` |
+| `apps/site` | Website in English, Slovak and Czech, made from the files of this repository |
+
 ## Rules that must hold
 
 - **Contracts.** `vatra-contracts`, files marked `CONTRACT` and the root `Cargo.toml` are changed only
