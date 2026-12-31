@@ -12,7 +12,7 @@ use std::{
 };
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use portable_pty::{Child, MasterPty, PtySize, native_pty_system};
+use portable_pty::{Child, MasterPty, PtyPair, PtySize, native_pty_system};
 use vatra_contracts::{Exit, Session, SessionEvent, SessionState, session::Input};
 
 use crate::{
@@ -72,15 +72,32 @@ fn size(cols: u16, rows: u16) -> PtySize {
 
 fn start(options: &TerminalOptions, folder: &str, id: &str, token: Option<&str>) -> Result<Pty, String> {
     let why = |error: &dyn std::fmt::Display| error.to_string();
-    let pair = native_pty_system().openpty(size(options.cols, options.rows)).map_err(|e| why(&e))?;
+    // Opening a PTY is not safe to do from two threads at once on macOS (`ttyname` inside).
+    static OPENING: Mutex<()> = Mutex::new(());
+    let opening = lock(&OPENING);
+    let pair = open(size(options.cols, options.rows)).map_err(|e| why(&e))?;
     let reader = pair.master.try_clone_reader().map_err(|e| why(&e))?;
     let writer = pair.master.take_writer().map_err(|e| why(&e))?;
     let child = pair.slave.spawn_command(child::command(options, folder, id, token)).map_err(|e| why(&e))?;
     // Our copy of the program's end would keep the output open after it has gone.
     drop(pair.slave);
+    drop(opening);
     let abandon = Arc::<AtomicBool>::default();
     let output = read(reader, Arc::clone(&abandon));
     Ok(Pty { master: Arc::new(Mutex::new(Some(pair.master))), output, input: write(writer), child, abandon })
+}
+
+/// Opens a PTY, trying again: other programs opening one at the same moment can make it fail.
+fn open(size: PtySize) -> Result<PtyPair, String> {
+    let mut failed = String::new();
+    for attempt in 0..5 {
+        thread::sleep(Duration::from_millis(10 * attempt));
+        match native_pty_system().openpty(size) {
+            Ok(pair) => return Ok(pair),
+            Err(error) => failed = error.to_string(),
+        }
+    }
+    Err(failed)
 }
 
 fn read(mut reader: Box<dyn Read + Send>, abandon: Arc<AtomicBool>) -> Receiver<Vec<u8>> {
