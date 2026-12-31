@@ -99,7 +99,7 @@
   .session { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
   .session > :is(.meta, .banner, p) { flex-shrink: 0; }
   .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; padding: 0.35rem 0.75rem; font-size: 0.8125rem; color: var(--dim); border-bottom: 1px solid var(--line); }
-  .meta .state { color: var(--text); }
+  .meta .state { color: var(--text); white-space: normal; }
   .meta .state-blocked { color: var(--accent); }
   .banner { padding: 0.35rem 0.75rem; font-size: 0.8125rem; font-weight: 600; border-left: 3px solid var(--accent); background: var(--surface); }
   .history { flex: 1 0 auto; height: 0; min-height: min(6rem, 45dvh); overflow: auto; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; }
@@ -179,6 +179,7 @@
   .phone > main { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
   .phone > nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
   .phone .btn, .phone .row, .phone input:not([type="checkbox"], [type="radio"]), .phone select, .phone summary, .phone .check { min-height: 2.75rem; }
+  .phone .btn { max-width: 100%; white-space: normal; }
   /* Four in a row, or two rows when the words are large. Spacing in px, so that it is the words that grow. */
   .phone > nav .btn { flex: 1 1 4.5rem; max-width: 100%; min-height: max(44px, 2rem); white-space: normal; line-height: 1.2; padding: 2px; }
   .phone .answers .btn { flex: 1; }
