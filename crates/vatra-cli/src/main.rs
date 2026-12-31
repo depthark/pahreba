@@ -9,6 +9,7 @@ mod help;
 mod keep_out;
 mod lang;
 mod launch;
+mod prompts;
 mod raw;
 mod render;
 mod safe;
@@ -164,6 +165,7 @@ async fn dispatch(app: &App, task: Option<String>, command: Option<Command>) -> 
             },
             Command::Undo { force } => commands::undo(app, force),
             Command::Tasks => commands::tasks(app),
+            Command::Prompts => prompts::show(app),
             Command::Stop => commands::stop(app),
             Command::Models { exam: true, .. } => commands::exam(app).await,
             Command::Models { key: Some(provider), .. } => commands::set_key(app, &provider),
@@ -193,7 +195,7 @@ async fn run(app: &App, text: &str) -> Exit {
 
 /// The command a single word was probably meant to be. `--` in front of the word sends it as it is.
 fn mistyped(task: &str) -> Option<&'static str> {
-    if task.contains(char::is_whitespace) || env::args_os().any(|arg| arg == "--") {
+    if task.starts_with('/') || task.contains(char::is_whitespace) || env::args_os().any(|arg| arg == "--") {
         return None;
     }
     help::close_command(task)

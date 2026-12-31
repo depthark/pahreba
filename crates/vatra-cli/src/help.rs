@@ -13,7 +13,7 @@ use crate::{
 };
 
 /// Every command with the lines that describe it and its own options.
-const COMMANDS: [(&str, &[&str]); 18] = [
+const COMMANDS: [(&str, &[&str]); 19] = [
     ("start", &["help-start", "help-name", "help-worktree"]),
     ("guest", &["help-guest", "help-guest-host", "help-no-sandbox", "help-name", "help-worktree"]),
     ("terminal", &["help-terminal", "help-name"]),
@@ -27,6 +27,7 @@ const COMMANDS: [(&str, &[&str]); 18] = [
     ("approve", &["help-approve"]),
     ("undo", &["help-undo", "help-force"]),
     ("tasks", &["help-tasks"]),
+    ("prompts", &["help-prompts"]),
     ("stop", &["help-stop"]),
     ("models", &["help-models", "help-exam", "help-key", "help-forget"]),
     ("doctor", &["help-doctor"]),

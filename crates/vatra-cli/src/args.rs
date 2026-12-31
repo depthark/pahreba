@@ -149,6 +149,8 @@ pub enum Command {
     SessionProcess { id: String },
     /// List tasks.
     Tasks,
+    /// List prompts and skills, which are started with /name.
+    Prompts,
     /// Stop all running tasks.
     Stop,
     /// List models, run the exam, save or remove a key.

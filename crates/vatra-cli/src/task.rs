@@ -21,6 +21,7 @@ use crate::{
     App,
     approval::TerminalApprover,
     args::ModelChoice,
+    prompts,
     render::Screen,
     terminal::{self, Tty},
 };
@@ -217,7 +218,13 @@ pub async fn run(app: &App, task: &str) -> Exit {
         Err(message) => return fail(app, &message),
     };
     match new_journal(app) {
-        Ok(journal) => drive(app, ready, journal, Work::Run(task)).await,
+        Ok(journal) => {
+            let (text, problem) = prompts::meant(app, &folder, task.to_owned());
+            if let Some(problem) = problem {
+                app.screen.lock().say(&problem);
+            }
+            drive(app, ready, journal, Work::Run(&text)).await
+        }
         Err(message) => fail(app, &message),
     }
 }

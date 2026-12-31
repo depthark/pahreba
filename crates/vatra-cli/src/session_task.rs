@@ -3,7 +3,7 @@
 use std::{
     cell::RefCell,
     collections::VecDeque,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -23,6 +23,7 @@ use crate::{
     App,
     args::ModelChoice,
     keep_out::Lines,
+    prompts,
     task::{self, Person, Prepared, Work},
 };
 
@@ -57,16 +58,19 @@ impl TaskBody {
             Err(message) => return failed(session.as_ref(), &message),
         };
         session.update(&mut |info| info.model = Some(ready.info.id.clone()));
-        let mail = Mail { session: session.as_ref(), later: RefCell::default() };
         let mut next = self.first.take();
+        let mut task = self.task.take();
+        let this = &self;
+        let mail = Mail { app: &this.app, folder: &this.folder, session: session.as_ref(), later: RefCell::default() };
         let mut last = Exit::Done;
-        if next.is_none() && self.task.is_some() {
-            last = self.turn(&ready, &session, &mail, None).await;
+        if next.is_none() && task.is_some() {
+            last = this.turn(&mut task, &ready, &session, &mail, None).await;
         }
         loop {
             let Some(text) = next.take().or_else(|| mail.wait()) else { return last };
             session.emit(SessionEvent::Said { text: text.clone() });
-            last = self.turn(&ready, &session, &mail, Some(&text)).await;
+            let text = mail.meant(text);
+            last = this.turn(&mut task, &ready, &session, &mail, Some(&text)).await;
             if session.stopping() {
                 return last;
             }
@@ -76,14 +80,15 @@ impl TaskBody {
     /// One piece of work: a message and everything the agent does about it. `None` continues what was
     /// interrupted. The journal is open only during the work, so that `vatra undo` can use it between.
     async fn turn(
-        &mut self,
+        &self,
+        task: &mut Option<String>,
         ready: &Prepared,
         session: &Arc<dyn Session>,
         mail: &Mail<'_>,
         text: Option<&str>,
     ) -> Exit {
         session.emit(SessionEvent::State { state: SessionState::Working });
-        let exit = match self.work(ready, session, mail, text).await {
+        let exit = match self.work(task, ready, session, mail, text).await {
             Ok(exit) => exit,
             Err(message) => failed(session.as_ref(), &message),
         };
@@ -92,25 +97,26 @@ impl TaskBody {
     }
 
     async fn work(
-        &mut self,
+        &self,
+        task: &mut Option<String>,
         ready: &Prepared,
         session: &Arc<dyn Session>,
         mail: &Mail<'_>,
         text: Option<&str>,
     ) -> Result<Exit, String> {
         let store = self.app.store()?;
-        let journal = match &self.task {
+        let journal = match &*task {
             Some(id) => store.open_task(id),
             None => store.new_task(),
         };
         let mut journal = journal.map_err(|error| self.app.lang.store_error(&error))?;
-        let work = match (text, &self.task) {
+        let work = match (text, &*task) {
             (Some(text), Some(_)) => Work::GoOn(text),
             (Some(text), None) => Work::Run(text),
             (None, _) => Work::Resume,
         };
-        self.task = journal.task_id().map(str::to_owned);
-        session.update(&mut |info| info.task.clone_from(&self.task));
+        *task = journal.task_id().map(str::to_owned);
+        session.update(&mut |info| info.task.clone_from(task));
 
         let stop = StopFlag::default();
         let _watch = Watch::start(Arc::clone(session), stop.clone());
@@ -144,11 +150,22 @@ impl Approver for SessionApprover<'_> {
 
 /// Messages of the person. Those for later wait until the work is done.
 struct Mail<'a> {
+    app: &'a App,
+    folder: &'a Path,
     session: &'a dyn Session,
     later: RefCell<VecDeque<String>>,
 }
 
 impl Mail<'_> {
+    /// What a message such as `/review a.rs` stands for.
+    fn meant(&self, text: String) -> String {
+        let (text, problem) = prompts::meant(self.app, self.folder, text);
+        if let Some(problem) = problem {
+            self.session.emit(SessionEvent::Vatra { text: problem, error: false });
+        }
+        text
+    }
+
     /// The next message for new work. `None` when the session ends.
     fn wait(&self) -> Option<String> {
         if let Some(text) = self.later.borrow_mut().pop_front() {
@@ -171,7 +188,7 @@ impl Inbox for Mail<'_> {
             match input {
                 Input::Say { text, when: When::Now } => {
                     self.session.emit(SessionEvent::Said { text: text.clone() });
-                    now.push(text);
+                    now.push(self.meant(text));
                 }
                 Input::Say { text, when: When::Later } => self.later.borrow_mut().push_back(text),
                 Input::Type(_) | Input::Resize { .. } => {}
