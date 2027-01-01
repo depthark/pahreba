@@ -365,7 +365,9 @@ pub fn say(app: &App, name: &str, text: &str, later: bool, wait: bool) -> Exit {
     let sent = if !woke {
         sessions(app).and_then(|folder| {
             pahreba_host::connect(&folder, &info.id, Some(u64::MAX))
-                .and_then(|connection| connection.sender().send(&ToSession::Say { text: text.trim().into(), when }))
+                .and_then(|connection| {
+                    connection.sender().send(&ToSession::Say { text: text.trim().into(), when, tag: None })
+                })
                 .map_err(|error| said(app, &error.to_string()))
         })
     } else if info.kind == SessionKind::Task && info.task.is_some() {

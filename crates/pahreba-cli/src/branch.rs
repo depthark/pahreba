@@ -83,7 +83,7 @@ fn cut(saved: &[Saved], messages: &[String], keep: usize) -> Option<usize> {
     let mut at = 0;
     for message in messages.iter().take(keep + 1) {
         let found = saved.iter().skip(from).position(
-            |saved| matches!(&saved.event, SessionEvent::Said { text } if text == message || text.starts_with('/')),
+            |saved| matches!(&saved.event, SessionEvent::Said { text, .. } if text == message || text.starts_with('/')),
         )?;
         at = from + found;
         from = at + 1;

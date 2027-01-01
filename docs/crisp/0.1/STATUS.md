@@ -2,7 +2,7 @@
 
 Read this first when you continue the work in a new session. Update it after every step.
 
-Updated: 2026-12-31, 08:55
+Updated: 2027-01-01, 01:45
 
 ## Where we are
 
@@ -10,7 +10,7 @@ Updated: 2026-12-31, 08:55
 |---|---|
 | Wave 1: research (6 reports in `research/`) | done |
 | Brief with measurable criteria (`1-brief.md`) | done |
-| Decisions 0001 to 0018 (`docs/decisions/`) | done |
+| Decisions 0001 to 0019 (`docs/decisions/`) | done |
 | Contracts (`pahreba-contracts`, files marked `CONTRACT`) | done |
 | Thin slice: `pahreba "summarize notes.md"` with a blocked injection | done, tests in `pahreba-cli/tests/slice.rs` and `pahreba-evals/tests/slice.rs` |
 | Wave 2: core, guard, sandbox, models, cli, evals | done, merged and connected; see "Measured" |
@@ -66,8 +66,7 @@ every real guest agent, a real phone, and the look of the window.
 | `4-stranger.md` | the README did not say where a model comes from; the app could be opened only 64 times; the app at 200 % text | all high and medium ones fixed |
 
 A third attack, on what was added last (MCP, branches, search, `--wait`, `/name`), is in `5-attacker.md`: one
-serious finding (a session hid a part of what the person approved), five smaller ones, all fixed; one low one
-is left on purpose.
+serious finding (a session hid a part of what the person approved), six smaller ones, all fixed.
 
 The way of the README was then walked with the real model it names: `doctor`, a summary, a bug fixed in the
 background, `undo`. All of it worked.
@@ -89,11 +88,11 @@ with memory, a clean session may no longer fetch any address without asking.
 | Other agents: `pahreba guest NAME`, in the sandbox after one question | works with a scripted agent; `pahreba-cli/tests/guests.rs`. No real agent was started |
 | The app: `pahreba app`, `pair`, `devices` | works; `bun run check`, and `bun run e2e:real` against the real program |
 | Window (`apps/window`, Tauri, its own Cargo workspace) | works on macOS; `bun apps/window/check/real.ts`. Not signed, Linux and Windows not built |
-| Website (`apps/site`) | built and checked with `bun run site:check`; publishing needs the owner |
+| Website (`apps/site`) | published on <https://depthark.github.io/pahreba/> by `.github/workflows/site.yml`; `bun run site:check` |
 | Notes of the project (`AGENTS.md`, decision 0016) | works; `pahreba-core/tests/agent.rs` |
 | Prompts and skills: `pahreba "/name"`, `pahreba prompts` (decision 0017) | works; `pahreba-cli/tests/prompts.rs` |
 | Search, export and branches of a conversation, `--wait` for scripts (`docs/scripts.md`) | works; `pahreba-cli/tests/history.rs`, `scripts.rs`, `pahreba-core/tests/branch.rs` |
-| MCP servers: `pahreba mcp add`, `--mcp NAME` (decision 0018) | works; `pahreba-cli/tests/mcp.rs`, `pahreba-mcp/tests`. By hand on macOS with the reference servers `server-everything` and `server-memory` and Qwen3.5 4B, whose exam result was raised to grade A by hand for this. No keys for servers; refused on Windows; `pahreba approve` does not start them |
+| MCP servers: `pahreba mcp add`, `--mcp NAME` (decision 0018) | works; `pahreba-cli/tests/mcp.rs`, `pahreba-mcp/tests`. By hand on macOS with the reference servers `server-everything` and `server-memory` and Qwen3.5 4B, whose exam result was raised to grade A by hand for this. Keys for servers: `--key`, `pahreba mcp key`; tested with a fake key store, **unverified** with the real one and with a server that needs a key. Refused on Windows; `pahreba approve` does not start them |
 | Sub-agents | not started |
 | Other computers, extensions, schedules, QR code for pairing | not started |
 

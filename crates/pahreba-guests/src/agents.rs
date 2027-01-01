@@ -9,6 +9,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use pahreba_guard::is_key_variable;
 use serde::{Deserialize, Serialize};
 
 /// How to start one agent that speaks ACP on standard input and output.
@@ -25,6 +26,10 @@ pub struct AgentEntry {
     pub hosts: Vec<String>,
     /// Folders with settings and login, relative to the home folder.
     pub settings: Vec<String>,
+    /// Names of variables in which the program gets keys. The keys are in the key store of the
+    /// system, never here.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub keys: Vec<String>,
     /// Variable that moves the settings folder.
     pub settings_variable: Option<String>,
     /// How the person goes on with a conversation in the agent's own program; `{id}` is replaced.
@@ -58,6 +63,9 @@ impl AgentEntry {
         };
         if !self.settings.iter().all(below_home) {
             return Err("a settings folder is a path below the home folder");
+        }
+        if !self.keys.iter().all(|key| is_key_variable(key)) {
+            return Err("a key goes into a variable such as API_TOKEN");
         }
         Ok(())
     }
@@ -197,6 +205,7 @@ pub fn known_agents() -> Vec<AgentEntry> {
             needs: owned(known.needs),
             hosts: owned(known.hosts),
             settings: owned(known.settings),
+            keys: Vec::new(),
             settings_variable: known.settings_variable.map(str::to_owned),
             terminal_resume: owned(known.terminal_resume),
         })

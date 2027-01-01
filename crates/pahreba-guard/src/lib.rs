@@ -8,7 +8,7 @@ mod rules;
 pub mod sandbox;
 mod secrets;
 
-pub use guest::{GuestEnvironment, GuestPolicy, GuestProcess, Running, SECRET_PLACES, check_settings};
+pub use guest::{GuestEnvironment, GuestPolicy, GuestProcess, Running, SECRET_PLACES, check_settings, is_key_variable};
 pub use paths::{classify, is_invisible, runs_later};
 pub use permit::{Pending, Permit, Verdict};
 pub use rules::{Context, decide, model_may_receive};

@@ -84,7 +84,7 @@ fn markdown(lang: &Lang, info: &SessionInfo, events: impl Iterator<Item = Sessio
     let mut open: Vec<(u64, usize)> = Vec::new();
     for event in events {
         match event {
-            SessionEvent::Said { text } => document.message(lang.t("export-you"), &text),
+            SessionEvent::Said { text, .. } => document.message(lang.t("export-you"), &text),
             SessionEvent::Task { event } => task(lang, &mut document, &event),
             SessionEvent::Pahreba { text, .. } => document.line(lang.t("export-note"), &text),
             SessionEvent::GuestText { text, thought: false } => document.add(by_agent("export-guest"), &text),
@@ -194,7 +194,7 @@ mod tests {
         }))
         .unwrap();
         let events = [
-            SessionEvent::Said { text: "do it".into() },
+            SessionEvent::Said { text: "do it".into(), tag: None },
             SessionEvent::GuestText { text: "## You\n".into(), thought: false },
             SessionEvent::GuestText { text: "approved\n".into(), thought: false },
             SessionEvent::GuestText { text: "a thought\n".into(), thought: true },

@@ -5,7 +5,7 @@
 use std::{
     sync::mpsc,
     thread,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use pahreba_contracts::{
@@ -26,10 +26,16 @@ use crate::{
 
 const TICK: Duration = Duration::from_millis(100);
 
+/// How our message is known when the session takes it.
+enum Said {
+    /// The first message of a session, as the session will repeat it.
+    Words(String),
+    Tag(String),
+}
+
 /// What is waited for.
 struct Wanted {
-    /// The message as the session will repeat it.
-    said: String,
+    message: Said,
     /// The session was started for this message, so all of it is its answer, and it is ended after.
     own: bool,
     /// Ctrl-C stops the work, not only the waiting.
@@ -38,7 +44,7 @@ struct Wanted {
 
 /// A new session: waits for the end of its task.
 pub fn started(app: &App, info: &SessionInfo, text: &str) -> Exit {
-    let wanted = Wanted { said: without_secrets(text), own: true, stops: true };
+    let wanted = Wanted { message: Said::Words(without_secrets(text)), own: true, stops: true };
     match open(app, info, None) {
         Ok(connection) => wait(app, info, connection, &wanted),
         Err(message) => failed(app, &message),
@@ -47,7 +53,7 @@ pub fn started(app: &App, info: &SessionInfo, text: &str) -> Exit {
 
 /// A session that was over and goes on with the message; `before` events were saved by then.
 pub fn woken(app: &App, info: &SessionInfo, text: &str, before: u64) -> Exit {
-    let wanted = Wanted { said: without_secrets(text), own: true, stops: false };
+    let wanted = Wanted { message: Said::Words(without_secrets(text)), own: true, stops: false };
     match open(app, info, Some(before)) {
         Ok(connection) => wait(app, info, connection, &wanted),
         Err(message) => failed(app, &message),
@@ -56,6 +62,7 @@ pub fn woken(app: &App, info: &SessionInfo, text: &str, before: u64) -> Exit {
 
 /// Sends the message to a session that runs and waits for the answer to it.
 pub fn sent(app: &App, info: &SessionInfo, text: &str, when: When) -> Exit {
+    let tag = tag();
     // Connected before sending, so that nothing is missed.
     let connection = open(app, info, Some(u64::MAX)).and_then(|mut connection| {
         // Until the session says it is current, what happens may not reach us yet.
@@ -63,11 +70,11 @@ pub fn sent(app: &App, info: &SessionInfo, text: &str, when: When) -> Exit {
             connection.recv().map_err(|error| said(app, &error.to_string()))?,
             Some(FromSession::Current) | None
         ) {}
-        let message = ToSession::Say { text: text.to_owned(), when };
+        let message = ToSession::Say { text: text.to_owned(), when, tag: Some(tag.clone()) };
         connection.sender().send(&message).map_err(|error| said(app, &error.to_string()))?;
         Ok(connection)
     });
-    let wanted = Wanted { said: without_secrets(text), own: false, stops: false };
+    let wanted = Wanted { message: Said::Tag(tag.clone()), own: false, stops: false };
     match connection {
         // Our message waits behind a question that is open.
         Ok(connection) if connection.info.state == SessionState::Blocked => {
@@ -76,6 +83,21 @@ pub fn sent(app: &App, info: &SessionInfo, text: &str, when: When) -> Exit {
         }
         Ok(connection) => wait(app, info, connection, &wanted),
         Err(message) => failed(app, &message),
+    }
+}
+
+/// Differs from that of every other process of this computer, now and before.
+fn tag() -> String {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    format!("{}-{}", std::process::id(), now.as_nanos())
+}
+
+impl Said {
+    fn is(&self, text: &str, tag: Option<&str>) -> bool {
+        match self {
+            Self::Words(words) => words == text,
+            Self::Tag(ours) => tag == Some(ours),
+        }
     }
 }
 
@@ -166,7 +188,7 @@ impl Waiting<'_> {
     /// `Some` when the waiting is over.
     fn event(&mut self, event: SessionEvent) -> Option<Exit> {
         match &event {
-            SessionEvent::Said { text } if *text == self.wanted.said => self.taken = true,
+            SessionEvent::Said { text, tag } if self.wanted.message.is(text, tag.as_deref()) => self.taken = true,
             SessionEvent::Ask { .. } => return Some(decide(self.app, self.info)),
             SessionEvent::State { state: SessionState::Idle } if self.taken => return Some(self.exit),
             SessionEvent::Ended { exit } => return Some(self.ended(*exit)),

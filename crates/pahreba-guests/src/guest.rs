@@ -34,6 +34,10 @@ use crate::{
 };
 
 const MAX_QUEUE: usize = 100;
+
+/// The words, and the tag with which the client knows them again.
+type Message = (String, Option<String>);
+
 const MAX_QUESTIONS: usize = 16;
 /// Lines that are not messages. An agent that only writes those does not speak the protocol.
 const MAX_NONSENSE: usize = 1000;
@@ -192,8 +196,8 @@ struct Run {
     session_id: String,
     ready: bool,
     cancel_sent: bool,
-    now: Vec<String>,
-    later: VecDeque<String>,
+    now: Vec<Message>,
+    later: VecDeque<Message>,
     updates: Updates,
     questions: VecDeque<Permission>,
     /// The number of the question that is with the person.
@@ -272,7 +276,7 @@ impl Run {
         events: SyncSender<Event>,
         process: Process,
     ) -> Self {
-        let now = options.first_message.clone().into_iter().collect();
+        let now = options.first_message.clone().map(|text| (text, None)).into_iter().collect();
         Self {
             session,
             options,
@@ -342,7 +346,7 @@ impl Run {
                 }
             }
             Event::Agent(Read1::Closed) => return Some(End::Closed),
-            Event::Person(Input::Say { text, when }) => self.said(text, when),
+            Event::Person(Input::Say { text, when, tag }) => self.said((text, tag), when),
             // Keys and sizes are for terminals.
             Event::Person(_) => {}
             Event::Answer(number, answer) => self.answered(number, answer),
@@ -408,14 +412,14 @@ impl Run {
         self.send(&json!({ "jsonrpc": "2.0", "id": self.next_id, "method": method, "params": params }));
     }
 
-    fn said(&mut self, text: String, when: When) {
+    fn said(&mut self, message: Message, when: When) {
         if self.now.len() + self.later.len() >= MAX_QUEUE {
             self.report("too many messages wait; this one was not kept");
             return;
         }
         match when {
-            When::Now => self.now.push(text),
-            When::Later => self.later.push_back(text),
+            When::Now => self.now.push(message),
+            When::Later => self.later.push_back(message),
         }
         self.go_on();
     }
@@ -429,26 +433,26 @@ impl Run {
             Some((_, Call::Prompt)) if !self.now.is_empty() && self.questions.is_empty() => self.cancel(),
             Some(_) => {}
             None => {
-                let texts = if self.now.is_empty() {
+                let messages = if self.now.is_empty() {
                     self.later.pop_front().into_iter().collect()
                 } else {
                     std::mem::take(&mut self.now)
                 };
-                if !texts.is_empty() {
-                    self.prompt(texts);
+                if !messages.is_empty() {
+                    self.prompt(messages);
                 }
             }
         }
     }
 
-    fn prompt(&mut self, texts: Vec<String>) {
+    fn prompt(&mut self, messages: Vec<Message>) {
         self.updates.new_turn();
         self.cancel_sent = false;
         self.reports = 0;
-        for text in &texts {
-            self.session.emit(SessionEvent::Said { text: text.clone() });
+        let prompt: Vec<_> = messages.iter().map(|(text, _)| json!({ "type": "text", "text": text })).collect();
+        for (text, tag) in messages {
+            self.session.emit(SessionEvent::Said { text, tag });
         }
-        let prompt: Vec<_> = texts.iter().map(|text| json!({ "type": "text", "text": text })).collect();
         self.set_state(SessionState::Working);
         let params = json!({ "sessionId": self.session_id, "prompt": prompt });
         self.request(Call::Prompt, "session/prompt", params);

@@ -74,6 +74,7 @@ pub struct SessionInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "from", rename_all = "snake_case")]
+#[allow(clippy::large_enum_variant, reason = "a few questions exist at a time, and nearly all are of the large kind")]
 pub enum Question {
     /// Built by the Guard from the effect.
     Guard { request: ApprovalRequest, preview: Preview },
@@ -104,6 +105,10 @@ pub enum SessionEvent {
     /// A message of the person.
     Said {
         text: String,
+        /// The tag of the `Say` it came with.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        tag: Option<String>,
     },
     /// From Pahreba's own agent.
     Task {
@@ -162,6 +167,9 @@ pub enum When {
     Later,
 }
 
+/// The longest tag of a message.
+pub const MAX_TAG: usize = 64;
+
 /// From a client to a session.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -175,6 +183,11 @@ pub enum ToSession {
     Say {
         text: String,
         when: When,
+        /// Repeated in `Said`, so that a client knows its own message from another with the same words.
+        /// At most [`MAX_TAG`] bytes.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        tag: Option<String>,
     },
     /// Only for the question that is open. The first answer counts.
     Answer {
@@ -237,7 +250,7 @@ pub enum FromSession {
 /// What a session receives from its clients.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Input {
-    Say { text: String, when: When },
+    Say { text: String, when: When, tag: Option<String> },
     Type(Vec<u8>),
     Resize { cols: u16, rows: u16 },
 }
@@ -272,7 +285,7 @@ mod tests {
 
     #[test]
     fn messages_are_plain_json_with_a_type() {
-        let text = serde_json::to_string(&ToSession::Say { text: "hi".into(), when: When::Now }).unwrap();
+        let text = serde_json::to_string(&ToSession::Say { text: "hi".into(), when: When::Now, tag: None }).unwrap();
         assert_eq!(text, r#"{"type":"say","text":"hi","when":"now"}"#);
         let ask = SessionEvent::Ask { ask: 1, question: Question::Guest { title: "t".into(), detail: "d".into() } };
         let text = serde_json::to_string(&FromSession::Event { seq: Some(1), at_ms: 2, event: Box::new(ask) }).unwrap();

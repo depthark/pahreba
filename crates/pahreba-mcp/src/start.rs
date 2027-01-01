@@ -18,6 +18,8 @@ pub struct Launch<'a> {
     pub project: &'a Path,
     /// Variables for the server. None of them may hold a secret.
     pub env: Vec<(String, String)>,
+    /// Keys from the key store, with the names of their variables. The person is told the names.
+    pub keys: Vec<(String, String)>,
     pub timings: Timings,
 }
 
@@ -56,7 +58,21 @@ impl Server {
     /// # Errors
     /// [`StartError::Server`]; the server is stopped then.
     pub fn connect(name: &str, running: Running, timings: Timings, stop: &StopFlag) -> Result<Self, StartError> {
-        let mut client = Client::new(running).map_err(StartError::Server)?;
+        Self::connect_with(name, running, Vec::new(), timings, stop)
+    }
+
+    /// Like [`Self::connect`]. The `keys` are cut out of everything the server says.
+    ///
+    /// # Errors
+    /// As [`Self::connect`].
+    pub fn connect_with(
+        name: &str,
+        running: Running,
+        keys: Vec<String>,
+        timings: Timings,
+        stop: &StopFlag,
+    ) -> Result<Self, StartError> {
+        let mut client = Client::new(running, keys).map_err(StartError::Server)?;
         let listed = client.open(timings.start, stop).map_err(StartError::Server)?;
         let client = Rc::new(RefCell::new(client));
         Ok(Self { name: name.to_owned(), client, listed, call_limit: timings.call, _folders: None })
@@ -86,7 +102,7 @@ pub fn start(
     sandbox: &dyn Sandbox,
     stop: &StopFlag,
 ) -> Result<Server, StartError> {
-    let Launch { entry, project, env, timings } = launch;
+    let Launch { entry, project, env, keys, timings } = launch;
     // Before the question: a yes that cannot be followed is not asked for.
     sandbox.probe().map_err(StartError::NoSandbox)?;
     let temporary = || Scratch::new().map_err(StartError::Failed);
@@ -104,6 +120,7 @@ pub fn start(
         folder: workspace.resolve(".").map_err(StartError::Failed)?,
         settings: entry.settings.clone(),
         hosts: entry.hosts.clone(),
+        keys: keys.iter().map(|(name, _)| name.clone()).collect(),
     };
     let command: Vec<&str> =
         std::iter::once(entry.program.as_str()).chain(entry.args.iter().map(String::as_str)).collect();
@@ -126,11 +143,14 @@ pub fn start(
         scratch: scratch.path().to_path_buf(),
         args: entry.args.clone(),
         read_only: tools.read_only,
-        env: env.into_iter().chain([("PATH".to_owned(), path)]).collect(),
+        env: env.into_iter().chain(keys.iter().cloned()).chain([("PATH".to_owned(), path)]).collect(),
     };
     let policy = permit.guest_policy(&environment).ok_or(StartError::Denied(DenyReason::UnknownTool))?;
     let running = sandbox.spawn(&policy).map_err(StartError::Sandbox)?;
-    let server = Server::connect(&entry.name, running, timings, stop)?;
+    let server = {
+        let keys = keys.into_iter().map(|(_, key)| key).collect();
+        Server::connect_with(&entry.name, running, keys, timings, stop)?
+    };
     Ok(Server { _folders: Some((folder, scratch)), ..server })
 }
 

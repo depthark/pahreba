@@ -6,8 +6,7 @@ start earlier: on 2026-12-30 the owner asked to go on with the next releases at 
 
 Built so far on 2026-12-31: from 0.2 and 0.3 sessions, worktrees, terminals, guest agents, prompts and skills,
 MCP servers, search, export, branches and `--wait` for scripts; from 0.4 and 0.5 the app in the browser, the
-window for macOS, the website and pairing of devices. Still missing from 0.2 and 0.3: sub-agents, and keys for
-MCP servers that need one. None of it is released: the gates below are open.
+window for macOS, the website and pairing of devices. Still missing from 0.2 and 0.3: sub-agents. None of it is released: the gates below are open.
 
 | Release | What a person gets | Gate |
 |---|---|---|

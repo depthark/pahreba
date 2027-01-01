@@ -167,7 +167,7 @@ fn each_right_refuses_what_it_may_not_do() {
     reader.attach("s1", None);
     assert_eq!(reader.question("s1"), ask);
     let refused = [
-        ToSession::Say { text: "no".into(), when: pahreba_contracts::session::When::Now },
+        ToSession::Say { text: "no".into(), when: pahreba_contracts::session::When::Now, tag: None },
         ToSession::Type { data: "bm8=".into() },
         ToSession::Resize { cols: 1, rows: 1 },
         ToSession::Rename { name: "no".into() },

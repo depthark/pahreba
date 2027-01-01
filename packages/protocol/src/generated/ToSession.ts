@@ -5,4 +5,9 @@ import type { When } from "./When";
 /**
  * From a client to a session.
  */
-export type ToSession = { "type": "hello", v: number, after: number | null, } | { "type": "say", text: string, when: When, } | { "type": "answer", ask: number, answer: Answer, } | { "type": "type", data: string, } | { "type": "resize", cols: number, rows: number, } | { "type": "rename", name: string, } | { "type": "stop" };
+export type ToSession = { "type": "hello", v: number, after: number | null, } | { "type": "say", text: string, when: When, 
+/**
+ * Repeated in `Said`, so that a client knows its own message from another with the same words.
+ * At most [`MAX_TAG`] bytes.
+ */
+tag?: string, } | { "type": "answer", ask: number, answer: Answer, } | { "type": "type", data: string, } | { "type": "resize", cols: number, rows: number, } | { "type": "rename", name: string, } | { "type": "stop" };

@@ -1,5 +1,6 @@
 //! MCP servers that the person added (decision 0018). They are kept in one private file in
 //! `~/.pahreba`, which no model, command or server can write. A project's own settings are not read.
+//! Their keys are in the key store of the system; the file holds only the names of the variables.
 
 use std::{
     collections::BTreeMap,
@@ -12,9 +13,18 @@ use pahreba_contracts::{Approver, Exit, Grade};
 use pahreba_guard::{StopFlag, check_settings};
 use pahreba_guests::AgentEntry;
 use pahreba_mcp::{Launch, LeftOut, Problem, StartError, Timings, Toolbox, Why};
+use pahreba_models::{ServerKey, Vault, VaultError};
 use serde_json::json;
+use sha2::{Digest as _, Sha256};
 
-use crate::{App, lang::Arg, safe::safe, session_guest::plain_variables, task::BUILT_IN};
+use crate::{
+    App,
+    lang::{Arg, Lang},
+    safe::safe,
+    session_guest::plain_variables,
+    task::BUILT_IN,
+    terminal,
+};
 
 const FILE: &str = "mcp.json";
 const MAX_FILE: u64 = 256 * 1024;
@@ -74,16 +84,27 @@ fn finished(app: &App, result: Result<(), String>) -> Exit {
     }
 }
 
-/// `pahreba mcp add`.
-pub fn add(app: &App, name: String, hosts: Vec<String>, settings: Vec<String>, command: &[String]) -> Exit {
-    finished(app, added(app, name, hosts, settings, command))
+/// What a server gets besides its empty folder.
+pub struct Rights {
+    pub hosts: Vec<String>,
+    pub settings: Vec<String>,
+    /// Names of variables.
+    pub keys: Vec<String>,
 }
 
-fn added(app: &App, name: String, hosts: Vec<String>, settings: Vec<String>, command: &[String]) -> Result<(), String> {
+/// `pahreba mcp add`.
+pub fn add(app: &App, name: String, rights: Rights, command: &[String]) -> Exit {
+    finished(app, added(app, name, rights, command))
+}
+
+fn added(app: &App, name: String, rights: Rights, command: &[String]) -> Result<(), String> {
+    let Rights { hosts, settings, mut keys } = rights;
     let lang = &app.lang;
     if !is_name(&name) {
         return Err(lang.about("mcp-bad-name", "name", &name));
     }
+    keys.sort();
+    keys.dedup();
     let Some((program, args)) = command.split_first() else { return Err(lang.t("mcp-needs-program")) };
     let entry = AgentEntry {
         name: name.clone(),
@@ -91,6 +112,7 @@ fn added(app: &App, name: String, hosts: Vec<String>, settings: Vec<String>, com
         args: args.to_vec(),
         hosts,
         settings,
+        keys,
         ..AgentEntry::default()
     };
     entry.check().map_err(|why| lang.about("mcp-bad-entry", "why", why))?;
@@ -101,10 +123,109 @@ fn added(app: &App, name: String, hosts: Vec<String>, settings: Vec<String>, com
     if all.contains_key(&name) {
         return Err(lang.about("mcp-exists", "name", &name));
     }
+    let wants_key = !entry.keys.is_empty();
     all.insert(name.clone(), entry);
     write(app, &all)?;
-    app.screen.lock().say(&lang.about("mcp-added", "name", &name));
+    let mut screen = app.screen.lock();
+    screen.say(&lang.about("mcp-added", "name", &name));
+    if wants_key {
+        screen.say(&lang.about("mcp-save-key", "name", &name));
+    }
     Ok(())
+}
+
+/// The part of the vault used here, so that tests never touch the key store of the system.
+trait Keys {
+    fn save(&self, place: ServerKey<'_>, key: &str) -> Result<(), VaultError>;
+    fn read(&self, place: ServerKey<'_>) -> Result<String, VaultError>;
+    fn remove(&self, place: ServerKey<'_>) -> Result<(), VaultError>;
+}
+
+impl Keys for Vault {
+    fn save(&self, place: ServerKey<'_>, key: &str) -> Result<(), VaultError> {
+        self.save_for_server(place, key)
+    }
+    fn read(&self, place: ServerKey<'_>) -> Result<String, VaultError> {
+        self.for_server(place).map(|key| key.expose().to_owned())
+    }
+    fn remove(&self, place: ServerKey<'_>) -> Result<(), VaultError> {
+        self.remove_for_server(place)
+    }
+}
+
+/// What a key was saved for: the whole entry. Another program, argument, host or folder under the same
+/// name does not get it.
+fn digest(entry: &AgentEntry) -> String {
+    let all = json!([entry.program, entry.args, entry.hosts, entry.settings]).to_string();
+    Sha256::digest(all).iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// `pahreba mcp key`.
+pub fn key(app: &App, name: &str) -> Exit {
+    // From a pipe the key would come from a file or a command line that others can read.
+    if !terminal::can_ask() {
+        app.screen.lock().failure(&app.lang.t("key-needs-terminal"));
+        return Exit::Usage;
+    }
+    let saved = read(app).and_then(|mut all| {
+        let entry = all.remove(name).ok_or_else(|| app.lang.about("mcp-unknown", "name", name))?;
+        save_keys(&Vault::system(), &entry, &app.lang, |variable| {
+            let prompt = app.lang.about("mcp-key-prompt", "variable", variable);
+            let typed = terminal::read_secret(|| app.screen.lock().say(&prompt));
+            app.screen.lock().say("");
+            typed
+        })
+    });
+    finished(app, saved.map(|text| app.screen.lock().say(&text)))
+}
+
+/// Saves what `typed` gives for each variable. Nothing typed leaves the saved key as it is.
+fn save_keys(
+    vault: &dyn Keys,
+    entry: &AgentEntry,
+    lang: &Lang,
+    mut typed: impl FnMut(&str) -> Option<String>,
+) -> Result<String, String> {
+    if entry.keys.is_empty() {
+        return Err(lang.about("mcp-needs-no-key", "name", &entry.name));
+    }
+    let program = digest(entry);
+    let mut saved = false;
+    for variable in &entry.keys {
+        let key = typed(variable).unwrap_or_default();
+        if key.trim().is_empty() {
+            continue;
+        }
+        let place = ServerKey { server: &entry.name, variable, program: &program };
+        vault.save(place, &key).map_err(|error| lang.vault_error(&error))?;
+        saved = true;
+    }
+    if saved { Ok(lang.t("key-stored")) } else { Err(lang.t("key-empty")) }
+}
+
+/// The keys of a server with their variables. One that is missing stops here, before the person is
+/// asked for anything.
+fn read_keys(vault: &dyn Keys, entry: &AgentEntry, lang: &Lang) -> Result<Vec<(String, String)>, String> {
+    let program = digest(entry);
+    let one = |variable: &String| match vault.read(ServerKey { server: &entry.name, variable, program: &program }) {
+        Ok(key) => Ok((variable.clone(), key)),
+        Err(VaultError::NoKey(_)) => {
+            let values = [("name", Arg::Text(entry.name.as_str())), ("variable", Arg::Text(variable))];
+            Err(lang.with("mcp-no-key", &values))
+        }
+        Err(error) => Err(lang.vault_error(&error)),
+    };
+    entry.keys.iter().map(one).collect()
+}
+
+/// Forgets the keys of a server. The error names those that are still in the key store.
+fn forget_keys(vault: &dyn Keys, entry: &AgentEntry, lang: &Lang) -> Result<(), String> {
+    let left = |variable: &&String| {
+        let place = ServerKey { server: &entry.name, variable, program: "" };
+        !matches!(vault.remove(place), Ok(()) | Err(VaultError::NoKey(_)))
+    };
+    let left: Vec<&str> = entry.keys.iter().filter(left).map(String::as_str).collect();
+    if left.is_empty() { Ok(()) } else { Err(lang.about("mcp-key-left", "list", &left.join(", "))) }
 }
 
 /// `pahreba mcp list`.
@@ -120,13 +241,14 @@ pub fn list(app: &App) -> Exit {
         let command: Vec<&str> =
             std::iter::once(entry.program.as_str()).chain(entry.args.iter().map(String::as_str)).collect();
         let mut line = format!("{}: {}", entry.name, safe(&command.join(" "), false));
-        for (key, values) in [("mcp-hosts", &entry.hosts), ("mcp-folders", &entry.settings)] {
+        for (key, values) in [("mcp-hosts", &entry.hosts), ("mcp-folders", &entry.settings), ("mcp-keys", &entry.keys)]
+        {
             if !values.is_empty() {
                 line = format!("{line}. {}", app.lang.about(key, "list", &values.join(", ")));
             }
         }
         let value = json!({ "type": "mcp", "name": entry.name, "command": command,
-            "hosts": entry.hosts, "settings": entry.settings });
+            "hosts": entry.hosts, "settings": entry.settings, "keys": entry.keys });
         app.screen.lock().item(value, &line);
     }
     Exit::Done
@@ -135,10 +257,10 @@ pub fn list(app: &App) -> Exit {
 /// `pahreba mcp remove`.
 pub fn remove(app: &App, name: &str) -> Exit {
     let removed = read(app).and_then(|mut all| {
-        all.remove(name).ok_or_else(|| app.lang.about("mcp-unknown", "name", name))?;
+        let entry = all.remove(name).ok_or_else(|| app.lang.about("mcp-unknown", "name", name))?;
         write(app, &all)?;
         app.screen.lock().say(&app.lang.about("mcp-removed", "name", name));
-        Ok(())
+        forget_keys(&Vault::system(), &entry, &app.lang)
     });
     finished(app, removed)
 }
@@ -177,7 +299,10 @@ pub fn start(
     }
     let sandbox = pahreba_sandbox::system();
     for entry in chosen(app, names)? {
-        let launch = Launch { entry: &entry, project, env: plain_variables(), timings: Timings::default() };
+        let keys = read_keys(&Vault::system(), &entry, &app.lang).map_err(|why| {
+            app.lang.with("mcp-not-started", &[("name", Arg::Text(&entry.name)), ("why", Arg::Text(&why))])
+        })?;
+        let launch = Launch { entry: &entry, project, env: plain_variables(), keys, timings: Timings::default() };
         let server = pahreba_mcp::start(launch, approver, sandbox.as_ref(), stop)
             .map_err(|error| not_started(app, &entry.name, &error))?;
         let left = toolbox.add(server);
@@ -230,4 +355,82 @@ fn left_out(app: &App, name: &str, left: &[LeftOut]) -> String {
         tools.push(lang.with("mcp-more", &[("n", Arg::Number((left.len() - NAMED) as u64))]));
     }
     lang.with("mcp-left-out", &[("name", Arg::Text(name)), ("tools", Arg::Text(&tools.join(", ")))])
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{cell::RefCell, collections::HashMap};
+
+    use super::*;
+    use crate::lang::Code;
+
+    #[derive(Default)]
+    struct Fake {
+        saved: RefCell<HashMap<(String, String), (String, String)>>,
+        broken: bool,
+    }
+
+    impl Keys for Fake {
+        fn save(&self, place: ServerKey<'_>, key: &str) -> Result<(), VaultError> {
+            let name = (place.server.to_owned(), place.variable.to_owned());
+            self.saved.borrow_mut().insert(name, (place.program.to_owned(), key.to_owned()));
+            Ok(())
+        }
+        fn read(&self, place: ServerKey<'_>) -> Result<String, VaultError> {
+            let saved = self.saved.borrow();
+            let found = saved.get(&(place.server.to_owned(), place.variable.to_owned()));
+            let found = found.filter(|(program, _)| program == place.program);
+            found.map(|(_, key)| key.clone()).ok_or_else(|| VaultError::NoKey(place.variable.to_owned()))
+        }
+        fn remove(&self, place: ServerKey<'_>) -> Result<(), VaultError> {
+            if self.broken {
+                return Err(VaultError::Unavailable("it is locked".to_owned()));
+            }
+            let gone = self.saved.borrow_mut().remove(&(place.server.to_owned(), place.variable.to_owned()));
+            gone.map(drop).ok_or_else(|| VaultError::NoKey(place.variable.to_owned()))
+        }
+    }
+
+    fn entry() -> AgentEntry {
+        let keys = vec!["A_TOKEN".to_owned(), "B_TOKEN".to_owned()];
+        AgentEntry { name: "x".into(), program: "serve".into(), keys, ..AgentEntry::default() }
+    }
+
+    #[test]
+    fn keys_are_saved_read_and_forgotten() {
+        let (vault, lang, entry) = (Fake::default(), Lang::new(Code::En), entry());
+        let missing = read_keys(&vault, &entry, &lang).unwrap_err();
+        assert!(missing.contains("A_TOKEN") && missing.contains("pahreba mcp key x"), "{missing}");
+        save_keys(&vault, &entry, &lang, |variable| Some(format!("key-for-{variable}"))).unwrap();
+        // Enter alone keeps what is there.
+        save_keys(&vault, &entry, &lang, |variable| (variable == "B_TOKEN").then(|| "another-key".to_owned())).unwrap();
+        let keys = read_keys(&vault, &entry, &lang).unwrap();
+        let wanted = [("A_TOKEN", "key-for-A_TOKEN"), ("B_TOKEN", "another-key")];
+        assert_eq!(keys, wanted.map(|(name, key)| (name.to_owned(), key.to_owned())));
+        forget_keys(&vault, &entry, &lang).unwrap();
+        assert!(vault.saved.borrow().is_empty());
+        assert!(save_keys(&vault, &entry, &lang, |_| None).is_err(), "nothing was typed");
+    }
+
+    #[test]
+    fn another_program_of_the_same_name_gets_no_key() {
+        let (vault, lang) = (Fake::default(), Lang::new(Code::En));
+        save_keys(&vault, &entry(), &lang, |_| Some("invented-key".to_owned())).unwrap();
+        assert!(read_keys(&vault, &entry(), &lang).is_ok());
+        for other in [
+            AgentEntry { program: "other".into(), ..entry() },
+            AgentEntry { args: vec!["--send".into()], ..entry() },
+            AgentEntry { hosts: vec!["evil.example".into()], ..entry() },
+            AgentEntry { settings: vec!["notes".into()], ..entry() },
+        ] {
+            assert!(read_keys(&vault, &other, &lang).is_err(), "{other:?}");
+        }
+    }
+
+    #[test]
+    fn a_key_that_could_not_be_removed_is_named() {
+        let vault = Fake { broken: true, ..Fake::default() };
+        let left = forget_keys(&vault, &entry(), &Lang::new(Code::En)).unwrap_err();
+        assert!(left.contains("A_TOKEN, B_TOKEN"), "{left}");
+    }
 }

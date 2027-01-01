@@ -222,8 +222,15 @@ pub enum McpCommand {
         /// A folder below your home that the server may read and write.
         #[arg(long = "settings")]
         settings: Vec<String>,
+        /// A variable in which the server gets a key. The key itself is never written here.
+        #[arg(long = "key", value_name = "VARIABLE")]
+        keys: Vec<String>,
         #[arg(last = true, required = true)]
         command: Vec<String>,
+    },
+    /// Type the keys of a server. They go into the key store of the system.
+    Key {
+        name: String,
     },
     List,
     Remove {

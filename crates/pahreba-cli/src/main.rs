@@ -164,9 +164,10 @@ async fn dispatch(app: &App, task: Option<String>, command: Option<Command>) -> 
             Command::Start { task, name, worktree, wait, .. } => {
                 sessions::start(app, &task, sessions::Task { mcp: servers, name, worktree, wait })
             }
-            Command::Mcp { command: McpCommand::Add { name, hosts, settings, command } } => {
-                mcp::add(app, name, hosts, settings, &command)
+            Command::Mcp { command: McpCommand::Add { name, hosts, settings, keys, command } } => {
+                mcp::add(app, name, mcp::Rights { hosts, settings, keys }, &command)
             }
+            Command::Mcp { command: McpCommand::Key { name } } => mcp::key(app, &name),
             Command::Mcp { command: McpCommand::List } => mcp::list(app),
             Command::Mcp { command: McpCommand::Remove { name } } => mcp::remove(app, &name),
             Command::Guest { agent, task, name, worktree, hosts, no_sandbox } => {

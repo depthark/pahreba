@@ -184,7 +184,6 @@ fn the_text_of_the_model_changes_no_exit_code_and_a_repeated_message_gets_its_ow
 }
 
 #[test]
-#[ignore = "finding 7"]
 fn finding7_two_who_wait_with_the_same_words_each_get_their_own_answer() {
     let setup = Setup::new();
     let turns = vec![Turn::Late(4000, "first\n"), Turn::Late(500, "A\n"), Turn::Late(500, "B\n")];

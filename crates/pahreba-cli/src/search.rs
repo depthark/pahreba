@@ -82,7 +82,7 @@ fn words<'a>(lang: &Lang, info: &'a SessionInfo, event: &SessionEvent) -> Option
         _ => "",
     };
     Some(match event {
-        SessionEvent::Said { text } => (Who::You, text.clone()),
+        SessionEvent::Said { text, .. } => (Who::You, text.clone()),
         SessionEvent::Task { event: UiEvent::Text { text } } => (Who::Pahreba, text.clone()),
         SessionEvent::Task { event: UiEvent::ToolStarted { effect } } => (Who::Pahreba, effect_line(lang, effect)),
         SessionEvent::Pahreba { text, .. } => (Who::Pahreba, text.clone()),

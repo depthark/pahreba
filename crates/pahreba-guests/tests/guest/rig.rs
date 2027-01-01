@@ -87,7 +87,7 @@ impl Fake {
     }
 
     pub fn input(&self, text: &str, when: When) {
-        self.change(|state| state.inputs.push_back(Input::Say { text: text.to_owned(), when }));
+        self.change(|state| state.inputs.push_back(Input::Say { text: text.to_owned(), when, tag: None }));
     }
 
     pub fn answer(&self, answer: Answer) {
@@ -161,7 +161,7 @@ impl Fake {
 
     pub fn wait_said(&self, said: &str) {
         self.wait(said, |state| {
-            state.events.iter().any(|event| matches!(event, SessionEvent::Said { text } if text == said))
+            state.events.iter().any(|event| matches!(event, SessionEvent::Said { text, .. } if text == said))
         });
     }
 

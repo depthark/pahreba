@@ -162,6 +162,7 @@ export const sk: Messages = {
   "ask.do.start_mcp": "Spustiť server",
   "ask.guest.may": "V tomto priečinku rozhoduje sám a sľub Pahreby preň neplatí. Smie čítať a meniť priečinok {folder} a svoje nastavenia: {settings}.",
   "ask.mcp.may": "Program niekoho iného, ktorý drží sandbox. Váš projekt nevidí. Pred každým volaním sa vás Pahreba opýta. Smie čítať a meniť tieto priečinky: {settings}.",
+  "ask.mcp.keys": "Dostane tieto vaše kľúče a môže ich použiť, ako chce: {keys}.",
   "ask.guest.closed": "Nemá sieť.",
   "ask.guest.hosts": "Čo prečíta, môže odísť na: {hosts}.",
   "ask.guest.none": "žiadne",

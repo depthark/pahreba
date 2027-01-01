@@ -7,7 +7,7 @@ use pahreba_contracts::{
 use url::Url;
 
 use crate::{
-    guest::check_settings,
+    guest::{check_settings, is_key_variable},
     paths::{classify, stricter},
     permit::{Pending, Permit, Verdict},
 };
@@ -69,7 +69,10 @@ fn rule(context: &Context<'_>, effect: &Effect) -> Rule {
             if from_user || !context.label.is_tainted() { Rule::Allow } else { Rule::Ask(Reason::AddressNotFromUser) }
         }
         Effect::Send { .. } => Rule::Ask(Reason::SendsData),
-        Effect::StartGuest { agent, program, folder, settings, hosts } => {
+        Effect::StartGuest { keys, .. } if !keys.iter().all(|key| is_key_variable(key)) => {
+            Rule::Deny(DenyReason::BadTarget)
+        }
+        Effect::StartGuest { agent, program, folder, settings, hosts, .. } => {
             start_guest(agent, program, folder, settings, hosts)
         }
         Effect::Unknown { .. } => Rule::Deny(DenyReason::UnknownTool),

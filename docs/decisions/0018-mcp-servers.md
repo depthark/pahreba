@@ -19,7 +19,17 @@ is decided by the sandbox and the person, not by what it says about itself.
 
 **The price.** Its descriptions are read by the model from the start, so the conversation counts as tainted
 from the first step: commands get no network and new web addresses need approval. A model without grade A may
-not call these tools at all, as for everything that cannot be undone. A server cannot be given a key in a
-variable; one that needs a login reads it from a folder named with `--settings`.
+not call these tools at all, as for everything that cannot be undone.
 
-**Change it when** people need servers over HTTP, or keys for them from the vault.
+**Keys (added on 2027-01-01).** `pahreba mcp add NAME --key VARIABLE` keeps only the name of the variable in
+`mcp.json`. `pahreba mcp key NAME` asks for the key without showing it and puts it into the key store of the
+system, as decision 0011 says for cloud models.
+
+- The question before the start names every key the server gets. A missing key ends the task before any question.
+- A key is saved for the whole entry: program, arguments, hosts and folders. Another entry of the same name does
+  not get it.
+- Variables that decide which program or library runs, or where the network goes, are refused.
+- The key is cut out of everything the server says, so that an error message does not carry it to the model. A
+  server that wants to give it away can write it in another form; only its hosts hold it then.
+
+**Change it when** people need servers over HTTP.

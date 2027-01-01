@@ -160,6 +160,7 @@ export const en = {
   "ask.do.start_mcp": "Start the server",
   "ask.guest.may": "It decides by itself in this folder, and Pahreba’s promise does not hold for it. It can read and change the folder {folder} and its own settings: {settings}.",
   "ask.mcp.may": "A program by somebody else, held by the sandbox. It does not see your project. Pahreba asks you before every call. It can read and change these folders: {settings}.",
+  "ask.mcp.keys": "It gets these keys of yours and can use them as it likes: {keys}.",
   "ask.guest.closed": "It has no network.",
   "ask.guest.hosts": "What it reads can go to: {hosts}.",
   "ask.guest.none": "none",

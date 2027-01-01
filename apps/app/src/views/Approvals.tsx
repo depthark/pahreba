@@ -100,6 +100,7 @@ function Facts({ question }: { question: Question }) {
             <p className="warning">
               {t(mcpServer(effect) !== null ? "ask.mcp.may" : "ask.guest.may", { folder: oneLine(effect.folder.path), settings: effect.settings.map((s) => oneLine(`~/${s}`)).join(", ") || t("ask.guest.none") })}
             </p>
+            {!!effect.keys?.length && <p className="warning">{t("ask.mcp.keys", { keys: oneLine(effect.keys.join(", ")) })}</p>}
             <p>{effect.hosts.length ? t("ask.guest.hosts", { hosts: oneLine(effect.hosts.join(", ")) }) : t("ask.guest.closed")}</p>
           </>
         ) : preview.removed || preview.added ? (

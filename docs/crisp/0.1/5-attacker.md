@@ -3,9 +3,8 @@
 Run on macOS with the real program, the real sandbox, scripted models and scripted servers on 127.0.0.1,
 with invented data. The text below is the report as it was written; the code has changed since.
 
-**State:** 1, 2, 4, 5, 6 and 8 are fixed, and their tests run with all others. For 1 the call is not made at
-all, so nobody is asked about it. 7 is left: `docs/scripts.md` says so, and its test is marked
-`#[ignore = "finding 7"]`.
+**State:** all are fixed, and their tests run with all others. For 1 the call is not made at
+all, so nobody is asked about it. For 7 a message carries a tag, which the session repeats.
 
 ```bash
 cargo test -p pahreba-cli --test round3_mcp --test round3_history

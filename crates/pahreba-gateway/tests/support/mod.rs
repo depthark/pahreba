@@ -456,7 +456,7 @@ impl Client {
     }
 
     pub fn say(&mut self, session: &str, text: &str) {
-        self.to(session, ToSession::Say { text: text.into(), when: When::Now });
+        self.to(session, ToSession::Say { text: text.into(), when: When::Now, tag: None });
     }
 
     pub fn answer(&mut self, session: &str, ask: u64, answer: Answer) {

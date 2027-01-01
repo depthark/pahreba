@@ -98,6 +98,10 @@ pub enum Effect {
         folder: Target,
         settings: Vec<String>,
         hosts: Vec<String>,
+        /// Names of the variables in which it gets keys of the person, never the keys themselves.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+        keys: Vec<String>,
     },
     /// The model asked for a tool that does not exist.
     Unknown {

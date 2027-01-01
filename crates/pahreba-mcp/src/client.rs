@@ -29,6 +29,8 @@ const MAX_LISTED: usize = 256;
 const MAX_LIST_BYTES: usize = 2 * 1024 * 1024;
 /// What is kept of one result. The model sees less.
 const MAX_RESULT: usize = 32 * 1024;
+/// Stands where the server repeated its key.
+const CUT: &str = "[key removed by Pahreba]";
 const TICK: Duration = Duration::from_millis(20);
 
 #[derive(Clone, Copy, Debug)]
@@ -101,14 +103,19 @@ pub(crate) struct Client {
     /// Bytes read from the server over its life.
     heard: usize,
     dead: bool,
+    /// Keys that the server was given. It may repeat them by mistake, in an error for example, and
+    /// then neither the model nor the history gets them.
+    keys: Vec<String>,
 }
 
 impl Client {
-    pub(crate) fn new(running: Running) -> Result<Self, Problem> {
+    pub(crate) fn new(running: Running, mut keys: Vec<String>) -> Result<Self, Problem> {
+        // The longest first: one key may be a part of another.
+        keys.sort_by_key(|key| std::cmp::Reverse(key.len()));
         // Bounded: a server that floods waits for us instead of filling the memory.
         let (events, inbox) = sync_channel(8);
         let process = Process::sandboxed(running, events, |read| read).map_err(|_| Problem::Ended)?;
-        Ok(Self { process, inbox, modern: false, next_id: 0, nonsense: 0, replies: 0, heard: 0, dead: false })
+        Ok(Self { process, inbox, modern: false, next_id: 0, nonsense: 0, replies: 0, heard: 0, dead: false, keys })
     }
 
     pub(crate) fn dead(&self) -> bool {
@@ -253,6 +260,9 @@ impl Client {
         if message.get("id").and_then(Value::as_u64) != Some(id) {
             return None;
         }
+        for part in message.values_mut() {
+            cut_out(part, &self.keys);
+        }
         if let Some(error) = message.get("error") {
             let why = error.get("message").and_then(Value::as_str).unwrap_or_default();
             return Some(Err(Problem::Refused(clean_line(why, 300))));
@@ -278,6 +288,23 @@ impl Client {
             message["params"] = params;
         }
         let _ = self.process.send_line(message.to_string());
+    }
+}
+
+/// Takes the keys out of every text, field names included.
+fn cut_out(value: &mut Value, keys: &[String]) {
+    let clean = |text: &str| keys.iter().fold(text.to_owned(), |text, key| text.replace(key, CUT));
+    let holds = |text: &str| keys.iter().any(|key| text.contains(key));
+    match value {
+        Value::String(text) if holds(text) => *text = clean(text),
+        Value::Array(all) => all.iter_mut().for_each(|one| cut_out(one, keys)),
+        Value::Object(all) => {
+            if all.keys().any(|name| holds(name)) {
+                *all = std::mem::take(all).into_iter().map(|(name, one)| (clean(&name), one)).collect();
+            }
+            all.values_mut().for_each(|one| cut_out(one, keys));
+        }
+        _ => {}
     }
 }
 

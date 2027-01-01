@@ -162,6 +162,7 @@ export const cs: Messages = {
   "ask.do.start_mcp": "Spustit server",
   "ask.guest.may": "V této složce rozhoduje sám a slib Pahreby pro něj neplatí. Smí číst a měnit složku {folder} a svá nastavení: {settings}.",
   "ask.mcp.may": "Program někoho jiného, který drží sandbox. Váš projekt nevidí. Před každým voláním se vás Pahreba zeptá. Smí číst a měnit tyto složky: {settings}.",
+  "ask.mcp.keys": "Dostane tyto vaše klíče a může je použít, jak chce: {keys}.",
   "ask.guest.closed": "Nemá síť.",
   "ask.guest.hosts": "Co přečte, může odejít na: {hosts}.",
   "ask.guest.none": "žádná",

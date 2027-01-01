@@ -51,3 +51,33 @@ fn errors_of_the_key_store_never_carry_what_is_stored() {
     let shown = format!("{:?}", describe("anthropic", &error));
     assert!(!shown.contains("SECRETKEY") && !shown.contains("115, 107"), "{shown}");
 }
+
+#[test]
+fn a_key_of_a_server_is_given_only_to_the_program_it_was_saved_for() {
+    let vault = Vault::memory();
+    let place = ServerKey { server: "git", variable: "GIT_KEY", program: "digest-1" };
+    assert!(matches!(vault.for_server(place), Err(VaultError::NoKey(name)) if name == "GIT_KEY"));
+    vault.save_for_server(place, &format!(" {KEY}\n")).unwrap();
+    assert_eq!(vault.for_server(place).unwrap().expose(), KEY);
+    assert!(!format!("{:?}", vault.for_server(place)).contains("SECRETKEY"));
+    for other in [
+        ServerKey { program: "digest-2", ..place },
+        ServerKey { server: "other", ..place },
+        ServerKey { variable: "OTHER", ..place },
+    ] {
+        assert!(matches!(vault.for_server(other), Err(VaultError::NoKey(_))), "{other:?}");
+    }
+    vault.remove_for_server(place).unwrap();
+    assert!(vault.for_server(place).is_err());
+    for bad in ["", "short", "two words here", &"x".repeat(5000)] {
+        assert!(matches!(vault.save_for_server(place, bad), Err(VaultError::BadKey)));
+    }
+}
+
+#[test]
+fn keys_of_servers_and_of_providers_never_meet() {
+    let vault = Vault::memory();
+    vault.save_for_server(ServerKey { server: "anthropic", variable: "K", program: "api.anthropic.com" }, KEY).unwrap();
+    assert!(!vault.has("anthropic").unwrap());
+    assert!(vault.key_for("mcp:anthropic:K", "api.anthropic.com").is_err());
+}

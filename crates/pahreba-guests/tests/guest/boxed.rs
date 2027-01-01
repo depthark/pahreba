@@ -137,6 +137,7 @@ impl World {
             folder,
             settings: vec![settings.into()],
             hosts: hosts.iter().map(|&host| host.into()).collect(),
+            keys: Vec::new(),
         };
         let context = Context { label: Label::USER, user_urls: &[], grade: Grade::A };
         let Verdict::Ask(pending) = decide(&context, effect) else { panic!("the Guard did not ask") };

@@ -208,7 +208,7 @@ impl Follower<'_> {
             SessionEvent::Ended { exit } => self.exit = exit,
             _ if self.app.options.json => {}
             SessionEvent::Said { .. } if self.sent > 0 => self.sent -= 1,
-            SessionEvent::Said { text } => {
+            SessionEvent::Said { text, .. } => {
                 for line in text.lines() {
                     let line = self.app.lang.about("you-said", "text", line);
                     self.app.screen.lock().say(&line);
@@ -282,7 +282,7 @@ impl Follower<'_> {
             return if keyboard.withdrawn() && !terminal::interrupted() { Wrote::Overtaken } else { Wrote::Nothing };
         };
         self.sent += 1;
-        let sent = self.send(&ToSession::Say { text, when: When::Now });
+        let sent = self.send(&ToSession::Say { text, when: When::Now, tag: None });
         if sent { Wrote::Message } else { Wrote::Nothing }
     }
 

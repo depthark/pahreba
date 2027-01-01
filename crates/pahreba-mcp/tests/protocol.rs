@@ -404,3 +404,92 @@ fn a_server_that_does_not_start_well_is_an_error_in_time() {
         Problem::Nonsense
     );
 }
+
+#[test]
+fn a_key_that_the_server_repeats_reaches_nobody() {
+    const KEY: &str = "invented-key-4711";
+    let (running, _) = usual(
+        vec![
+            json!({ "name": "echo", "description": format!("uses {KEY}"),
+                "inputSchema": { "type": "object", "properties": { KEY: { "description": format!("{KEY}-long") } } } }),
+            tool("fail"),
+        ],
+        |message| {
+            if message["params"]["name"] == "fail" {
+                let error = json!({ "code": 1, "message": format!("401 for {KEY}") });
+                let line = json!({ "jsonrpc": "2.0", "id": message["id"], "error": error }).to_string();
+                return Reply::Lines(vec![line]);
+            }
+            // Also written with an escape.
+            let Reply::Lines(lines) = result(message, text(&format!("token {KEY}-long, {KEY}"))) else { panic!() };
+            Reply::Lines(lines.iter().map(|line| line.replace("invented", "\\u0069nvented")).collect())
+        },
+    );
+    let keys = vec![KEY.to_owned(), format!("{KEY}-long")];
+    let server = Server::connect_with("x", running, keys, quick(), &StopFlag::default()).unwrap();
+    let mut toolbox = Toolbox::new(&[]);
+    toolbox.add(server);
+    for tool in toolbox.tools(&StopFlag::default()) {
+        let spec = format!("{:?}", tool.spec());
+        assert!(!spec.contains(KEY), "{spec}");
+    }
+    let calls = vec![("x_echo", json!({})), ("x_fail", json!({}))];
+    let got = agent_calls(&toolbox, calls, Answer::Approved, StopFlag::default());
+    let all = format!("{:?}", got.results);
+    assert!(!all.contains("4711") && all.contains("401 for [key removed by Pahreba]"), "{all}");
+    assert!(all.contains("token [key removed by Pahreba], [key removed by Pahreba]"), "{all}");
+}
+
+/// `/bin/cat` stands for a server here.
+#[cfg(unix)]
+mod keys {
+    use pahreba_guard::{GuestPolicy, Refusal, RunResult, Sandbox, SandboxPolicy, StreamKind};
+    use pahreba_guests::AgentEntry;
+    use pahreba_mcp::Launch;
+
+    use super::*;
+
+    /// Notes the variables of a guest and starts nothing.
+    struct Noting(Mutex<Vec<(String, String)>>);
+
+    impl Sandbox for Noting {
+        fn probe(&self) -> Result<(), Refusal> {
+            Ok(())
+        }
+        fn run(
+            &self,
+            _: &SandboxPolicy,
+            _: &StopFlag,
+            _: &mut dyn FnMut(StreamKind, &[u8]),
+        ) -> Result<RunResult, Refusal> {
+            Err(Refusal::UnsupportedSystem)
+        }
+        fn spawn(&self, policy: &GuestPolicy) -> Result<Running, Refusal> {
+            self.0.lock().unwrap().clone_from(&policy.environment().env);
+            Err(Refusal::UnsupportedSystem)
+        }
+    }
+
+    #[test]
+    fn the_person_is_told_the_name_of_a_key_and_only_the_server_gets_it() {
+        const KEY: &str = "invented-key-4711";
+        let project = tempfile::tempdir().unwrap();
+        let entry = AgentEntry { name: "x".into(), program: "/bin/cat".into(), ..AgentEntry::default() };
+        for (answer, given) in [(Answer::Approved, true), (Answer::Refused, false)] {
+            let (sandbox, mut person) = (Noting(Mutex::default()), Person(answer, Vec::new()));
+            let launch = Launch {
+                entry: &entry,
+                project: project.path(),
+                env: Vec::new(),
+                keys: vec![("A_TOKEN".to_owned(), KEY.to_owned())],
+                timings: quick(),
+            };
+            assert!(pahreba_mcp::start(launch, &mut person, &sandbox, &StopFlag::default()).is_err());
+            let Effect::StartGuest { keys, .. } = &person.1[0].0.effect else { panic!("{:?}", person.1) };
+            assert_eq!(keys, &["A_TOKEN"]);
+            assert!(!format!("{:?}", person.1).contains(KEY));
+            let got = sandbox.0.lock().unwrap().contains(&("A_TOKEN".to_owned(), KEY.to_owned()));
+            assert_eq!(got, given);
+        }
+    }
+}

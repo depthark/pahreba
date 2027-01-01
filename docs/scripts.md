@@ -15,8 +15,8 @@ pahreba say notes "make it shorter" --wait
 The session stays in the list and `pahreba say` wakes it up again. A name that is taken gets a number,
 for example `notes 2`. The first line on standard error says the name.
 
-Do not wait twice at the same time for the same words in one session: both commands would get the first
-answer.
+Several scripts may wait in one session at the same time, also with the same words: each gets the answer to
+its own message.
 
 ## Exit codes
 

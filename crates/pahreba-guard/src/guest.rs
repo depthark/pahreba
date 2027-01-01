@@ -93,6 +93,22 @@ pub fn check_settings(folder: &str) -> Result<(), DenyReason> {
     Ok(())
 }
 
+/// May a key be given to a guest in a variable of this name? Names that decide which program or
+/// library runs, where the home folder is or where the network goes are not for keys.
+#[must_use]
+pub fn is_key_variable(name: &str) -> bool {
+    let plain = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let upper = name.to_ascii_uppercase();
+    let steers = ["PATH", "HOME", "TMPDIR", "SHELL", "IFS", "ENV", "BASH_ENV", "NODE_OPTIONS", "NODE_PATH"];
+    let begins = ["LD_", "DYLD_", "PYTHON", "PERL5", "RUBYLIB", "RUBYOPT", "GIT_", "PAHREBA_"];
+    (1..=64).contains(&name.len())
+        && name.chars().all(plain)
+        && !name.starts_with(|first: char| first.is_ascii_digit())
+        && !steers.contains(&upper.as_str())
+        && !begins.iter().any(|start| upper.starts_with(start))
+        && !upper.ends_with("_PROXY")
+}
+
 /// Facts about this computer and the agent's entry, collected by the program that starts the
 /// guest. Not influenced by a model.
 #[derive(Clone, Debug)]
@@ -282,6 +298,7 @@ mod tests {
         folder: Target,
         settings: &'static str,
         hosts: &'static [&'static str],
+        keys: &'static [&'static str],
     }
 
     fn workspace() -> Target {
@@ -289,7 +306,13 @@ mod tests {
     }
 
     fn good() -> Start {
-        Start { program: "/usr/bin/pi-acp", folder: workspace(), settings: ".pi", hosts: &["api.example.com"] }
+        Start {
+            program: "/usr/bin/pi-acp",
+            folder: workspace(),
+            settings: ".pi",
+            hosts: &["api.example.com"],
+            keys: &["A_TOKEN"],
+        }
     }
 
     fn answer(start: Start, grade: Grade, label: Label) -> Result<Reason, DenyReason> {
@@ -299,6 +322,7 @@ mod tests {
             folder: start.folder,
             settings: vec![start.settings.into()],
             hosts: start.hosts.iter().map(|&host| host.into()).collect(),
+            keys: start.keys.iter().map(|&key| key.into()).collect(),
         };
         match decide(&Context { label, user_urls: &[], grade }, effect) {
             Verdict::Allow(_) => panic!("a guest never starts without a person"),
@@ -308,6 +332,34 @@ mod tests {
             }
             Verdict::Deny { reason, .. } => Err(reason),
         }
+    }
+
+    #[test]
+    fn a_key_goes_only_into_a_variable_that_steers_nothing() {
+        for good in ["GITHUB_TOKEN", "API_KEY_2", "_x", "PERPLEXITY_API_KEY", "gitlab_token"] {
+            assert!(is_key_variable(good), "{good}");
+        }
+        for bad in [
+            "",
+            "2A",
+            "A-B",
+            "A=B",
+            "A\0B",
+            "KĽÚČ",
+            "PATH",
+            "Home",
+            "LD_PRELOAD",
+            "DYLD_INSERT_LIBRARIES",
+            "NODE_OPTIONS",
+            "https_proxy",
+            "NO_PROXY",
+            "PYTHONPATH",
+            "GIT_SSH_COMMAND",
+            "BASH_ENV",
+        ] {
+            assert!(!is_key_variable(bad), "{bad}");
+        }
+        assert!(!is_key_variable(&"A".repeat(65)));
     }
 
     #[test]
@@ -330,6 +382,8 @@ mod tests {
             (Start { program: "/usr/../w/agent", ..good() }, D::BadTarget),
             (Start { settings: ".ssh", ..good() }, D::SecretFile),
             (Start { hosts: &["localhost"], ..good() }, D::BadHost),
+            (Start { keys: &["A_TOKEN", "LD_PRELOAD"], ..good() }, D::BadTarget),
+            (Start { keys: &["A TOKEN"], ..good() }, D::BadTarget),
             (Start { hosts: &["api.example.com", "10.0.0.1"], ..good() }, D::BadHost),
             (Start { hosts: &["*.example.com"], ..good() }, D::BadHost),
         ] {

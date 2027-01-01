@@ -16,7 +16,7 @@ use std::{
 use base64::{Engine, engine::general_purpose::STANDARD};
 use pahreba_contracts::{
     Body, Exit, Session, SessionEvent, SessionInfo, SessionKind, SessionState,
-    session::{FromSession, Input, PROTOCOL, Refusal, ToSession},
+    session::{FromSession, Input, MAX_TAG, PROTOCOL, Refusal, ToSession},
 };
 
 use crate::{
@@ -404,9 +404,10 @@ fn read_client(hub: &Arc<Hub>, outbox: &Arc<Outbox>, reader: &mut BufReader<net:
 fn handle(hub: &Arc<Hub>, message: ToSession) -> Result<(), Refusal> {
     match message {
         ToSession::Hello { .. } => return Err(Refusal::BadMessage),
-        ToSession::Say { text, when } => {
+        ToSession::Say { tag: Some(tag), .. } if tag.len() > MAX_TAG => return Err(Refusal::BadMessage),
+        ToSession::Say { text, when, tag } => {
             let bytes = text.len();
-            hub.push_input(Input::Say { text, when }, bytes);
+            hub.push_input(Input::Say { text, when, tag }, bytes);
         }
         ToSession::Type { data } => {
             let keys = STANDARD.decode(data).map_err(|_| Refusal::BadMessage)?;

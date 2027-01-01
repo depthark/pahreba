@@ -59,7 +59,7 @@ impl Body for TestBody {
             let text = match input {
                 Some(Input::Say { text, .. }) => {
                     // As a real body does when it hands the message to its agent.
-                    session.emit(SessionEvent::Said { text: text.clone() });
+                    session.emit(SessionEvent::Said { text: text.clone(), tag: None });
                     text
                 }
                 Some(Input::Type(keys)) => {
@@ -294,7 +294,7 @@ fn title_of(event: &SessionEvent) -> Option<String> {
 }
 
 fn say(connection: &Connection, text: &str) {
-    connection.sender().send(&ToSession::Say { text: text.into(), when: When::Now }).unwrap();
+    connection.sender().send(&ToSession::Say { text: text.into(), when: When::Now, tag: None }).unwrap();
 }
 
 /// Reads events until one is wanted; a hang fails through the session's own time limit.
@@ -582,7 +582,7 @@ fn finishing_unblocks_a_waiting_client_and_loses_nothing() {
         let mut connection = connect(&world.folder, "s1", None).unwrap();
         let sender = connection.sender();
         let reading = thread::spawn(move || while connection.recv().unwrap().is_some() {});
-        sender.send(&ToSession::Say { text: format!("kept {round}"), when: When::Now }).unwrap();
+        sender.send(&ToSession::Say { text: format!("kept {round}"), when: When::Now, tag: None }).unwrap();
         sender.finish();
         wait_for("the reader to come back", || reading.is_finished().then_some(()));
         reading.join().unwrap();

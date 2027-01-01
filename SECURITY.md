@@ -37,7 +37,9 @@ cargo build --workspace
   `--no-sandbox` nothing holds it.
 - An MCP server (`--mcp`) is a program by somebody else. The Guard asks before it starts and before every call,
   and shows what is sent. The sandbox holds it: an empty folder, and only the hosts and folders you gave it. It
-  can keep or pass on what you approve in a call, and its answer can try to mislead the model.
+  can keep or pass on what you approve in a call, and its answer can try to mislead the model. A key you give it
+  (`--key`) is in the key store of your system and then in the memory of the server, which can use it and send
+  it to its hosts.
 - A cloud provider sees everything the agent reads. Pahreba says so at the start of a task.
 - Secrets are recognised by file name and by pattern. A weak password, a secret in base64 or one split
   into pieces is not recognised.

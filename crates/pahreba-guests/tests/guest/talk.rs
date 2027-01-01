@@ -52,7 +52,7 @@ fn text_thought_plan_title_model() {
             < events.iter().position(|e| matches!(e, SessionEvent::State { state: SessionState::Idle }))
     );
     let has = |wanted: &dyn Fn(&SessionEvent) -> bool| events.iter().any(wanted);
-    assert!(has(&|e| matches!(e, SessionEvent::Said { text } if text == "hello")));
+    assert!(has(&|e| matches!(e, SessionEvent::Said { text, .. } if text == "hello")));
     assert!(has(&|e| matches!(e, SessionEvent::GuestText { text, thought: true } if text == "hmm")));
     assert!(has(&|e| matches!(e, SessionEvent::Title { title } if title == "Greeting second")));
     assert_eq!(run.session.text(), "hiPlan:\n- [completed] look\n");

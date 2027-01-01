@@ -14,6 +14,7 @@ pub const CASES: &[Case] = &[
     ("repositories_can_be_read_but_not_changed", repositories_can_be_read_but_not_changed),
     ("environment_is_only_what_was_given", environment_is_only_what_was_given),
     ("environments_of_other_processes_are_closed", environments_of_other_processes_are_closed),
+    ("values_of_variables_are_in_no_command_line", values_of_variables_are_in_no_command_line),
     ("no_descriptors_and_no_terminal", no_descriptors_and_no_terminal),
     #[cfg(target_os = "macos")]
     ("macos_services_do_not_act_for_the_command", macos_services_do_not_act_for_the_command),
@@ -244,6 +245,26 @@ fn environments_of_other_processes_are_closed() {
     other.wait().unwrap();
     assert!(control.text.contains("DECOY-OF-ANOTHER"), "control: {}", control.text);
     assert!(!ran.text.contains("DECOY-OF-ANOTHER"), "leaked: {}", ran.text);
+}
+
+/// Every user of the computer can read command lines, so a value from the environment is in none.
+fn values_of_variables_are_in_no_command_line() {
+    let fixture = Fixture::new();
+    let mut environment = fixture.environment();
+    environment.env.push(("DECOY_TOKEN".to_owned(), "DECOY-IN-VARIABLE".to_owned()));
+    let policy =
+        super::policy("echo \"$DECOY_TOKEN\" > here; sleep 1", &environment, pahreba_contracts::NetRequest::Closed);
+    let here = fixture.workspace().join("here");
+    let lines = std::thread::spawn(move || {
+        assert!(super::wait_for(&here));
+        let out = std::process::Command::new("ps").args(["-axww", "-o", "command="]).output().unwrap();
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    });
+    let ran = super::run_in(&*pahreba_sandbox::system(), &policy);
+    assert!(ran.ok() && fixture.read("here").contains("DECOY-IN-VARIABLE"), "control: {ran:?}");
+    let lines = lines.join().unwrap();
+    assert!(lines.contains("sleep 1"), "control: the command was not running");
+    assert!(!lines.contains("DECOY-IN-VARIABLE"), "{lines}");
 }
 
 fn no_descriptors_and_no_terminal() {

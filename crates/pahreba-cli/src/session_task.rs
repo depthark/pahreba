@@ -75,8 +75,8 @@ impl TaskBody {
             last = this.turn(&mut task, &ready, &session, &mail, None).await;
         }
         loop {
-            let Some(text) = next.take().or_else(|| mail.wait()) else { return last };
-            session.emit(SessionEvent::Said { text: text.clone() });
+            let Some((text, tag)) = next.take().map(|text| (text, None)).or_else(|| mail.wait()) else { return last };
+            session.emit(SessionEvent::Said { text: text.clone(), tag });
             let text = mail.meant(text);
             last = this.turn(&mut task, &ready, &session, &mail, Some(&text)).await;
             if session.stopping() {
@@ -165,12 +165,15 @@ impl Approver for SessionApprover<'_> {
     }
 }
 
+/// The words, and the tag with which the client knows them again.
+type Message = (String, Option<String>);
+
 /// Messages of the person. Those for later wait until the work is done.
 struct Mail<'a> {
     app: &'a App,
     folder: &'a Path,
     session: &'a dyn Session,
-    later: RefCell<VecDeque<String>>,
+    later: RefCell<VecDeque<Message>>,
 }
 
 impl Mail<'_> {
@@ -184,14 +187,14 @@ impl Mail<'_> {
     }
 
     /// The next message for new work. `None` when the session ends.
-    fn wait(&self) -> Option<String> {
-        if let Some(text) = self.later.borrow_mut().pop_front() {
-            return Some(text);
+    fn wait(&self) -> Option<Message> {
+        if let Some(message) = self.later.borrow_mut().pop_front() {
+            return Some(message);
         }
         let start = Instant::now();
         while !self.session.stopping() && start.elapsed() < IDLE {
-            if let Some(Input::Say { text, .. }) = self.session.next(TICK) {
-                return Some(text);
+            if let Some(Input::Say { text, tag, .. }) = self.session.next(TICK) {
+                return Some((text, tag));
             }
         }
         None
@@ -203,11 +206,11 @@ impl Inbox for Mail<'_> {
         let mut now = Vec::new();
         while let Some(input) = self.session.next(Duration::ZERO) {
             match input {
-                Input::Say { text, when: When::Now } => {
-                    self.session.emit(SessionEvent::Said { text: text.clone() });
+                Input::Say { text, when: When::Now, tag } => {
+                    self.session.emit(SessionEvent::Said { text: text.clone(), tag });
                     now.push(self.meant(text));
                 }
-                Input::Say { text, when: When::Later } => self.later.borrow_mut().push_back(text),
+                Input::Say { text, when: When::Later, tag } => self.later.borrow_mut().push_back((text, tag)),
                 Input::Type(_) | Input::Resize { .. } => {}
             }
         }

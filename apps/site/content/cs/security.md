@@ -1,4 +1,4 @@
-<!-- source-sha256: 25ba0db3692f9bae -->
+<!-- source-sha256: ec748bd50d0072ad -->
 # Bezpečnost
 
 Pahreba 0.1 je ve vývoji. Zatím ji nepoužívejte s daty, na kterých vám záleží.
@@ -34,6 +34,8 @@ neviděl. Pahrebu neposoudil žádný odborník zvenčí.
 - MCP server (`--mcp`) je program někoho jiného. Strážce se zeptá před jeho spuštěním i před každým voláním
   a ukáže, co se posílá. Drží ho izolace: má prázdnou složku a jen ty servery a složky, které jste mu dali.
   Co ve volání schválíte, si může nechat nebo poslat dál, a jeho odpověď může model uvádět v omyl.
+  Klíč, který mu dáte (`--key`), je v úložišti klíčů systému a potom v paměti serveru. Ten ho může použít
+  a poslat na své servery.
 - Poskytovatel v cloudu vidí všechno, co agent čte. Pahreba to řekne na začátku úlohy.
 - Tajemství se poznávají podle názvu souboru a podle vzoru. Slabé heslo, tajemství v base64 nebo
   rozdělené na kousky se nepozná.

@@ -13,4 +13,4 @@ mod vault;
 
 pub use anthropic::Anthropic;
 pub use openai_chat::{OpenAiChat, find_local};
-pub use vault::{Vault, VaultError};
+pub use vault::{Secret, ServerKey, Vault, VaultError};

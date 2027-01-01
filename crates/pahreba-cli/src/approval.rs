@@ -112,7 +112,7 @@ impl Request {
                 }
                 ("wants-send", fields, "word-send")
             }
-            Effect::StartGuest { agent, program, settings, hosts, .. } if agent.starts_with("mcp:") => {
+            Effect::StartGuest { agent, program, settings, hosts, keys, .. } if agent.starts_with("mcp:") => {
                 let name = agent.trim_start_matches("mcp:");
                 let mut fields = vec![
                     field("field-server", foreign(name)),
@@ -126,13 +126,17 @@ impl Request {
                     let line = lang.with("host-port", &[("host", Arg::Text(host))]);
                     fields.push(field("field-to", Value::Foreign(line)));
                 }
+                for key in keys {
+                    let line = lang.with("mcp-gets-key", &[("variable", Arg::Text(key))]);
+                    fields.push(field("field-key", Value::Foreign(line)));
+                }
                 for key in ["mcp-held", "mcp-asked", "mcp-outside"] {
                     fields.push(field("field-means", own(key)));
                 }
                 fields.push(field("field-data", own(if hosts.is_empty() { "data-mcp" } else { "data-mcp-net" })));
                 ("wants-mcp", fields, "word-start")
             }
-            Effect::StartGuest { agent, program, folder, settings, hosts } => {
+            Effect::StartGuest { agent, program, folder, settings, hosts, .. } => {
                 let mut fields = vec![
                     field("field-agent", foreign(agent)),
                     field("field-program", foreign(program)),

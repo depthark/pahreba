@@ -18,6 +18,7 @@ fn main() {
         ("a_model_below_grade_a_starts_no_server", tests::a_model_below_grade_a_starts_no_server),
         ("one_yes_to_start_and_one_for_each_call", tests::one_yes_to_start_and_one_for_each_call),
         ("nothing_without_the_flag_or_the_yes", tests::nothing_without_the_flag_or_the_yes),
+        ("a_missing_key_ends_the_task_before_any_question", tests::a_missing_key_ends_the_task_before_any_question),
         ("a_server_that_cannot_start_ends_the_task", tests::a_server_that_cannot_start_ends_the_task),
         ("the_server_is_held_by_the_sandbox", tests::the_server_is_held_by_the_sandbox),
         ("a_secret_cannot_leave_unseen", tests::a_secret_cannot_leave_unseen),
@@ -272,6 +273,32 @@ mod tests {
         terminal.wait_for(START, 1);
         drop(terminal);
         assert!(run(&["end", "s"]).status.success());
+    }
+
+    /// Only reading: no test saves anything in the key store of the system.
+    pub fn a_missing_key_ends_the_task_before_any_question() {
+        let setup = setup(&[]);
+        let add =
+            |name: &str, key: &str| piped(&setup, &["mcp", "add", name, "--key", key, "--", &me(), "--fake-mcp"], "");
+        let added = add("invented-4d2a", "INVENTED_TOKEN");
+        assert!(added.err.contains("pahreba mcp key invented-4d2a"), "{}", added.err);
+        for bad in ["LD_PRELOAD", "TOKEN=abc", "PATH"] {
+            let refused = add("bad", bad);
+            assert!(refused.code != Some(0) && refused.err.contains("such as API_TOKEN"), "{}", refused.err);
+        }
+        let list = piped(&setup, &["mcp", "list"], "");
+        assert!(list.out.contains("Keys: INVENTED_TOKEN"), "{}", list.out);
+        // A key from a pipe would come from a file or a command line.
+        let piped_key = piped(&setup, &["mcp", "key", "invented-4d2a"], "invented-key\n");
+        assert!(piped_key.code != Some(0) && piped_key.err.contains("needs a terminal"), "{}", piped_key.err);
+
+        let server = FakeServer::start(Vec::new());
+        let terminal = setup.terminal(&["--port", &server.port.to_string(), "--mcp", "invented-4d2a", "do it"]);
+        // Linux without a secret service cannot even look.
+        terminal.wait_for("The MCP server invented-4d2a was not started", 1);
+        let (code, text) = terminal.end();
+        assert!(code != Some(0) && !text.contains(START), "{text}");
+        assert!(server.requests.lock().unwrap().is_empty() && servers().is_empty());
     }
 
     pub fn nothing_without_the_flag_or_the_yes() {

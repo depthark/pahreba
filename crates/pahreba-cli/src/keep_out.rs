@@ -118,7 +118,7 @@ impl Session for Clean {
             SessionEvent::GuestText { text, thought } => return self.guest_text(&text, thought),
             // Nothing of it is kept, and it comes often.
             SessionEvent::Output { .. } | SessionEvent::Screen { .. } => return self.session.emit(event),
-            SessionEvent::Said { text } => SessionEvent::Said { text: without_secrets(&text) },
+            SessionEvent::Said { text, tag } => SessionEvent::Said { text: without_secrets(&text), tag },
             SessionEvent::Pahreba { text, error } => SessionEvent::Pahreba { text: without_secrets(&text), error },
             SessionEvent::Title { title } => SessionEvent::Title { title: without_secrets(&title) },
             SessionEvent::GuestTool { id, title, step, output } => SessionEvent::GuestTool {
@@ -213,7 +213,7 @@ mod tests {
                 session.emit(SessionEvent::GuestText { text: text.into(), thought: false });
             }
             session.emit(SessionEvent::GuestText { text: format!("thinking of {KEY}"), thought: true });
-            session.emit(SessionEvent::Said { text: format!("use {KEY}") });
+            session.emit(SessionEvent::Said { text: format!("use {KEY}"), tag: None });
             session.emit(SessionEvent::Title { title: KEY.into() });
             session.emit(SessionEvent::GuestTool {
                 id: "1".into(),

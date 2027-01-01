@@ -1,4 +1,4 @@
-<!-- source-sha256: 59d827262b12cf66 -->
+<!-- source-sha256: 4045a822e5da3147 -->
 # Plán
 
 Bez termínov. Vydanie sa zverejní až vtedy, keď ono aj tie pred ním prešli svojimi podmienkami. Stavať sa
@@ -7,8 +7,8 @@ s podrobnosťami je v [design/host-and-clients.md](design/host-and-clients.md) (
 
 Stav k 31. decembru 2026: z 0.2 a 0.3 sú hotové relácie, vlastné kópie projektu, terminály, hosťujúci agenti,
 šablóny a zručnosti, MCP servery, hľadanie, export, vetvenie rozhovoru a `--wait` pre skripty; zo 0.4 a 0.5
-aplikácia v prehliadači, okno pre macOS, webová stránka a párovanie zariadení. Z 0.2 a 0.3 ešte chýbajú podagenti
-a kľúče pre MCP servery, ktoré ich potrebujú. Nič z toho ešte nie je vydané: podmienky nižšie zostávajú otvorené.
+aplikácia v prehliadači, okno pre macOS, webová stránka a párovanie zariadení. Z 0.2 a 0.3 ešte chýbajú podagenti.
+Nič z toho ešte nie je vydané: podmienky nižšie zostávajú otvorené.
 
 | Vydanie | Čo človek dostane | Podmienka |
 |---|---|---|

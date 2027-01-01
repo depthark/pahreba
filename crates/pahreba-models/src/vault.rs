@@ -23,10 +23,17 @@ const PROVIDERS: [(&str, &str); 1] = [("anthropic", "api.anthropic.com")];
 const SERVICE: &str = "pahreba";
 const MAX_KEY: usize = 512;
 
-/// A key on its way to a request. It cannot be printed.
-pub(crate) struct Secret(String);
+/// Keys of servers may be long signed tokens.
+const MAX_SERVER_KEY: usize = 4096;
+/// Shorter ones could not be cut out of the server's words without cutting ordinary words too.
+const MIN_SERVER_KEY: usize = 8;
+
+/// A key on its way to a request or into the sandbox of its server. It cannot be printed.
+#[derive(Clone)]
+pub struct Secret(String);
 
 impl Secret {
+    #[must_use]
     pub fn expose(&self) -> &str {
         &self.0
     }
@@ -46,7 +53,26 @@ enum Store {
     Memory(std::cell::RefCell<std::collections::HashMap<String, String>>),
 }
 
-/// There is no public way to read a key back. Only the adapters in this crate can, for their host.
+/// Which key of which MCP server.
+#[derive(Clone, Copy, Debug)]
+pub struct ServerKey<'a> {
+    pub server: &'a str,
+    /// The variable in which the server gets it.
+    pub variable: &'a str,
+    /// Everything the person added the server with, as a digest. A key saved for one program is never
+    /// given to another one of the same name.
+    pub program: &'a str,
+}
+
+impl ServerKey<'_> {
+    /// No provider has a colon in its name, so the two kinds of keys never meet.
+    fn account(&self) -> String {
+        format!("mcp:{}:{}", self.server, self.variable)
+    }
+}
+
+/// There is no public way to read the key of a provider back. Only the adapters in this crate can, for
+/// their host. The key of an MCP server can be read, for the program it was saved for.
 #[derive(Default)]
 pub struct Vault {
     store: Store,
@@ -72,10 +98,7 @@ impl Vault {
 
     pub fn save(&self, provider: &str, key: &str) -> Result<(), VaultError> {
         let host = host_of(provider)?;
-        let key = key.trim();
-        if key.is_empty() || key.len() > MAX_KEY || !key.bytes().all(|byte| byte.is_ascii_graphic()) {
-            return Err(VaultError::BadKey);
-        }
+        let key = sound(key, 1..=MAX_KEY)?;
         // The host is stored with the key, so a key saved for one host is never read for another.
         self.write(provider, &format!("{host}\n{key}"))
     }
@@ -87,6 +110,27 @@ impl Vault {
 
     pub fn remove(&self, provider: &str) -> Result<(), VaultError> {
         host_of(provider)?;
+        self.delete(provider)
+    }
+
+    pub fn save_for_server(&self, place: ServerKey<'_>, key: &str) -> Result<(), VaultError> {
+        let key = sound(key, MIN_SERVER_KEY..=MAX_SERVER_KEY)?;
+        self.write(&place.account(), &format!("{}\n{key}", place.program))
+    }
+
+    /// [`VaultError::NoKey`] also when the key was saved for another program.
+    pub fn for_server(&self, place: ServerKey<'_>) -> Result<Secret, VaultError> {
+        let missing = || VaultError::NoKey(place.variable.to_owned());
+        let record = self.read(&place.account())?.ok_or_else(missing)?;
+        let (program, key) = record.split_once('\n').ok_or_else(missing)?;
+        if program == place.program { Ok(Secret(key.to_owned())) } else { Err(missing()) }
+    }
+
+    pub fn remove_for_server(&self, place: ServerKey<'_>) -> Result<(), VaultError> {
+        self.delete(&place.account())
+    }
+
+    fn delete(&self, provider: &str) -> Result<(), VaultError> {
         match &self.store {
             Store::System => system_entry(provider)?.delete_credential().map_err(|error| describe(provider, &error)),
             #[cfg(test)]
@@ -128,6 +172,12 @@ impl Vault {
             Store::Memory(map) => Ok(map.borrow().get(provider).cloned()),
         }
     }
+}
+
+fn sound(key: &str, length: std::ops::RangeInclusive<usize>) -> Result<&str, VaultError> {
+    let key = key.trim();
+    let graphic = key.bytes().all(|byte| byte.is_ascii_graphic());
+    if graphic && length.contains(&key.len()) { Ok(key) } else { Err(VaultError::BadKey) }
 }
 
 fn host_of(provider: &str) -> Result<&'static str, VaultError> {

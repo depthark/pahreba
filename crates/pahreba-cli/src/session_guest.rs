@@ -174,6 +174,7 @@ impl GuestBody {
             folder: workspace.resolve(".").map_err(|error| why(&error.to_string()))?,
             settings: self.agent.settings.clone(),
             hosts: self.agent.hosts.clone(),
+            keys: Vec::new(),
         };
         // Nothing foreign was read: the person chose the agent.
         let context = Context { label: Label::USER, user_urls: &[], grade: Grade::A };
