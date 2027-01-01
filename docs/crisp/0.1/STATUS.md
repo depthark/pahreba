@@ -93,6 +93,7 @@ with memory, a clean session may no longer fetch any address without asking.
 | Prompts and skills: `pahreba "/name"`, `pahreba prompts` (decision 0017) | works; `pahreba-cli/tests/prompts.rs` |
 | Search, export and branches of a conversation, `--wait` for scripts (`docs/scripts.md`) | works; `pahreba-cli/tests/history.rs`, `scripts.rs`, `pahreba-core/tests/branch.rs` |
 | MCP servers: `pahreba mcp add`, `--mcp NAME` (decision 0018) | works; `pahreba-cli/tests/mcp.rs`, `pahreba-mcp/tests`. By hand on macOS with the reference servers `server-everything` and `server-memory` and Qwen3.5 4B, whose exam result was raised to grade A by hand for this. Keys for servers: `--key`, `pahreba mcp key`; tested with a fake key store, **unverified** with the real one and with a server that needs a key. Refused on Windows; `pahreba approve` does not start them |
+| Programs to download: `scripts/package.sh`, `.github/workflows/programs.yml` (`docs/releasing.md`) | built and tried on macOS arm64 here; the other systems by a trial run on GitHub. Nothing is released, a tag needs the owner |
 | Sub-agents | not started |
 | Other computers, extensions, schedules, QR code for pairing | not started |
 

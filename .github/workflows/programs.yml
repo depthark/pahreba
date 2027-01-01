@@ -1,0 +1,70 @@
+name: Programs
+# Builds the program for every system and tries it there. Started by hand, it keeps nothing. A tag
+# `v*`, which only the owner sets, makes a draft of a release, and the owner publishes it.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Not the newest Linux: a program built there would not start on older ones.
+        os: [macos-latest, macos-15-intel, ubuntu-24.04, ubuntu-24.04-arm, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Install Bun
+        run: npm install --global bun@1.4.3
+      - name: Install bubblewrap
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: The tag names the version of the program
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: sh scripts/package.sh
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        if: github.ref_type == 'tag'
+        with:
+          name: ${{ matrix.os }}
+          path: target/packages/*
+          if-no-files-found: error
+          retention-days: 1
+
+  draft:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Draft of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd packages
+          cat ./*.sha256 > SHA256SUMS && rm ./*.sha256
+          sha256sum --check SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Pahreba ${GITHUB_REF_NAME#v}" \
+            --notes "Draft. Write what changed before publishing." ./*
