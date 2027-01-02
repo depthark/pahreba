@@ -403,7 +403,6 @@ mod tests {
     use stayput_core::TaskState;
 
     use super::*;
-    use crate::lang::Code;
 
     const KEY: &str = "sk-invented-0123456789";
 
@@ -432,7 +431,7 @@ mod tests {
 
     #[test]
     fn a_key_is_saved_and_never_said() {
-        let (keys, lang) = (FakeKeys::default(), Lang::new(Code::En));
+        let (keys, lang) = (FakeKeys::default(), Lang::new());
         let said = save_key(&keys, "anthropic", &lang, || Some(format!(" {KEY} "))).unwrap();
         assert_eq!(said, "The key is saved.");
         assert_eq!(keys.saved.borrow()[0].1, KEY);
@@ -447,7 +446,7 @@ mod tests {
 
     #[test]
     fn an_empty_key_and_an_unknown_provider_save_nothing() {
-        let (keys, lang) = (FakeKeys::default(), Lang::new(Code::En));
+        let (keys, lang) = (FakeKeys::default(), Lang::new());
         assert!(save_key(&keys, "anthropic", &lang, || Some("  ".into())).is_err());
         assert!(save_key(&keys, "anthropic", &lang, || None).is_err());
         let error = save_key(&keys, KEY, &lang, || unreachable!("must not ask")).unwrap_err();
@@ -457,7 +456,7 @@ mod tests {
 
     #[test]
     fn doctor_says_why_commands_are_refused() {
-        let lang = Lang::new(Code::Sk);
+        let lang = Lang::new();
         let mut health = Health {
             model: Ok("m".into()),
             sandbox: Err(Refusal::MissingHelper("bwrap\u{1b}".into())),
@@ -467,8 +466,8 @@ mod tests {
         let (lines, exit) = report(&health, &lang);
         let text: Vec<&str> = lines.iter().map(|(_, text)| text.as_str()).collect();
         assert_eq!(exit, Exit::Error);
-        assert!(text[1].contains("bwrap\\u{1b}") && text[1].contains("odmietne"), "{text:?}");
-        assert_eq!(text[3], "Denník: zatiaľ žiadny");
+        assert!(text[1].contains("bwrap\\u{1b}") && text[1].contains("refuse"), "{text:?}");
+        assert_eq!(text[3], "Journal: none yet");
 
         health.sandbox = Ok(());
         assert_eq!(report(&health, &lang).1, Exit::Done);
@@ -485,7 +484,7 @@ mod tests {
             journal: None,
         };
         let lines = |health: &Health| -> Vec<String> {
-            report(health, &Lang::new(Code::En)).0.into_iter().map(|(_, text)| text).collect()
+            report(health, &Lang::new()).0.into_iter().map(|(_, text)| text).collect()
         };
         assert_eq!(lines(&health)[0], "Model: no model");
         assert_eq!(lines(&health)[2], "Keys: the key store of the system cannot be used: it is locked");
@@ -504,7 +503,7 @@ mod tests {
             kept_in: Some("/k".into()),
             ..UndoReport::default()
         };
-        let lines = undo_lines(&report, &Lang::new(Code::En));
+        let lines = undo_lines(&report, &Lang::new());
         let said: Vec<&str> = lines.iter().map(|(_, text)| text.as_str()).filter(|text| !text.is_empty()).collect();
         assert_eq!(said, ["Removed: made.txt. A copy is kept in /k", "Moved aside: other. It is kept in /k"]);
         assert_eq!(lines.len(), 3, "a script still gets every fact");
@@ -512,7 +511,7 @@ mod tests {
 
     #[test]
     fn lists_are_safe_lines() {
-        let lang = Lang::new(Code::En);
+        let lang = Lang::new();
         let task = TaskSummary {
             id: "7".into(),
             text: format!("fix\nit\u{1b}[2J {}", "x".repeat(200)),
@@ -542,7 +541,7 @@ mod tests {
             key: (true, "A key for anthropic is saved.".into()),
             journal: Some(Ok("f".repeat(64))),
         };
-        let text: Vec<String> = report(&health, &Lang::new(Code::En)).0.into_iter().map(|(_, text)| text).collect();
+        let text: Vec<String> = report(&health, &Lang::new()).0.into_iter().map(|(_, text)| text).collect();
         assert_eq!(text[0], "Model on this computer: m");
         assert_eq!(text[2], "Keys: A key for anthropic is saved.");
         assert_eq!(text[3], "The journal is whole.");

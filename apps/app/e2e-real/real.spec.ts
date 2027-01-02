@@ -42,7 +42,7 @@ function place(path = process.env.PATH ?? "") {
   mkdirSync(home);
   mkdirSync(work);
   const stayput = (...args: string[]) =>
-    execFileSync(program, args, { cwd: work, env: { HOME: home, PATH: path.replace("ROOT", root), SHELL: "/bin/sh", STAYPUT_LANG: "en" }, encoding: "utf8" });
+    execFileSync(program, args, { cwd: work, env: { HOME: home, PATH: path.replace("ROOT", root), SHELL: "/bin/sh" }, encoding: "utf8" });
   const over = () => {
     stayput("app", "--close");
     stayput("stop");

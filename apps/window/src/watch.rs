@@ -2,7 +2,7 @@
 
 use std::{thread, time::Duration};
 
-use stayput_window::{text::texts, waiting::Waiting};
+use stayput_window::{text, waiting::Waiting};
 use tauri::{AppHandle, Manager};
 
 use crate::{log, menu, notify, shell, shell::Shell};
@@ -34,10 +34,9 @@ fn tell(app: &AppHandle, waiting: &mut Waiting, sessions: &[stayput_contracts::s
         log(&format!("sessions that wait: {}", change.all.len()));
         menu::update(app, &change.all);
     }
-    let t = texts(shell.lang);
     for waiter in change.new.iter().take(AT_ONCE) {
         log("notifying");
         let app = app.clone();
-        notify::send(format!("{} {}", waiter.name, t.waits), move || shell::show(&app));
+        notify::send(format!("{} {}", waiter.name, text::WAITS), move || shell::show(&app));
     }
 }

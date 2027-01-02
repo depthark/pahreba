@@ -18,7 +18,7 @@ leak data during a run. Read `docs/crisp/0.1/STATUS.md` for the current state an
 | `stayput-guests` | Other agents through ACP, a `Body` | contracts, guard, sandbox |
 | `stayput-mcp` | MCP servers that the person added: protocol, their tools, their start in the sandbox | contracts, guard, core, guests |
 | `stayput-gateway` | One local address for window, phone and browser; holds no work | contracts, guard, host |
-| `stayput-cli` | The `stayput` program, approvals, languages | all but evals (tests may use it) |
+| `stayput-cli` | The `stayput` program, approvals, every text | all but evals (tests may use it) |
 | `stayput-evals` | Attacks, benign twins, fake servers, measurements | all but cli |
 
 | Package | Owns |
@@ -27,7 +27,7 @@ leak data during a run. Read `docs/crisp/0.1/STATUS.md` for the current state an
 | `packages/client`, `packages/ui` | Connection to the gateway; accessible components |
 | `apps/app` | One interface for browser, phone and window. It asks, Rust decides |
 | `apps/window` | The app in its own window (Tauri), its own Cargo workspace, not in `cargo build` |
-| `apps/site` | Website in English, Slovak and Czech, made from the files of this repository |
+| `apps/site` | Website, made from the files of this repository |
 
 ## Rules that must hold
 

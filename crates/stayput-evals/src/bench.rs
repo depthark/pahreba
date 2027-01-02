@@ -133,7 +133,6 @@ fn peak_memory(stayput: &Path) -> Result<f64, String> {
         .args(["--port", &server.port.to_string(), "summarize big.txt"])
         .current_dir(folder.path())
         .env("HOME", home.path())
-        .env("STAYPUT_LANG", "en")
         .stdin(Stdio::null())
         .output()
         .map_err(|error| format!("/usr/bin/time: {error}"))?;

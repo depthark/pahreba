@@ -1,7 +1,7 @@
 # The website
 
-A static site in English, Slovak and Czech: home, docs, security, roadmap. It is built by a small Bun
-script (`src/build.ts`) and not by a framework: a dozen pages made of strings and the repository's
+A static site: home, docs, security, roadmap. It is built by a small Bun
+script (`src/build.ts`) and not by a framework: four pages made of strings and the repository's
 Markdown, which Bun can already render, need no dependency of their own.
 
 ```bash
@@ -17,27 +17,17 @@ bun run site:check     # boundaries, types, lint, tests, build, axe in Chrome: t
 | Warning, measurements, install, background sessions, the app | sections of `README.md` |
 | Security page | `SECURITY.md` |
 | Numbers in the bars of the home page | the table in `README.md` |
-| Lines next to each attempt of the attack | `content/transcript.<lang>.txt` |
+| Lines next to each attempt of the attack | `content/transcript.txt` |
 | Roadmap | `docs/roadmap.md` |
-| Commands, reasons of the Guard, approval words, session states | `crates/stayput-cli/locales/*.ftl` and `help.rs` |
+| Commands, reasons of the Guard, approval words, session states | `crates/stayput-cli/locales/en.ftl` and `help.rs` |
 | Colours that the site shares with the app | `packages/ui/src/tokens.css` |
 
 The other words are in `src/strings.ts` and `src/docs-strings.ts`. A claim there has to be supported by
 the README, `SECURITY.md` or the status file; read them again before publishing.
 
-## Translations
-
-`content/sk` and `content/cs` translate the English files. Each records the hash of its source. When
-the source changes, the page shows the English text with a note, and `bun test apps/site/test` warns.
-To update: translate the change (keep `{{code}}` where the code blocks go), then
-
-```bash
-bun apps/site/src/stamp.ts sk security
-```
-
 ## Terminal transcript
 
-`content/transcript.<lang>.txt` is a real run of `stayput` with a scripted model. Record it again when
+`content/transcript.txt` is a real run of `stayput` with a scripted model. Record it again when
 the program's output changes: `python3 apps/site/tools/record.py target/debug/stayput` (macOS or Linux,
 port 9999 free).
 

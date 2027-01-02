@@ -1,13 +1,12 @@
 import type { Client, Snapshot } from "@stayput/client";
 import { createContext, type Dispatch, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
-import type { Language, Translate } from "../i18n/index.ts";
+import type { Translate } from "../texts/index.ts";
 import type { Action, Content } from "./layout.ts";
 import type { Shortcuts } from "./shortcuts.ts";
 
 export type App = {
   client: Client;
   t: Translate;
-  language: Language;
   mac: boolean;
   phone: boolean;
   shortcuts: Shortcuts;

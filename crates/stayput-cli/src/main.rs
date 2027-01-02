@@ -41,7 +41,7 @@ use crate::{
     approval::Keyboard,
     args::{Args, Command, JournalCommand, McpCommand, Options},
     follow::Until,
-    lang::{Code, Lang},
+    lang::Lang,
     render::{Level, Screen, Streams},
 };
 
@@ -55,8 +55,8 @@ pub struct App {
 }
 
 impl App {
-    fn new(options: Options, code: Code) -> Self {
-        let lang = Arc::new(Lang::new(code).detailed(options.verbose));
+    fn new(options: Options) -> Self {
+        let lang = Arc::new(Lang::new().detailed(options.verbose));
         let level = if options.quiet {
             Level::Quiet
         } else if options.verbose {
@@ -78,7 +78,7 @@ impl App {
         Self { options, lang, screen, home }
     }
 
-    /// The data folder, opened. The error is a translated sentence.
+    /// The data folder, opened. The error is a sentence for the person.
     pub fn store(&self) -> Result<Store, String> {
         let home = self.home.as_deref().ok_or_else(|| self.lang.t("no-home"))?;
         Store::open(home).map_err(|error| self.lang.store_error(&error))
@@ -100,15 +100,13 @@ fn main() -> ExitCode {
         Err(error) => return code(refuse(&error)),
     };
     if let Some(Command::SessionProcess { id }) = &args.command {
-        let make = |code, port| App::new(Options { port, ..args.options }, code);
+        let make = |port| App::new(Options { port, ..args.options });
         return code(launch::session_process(id, make));
     }
     if let Some(Command::GatewayProcess) = args.command {
-        let lang = args.options.lang.unwrap_or(Code::En);
-        return code(app::process(args.options, lang));
+        return code(app::process(args.options));
     }
-    let lang = lang::choose(args.options.lang, |name| env::var(name).ok());
-    let app = App::new(args.options, lang);
+    let app = App::new(args.options);
     terminal::watch_interrupts();
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build();
     code(match runtime {
@@ -120,11 +118,11 @@ fn main() -> ExitCode {
     })
 }
 
-/// Prints help, or what is wrong with the command line, in the user's language. A wrong line with
+/// Prints help, or what is wrong with the command line. A wrong line with
 /// `--key` may hold a key, so it is not repeated.
 fn refuse(error: &clap::Error) -> Exit {
     let args: Vec<String> = env::args_os().skip(1).map(|arg| arg.to_string_lossy().into_owned()).collect();
-    let lang = Lang::new(lang::choose(help::requested_lang(&args), |name| env::var(name).ok()));
+    let lang = Lang::new();
     let (text, exit) = help::answer(&lang, error, &args);
     // A reader that went away is not a failure.
     let _ = match exit {

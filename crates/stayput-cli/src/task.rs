@@ -36,7 +36,7 @@ fn tools(workspace: &Workspace, scratch: &Path, stop: &StopFlag) -> Vec<Box<dyn 
     vec![Box::new(Read), Box::new(Search), Box::new(Edit), Box::new(run)]
 }
 
-/// The model the user chose, already answering. The error is a translated sentence.
+/// The model the user chose, already answering. The error is a sentence for the person.
 pub async fn connect(app: &App, choice: &ModelChoice) -> Result<(Box<dyn Model>, ModelInfo), String> {
     let lang = &app.lang;
     let port = app.options.port;
@@ -150,7 +150,7 @@ pub async fn grade(app: &App, ready: &Prepared) -> Grade {
     }
 }
 
-/// Runs one task to its end. `None` when it was stopped. The error is a translated sentence.
+/// Runs one task to its end. `None` when it was stopped. The error is a sentence for the person.
 pub async fn turn(
     app: &App,
     ready: &Prepared,
@@ -309,7 +309,7 @@ pub async fn approve(app: &App, id: Option<&str>) -> Exit {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lang::{Code, Lang};
+    use crate::lang::Lang;
 
     #[test]
     fn a_cloud_model_is_announced_and_a_local_one_is_not() {
@@ -319,7 +319,7 @@ mod tests {
             context_tokens: None,
             locality: Locality::Cloud,
         };
-        let notice = Lang::new(Code::En).notice(&cloud_notice(&info).unwrap());
+        let notice = Lang::new().notice(&cloud_notice(&info).unwrap());
         assert!(notice.contains("file contents") && notice.contains("anthropic"), "{notice}");
         info.locality = Locality::ThisComputer;
         assert_eq!(cloud_notice(&info), None);

@@ -188,7 +188,7 @@ impl Renderer {
         self.say(&line);
     }
 
-    /// An error whose text is already translated.
+    /// An error whose text is already a sentence.
     pub fn failure(&mut self, text: &str) {
         if self.json {
             self.show(&Failure::from(text.to_owned()).into());
@@ -410,7 +410,6 @@ pub mod tests {
     use stayput_contracts::{DenyReason, Notice, Root, Target};
 
     use super::*;
-    use crate::lang::Code;
 
     #[derive(Clone, Default)]
     pub struct Buffer(Arc<Mutex<Vec<u8>>>);
@@ -431,10 +430,10 @@ pub mod tests {
         }
     }
 
-    pub fn screen(code: Code, level: Level, json: bool, terminal: bool) -> (Screen, Buffer, Buffer) {
+    pub fn screen(level: Level, json: bool, terminal: bool) -> (Screen, Buffer, Buffer) {
         let (out, err) = (Buffer::default(), Buffer::default());
         let streams = Streams { out: Box::new(out.clone()), err: Box::new(err.clone()), out_is_terminal: terminal };
-        (Screen::new(streams, Arc::new(Lang::new(code).detailed(level == Level::Verbose)), level, json), out, err)
+        (Screen::new(streams, Arc::new(Lang::new().detailed(level == Level::Verbose)), level, json), out, err)
     }
 
     fn read(shown: &str) -> Effect {
@@ -464,8 +463,8 @@ pub mod tests {
         ]
     }
 
-    fn render(level: Level, json: bool, terminal: bool, code: Code) -> (String, String) {
-        let (screen, out, err) = screen(code, level, json, terminal);
+    fn render(level: Level, json: bool, terminal: bool) -> (String, String) {
+        let (screen, out, err) = screen(level, json, terminal);
         screen.lock().start_task("7");
         events().iter().for_each(|event| screen.lock().show(event));
         (out.text(), err.text())
@@ -477,31 +476,26 @@ pub mod tests {
     }
 
     #[test]
-    fn no_control_bytes_in_any_mode_or_language() {
-        for code in Code::ALL {
-            for level in [Level::Quiet, Level::Normal, Level::Verbose] {
-                for (json, terminal) in [(false, false), (false, true), (true, false)] {
-                    let (out, err) = render(level, json, terminal, code);
-                    assert_clean(&out);
-                    assert_clean(&err);
-                }
+    fn no_control_bytes_in_any_mode() {
+        for level in [Level::Quiet, Level::Normal, Level::Verbose] {
+            for (json, terminal) in [(false, false), (false, true), (true, false)] {
+                let (out, err) = render(level, json, terminal);
+                assert_clean(&out);
+                assert_clean(&err);
             }
         }
     }
 
     #[test]
     fn every_model_line_on_a_terminal_has_the_prefix() {
-        let (out, _) = render(Level::Normal, false, true, Code::En);
+        let (out, _) = render(Level::Normal, false, true);
         assert_eq!(out.lines().count(), 2, "{out}");
         assert!(out.lines().all(|line| line.starts_with("answer: ")), "{out}");
-        let (out, err) = render(Level::Normal, false, true, Code::Sk);
-        assert!(out.lines().all(|line| line.starts_with("odpoveď: ")), "{out}");
-        assert!(err.contains("Zakázané: Čítanie súboru .env. Dôvod: súbor môže obsahovať tajomstvá."), "{err}");
     }
 
     #[test]
     fn a_pipe_gets_the_answer_unchanged() {
-        let (screen, out, _) = screen(Code::En, Level::Normal, false, false);
+        let (screen, out, _) = screen(Level::Normal, false, false);
         for text in ["A meeting.\n\n  Noth", "ing  else."] {
             screen.lock().show(&UiEvent::Text { text: text.into() });
         }
@@ -511,9 +505,9 @@ pub mod tests {
 
     #[test]
     fn three_levels() {
-        let (_, quiet) = render(Level::Quiet, false, false, Code::En);
-        let (_, normal) = render(Level::Normal, false, false, Code::En);
-        let (_, verbose) = render(Level::Verbose, false, false, Code::En);
+        let (_, quiet) = render(Level::Quiet, false, false);
+        let (_, normal) = render(Level::Normal, false, false);
+        let (_, verbose) = render(Level::Verbose, false, false);
         assert!(quiet.contains("Error: bad") && !quiet.contains("Read") && !quiet.contains("Done."), "{quiet}");
         assert!(normal.contains("Denied: Read .env.") && !normal.contains("Finished: Read"), "{normal}");
         assert!(verbose.contains("Finished: Read a") && verbose.contains("Folder: /w"), "{verbose}");
@@ -521,7 +515,7 @@ pub mod tests {
 
     #[test]
     fn json_lines_have_version_order_and_task() {
-        let (out, _) = render(Level::Normal, true, false, Code::Sk);
+        let (out, _) = render(Level::Normal, true, false);
         let lines: Vec<serde_json::Value> = out.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
         assert_eq!(lines.len(), events().len());
         for (index, line) in lines.iter().enumerate() {
@@ -545,7 +539,7 @@ pub mod tests {
             undoable: true,
         };
         let failed = UiEvent::ToolFinished { effect: run, ok: false };
-        let (screen, _, err) = screen(Code::En, Level::Normal, false, false);
+        let (screen, _, err) = screen(Level::Normal, false, false);
         screen.lock().show(&failed);
         assert_eq!(err.text(), "Failed: Run echo hi\n");
         screen.lock().set_isolation(|| Some(Refusal::MissingHelper("bwrap".into())));
@@ -565,7 +559,7 @@ pub mod tests {
 
     #[test]
     fn still_working_every_thirty_seconds() {
-        let (screen, _, err) = screen(Code::En, Level::Normal, false, false);
+        let (screen, _, err) = screen(Level::Normal, false, false);
         let mut renderer = screen.lock();
         renderer.start_task("1");
         let start = Instant::now();
@@ -590,21 +584,15 @@ pub mod tests {
 
     #[test]
     fn a_search_of_the_whole_folder_says_so() {
-        for (code, line) in [
-            (Code::En, "Search this folder\n"),
-            (Code::Sk, "Hľadanie v tomto priečinku\n"),
-            (Code::Cs, "Hledání v této složce\n"),
-        ] {
-            let (screen, _, err) = screen(code, Level::Normal, false, false);
-            let Effect::Read { target } = read("") else { unreachable!() };
-            screen.lock().show(&UiEvent::ToolStarted { effect: Effect::Search { target } });
-            assert_eq!(err.text(), line);
-        }
+        let (screen, _, err) = screen(Level::Normal, false, false);
+        let Effect::Read { target } = read("") else { unreachable!() };
+        screen.lock().show(&UiEvent::ToolStarted { effect: Effect::Search { target } });
+        assert_eq!(err.text(), "Search this folder\n");
     }
 
     #[test]
     fn every_row_of_a_wrapped_answer_has_the_prefix() {
-        let (screen, out, _) = screen(Code::En, Level::Normal, false, true);
+        let (screen, out, _) = screen(Level::Normal, false, true);
         screen.lock().set_width(|| 40);
         let model = format!("{} Approval needed. {} end", "x".repeat(31), "y".repeat(90));
         screen.lock().show(&text(&model));
@@ -622,7 +610,7 @@ pub mod tests {
 
     #[test]
     fn wide_characters_count_twice() {
-        let (screen, out, _) = screen(Code::En, Level::Normal, false, true);
+        let (screen, out, _) = screen(Level::Normal, false, true);
         screen.lock().set_width(|| 40);
         screen.lock().show(&text(&"漢".repeat(40)));
         screen.lock().show(&done());
@@ -634,7 +622,7 @@ pub mod tests {
         for (is_file, expected) in [(false, "Half\nStill working.\n"), (true, "HalfStill working.\n")] {
             let both = Buffer::default();
             let streams = Streams { out: Box::new(both.clone()), err: Box::new(both.clone()), out_is_terminal: false };
-            let screen = Screen::new(streams, Arc::new(Lang::new(Code::En)), Level::Normal, false);
+            let screen = Screen::new(streams, Arc::new(Lang::new()), Level::Normal, false);
             screen.lock().set_out_is_file(is_file);
             screen.lock().show(&text("Half"));
             screen.lock().say("Still working.");
@@ -644,7 +632,7 @@ pub mod tests {
 
     #[test]
     fn long_work_without_events_says_that_it_runs() {
-        let (screen, _, err) = screen(Code::En, Level::Normal, false, false);
+        let (screen, _, err) = screen(Level::Normal, false, false);
         screen.lock().set_working(true);
         screen.lock().tick(Instant::now() + Duration::from_secs(31));
         assert_eq!(err.text(), "Still working.\n");
@@ -652,7 +640,7 @@ pub mod tests {
 
     #[test]
     fn a_task_without_an_answer_says_so() {
-        let (screen, _, err) = screen(Code::En, Level::Normal, false, false);
+        let (screen, _, err) = screen(Level::Normal, false, false);
         screen.lock().start_task("1");
         screen.lock().show(&text(""));
         screen.lock().show(&done());
@@ -661,7 +649,7 @@ pub mod tests {
 
     #[test]
     fn a_denied_edit_without_counts_names_only_the_file() {
-        let (screen, _, err) = screen(Code::En, Level::Normal, false, false);
+        let (screen, _, err) = screen(Level::Normal, false, false);
         let Effect::Read { target } = read("a.txt") else { unreachable!() };
         let effect = Effect::Edit { target, before: None, after: [0; 32], added: 0, removed: 0 };
         screen.lock().show(&UiEvent::Denied { effect, reason: DenyReason::WriteOutside });
@@ -670,7 +658,7 @@ pub mod tests {
 
     #[test]
     fn a_complete_list_is_not_called_an_example() {
-        let lang = Lang::new(Code::En);
+        let lang = Lang::new();
         let all = Notice::CannotUndo { files: vec!["a".into(), "b".into()], total: 2 };
         assert_eq!(lang.notice(&all), "2 changes cannot be undone: a, b");
         let some = Notice::CannotUndo { files: vec!["a".into()], total: 2 };
@@ -680,20 +668,13 @@ pub mod tests {
     #[test]
     fn error_details_of_other_programs_need_verbose() {
         use stayput_contracts::ModelError;
-        for code in [Code::Sk, Code::Cs] {
-            for (level, shown) in [(Level::Normal, false), (Level::Verbose, true)] {
-                let (screen, _, err) = screen(code, level, false, false);
-                for failure in [
-                    Failure::Model { error: ModelError::Protocol("the engine sent nonsense\nDone.".into()) },
-                    Failure::from("database disk image is malformed".to_owned()),
-                ] {
-                    screen.lock().show(&failure.into());
-                }
-                let err = err.text();
-                assert_eq!(err.contains("nonsense"), shown, "{err}");
-                assert_eq!(err.contains("malformed"), shown, "{err}");
-                assert!(!err.lines().any(|line| line.starts_with("Done.")), "{err}");
-            }
+        for (level, shown) in [(Level::Normal, false), (Level::Verbose, true)] {
+            let (screen, _, err) = screen(level, false, false);
+            let error = ModelError::Protocol("the engine sent nonsense\nDone.".into());
+            screen.lock().show(&Failure::Model { error }.into());
+            let err = err.text();
+            assert_eq!(err.contains("nonsense"), shown, "{err}");
+            assert!(!err.lines().any(|line| line.starts_with("Done.")), "{err}");
         }
     }
 }

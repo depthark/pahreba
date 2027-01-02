@@ -218,7 +218,7 @@ impl Inbox for Mail<'_> {
     }
 }
 
-/// Text of the model as whole lines without secrets.
+/// Text of the model as whole lines and sentences without secrets.
 #[derive(Default)]
 struct Said(Lines);
 
@@ -281,6 +281,22 @@ mod tests {
     fn text_comes_as_whole_lines_and_nothing_is_lost() {
         assert_eq!(passed(&["Hel", "lo\nwor", "ld\n", "end"]), ["Hello\n", "world\n", "end"]);
         assert_eq!(passed(&[]), Vec::<String>::new());
+    }
+
+    /// A slow model must not leave the person in silence until the end of a long paragraph.
+    #[test]
+    fn a_whole_sentence_does_not_wait_for_the_end_of_its_line() {
+        assert_eq!(passed(&["One. Tw", "o. Three", "\nFour"]), ["One. ", "Two. ", "Three\n", "Four"]);
+        // Anything that could be the name of a secret waits, with all that follows it.
+        assert_eq!(passed(&["One. password: a. ", "b. c"]), ["One. ", "password: a. b. c"]);
+        assert_eq!(passed(&["Send Bearer. ", "x. y"]), ["Send Bearer. x. y"]);
+        let long = "Word. ".repeat(5_000);
+        let pieces: Vec<&str> = (0..long.len() / 3).map(|at| &long[3 * at..3 * at + 3]).collect();
+        let lines: Vec<String> = (0..500).map(|at| format!("Line {at}.\nNext. And")).collect();
+        let started = std::time::Instant::now();
+        assert_eq!(passed(&pieces).concat(), long);
+        assert_eq!(passed(&lines.iter().map(String::as_str).collect::<Vec<_>>()).concat(), lines.concat());
+        assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
     }
 
     #[test]

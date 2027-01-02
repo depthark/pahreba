@@ -139,6 +139,8 @@ Fix: let the bottom bar wrap to two rows and let the name and state of a row wra
 
 ## Slovak and Czech
 
+Both languages were removed later ([0021](../../decisions/0021-english-only.md)).
+
 Wrong or stiff, with a better sentence. Program first.
 
 | Where | Now | Better |

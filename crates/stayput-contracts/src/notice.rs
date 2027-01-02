@@ -1,4 +1,4 @@
-//! What Stayput says about a task, as codes. The interface translates them; the English text is for
+//! What Stayput says about a task, as codes. The interface words them; the English text is for
 //! scripts and logs.
 
 use serde::{Deserialize, Serialize};

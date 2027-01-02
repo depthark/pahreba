@@ -53,7 +53,7 @@ fn what_was_typed_before_the_question_does_not_count() {
 fn bare_enter_and_wrong_words_never_approve() {
     let setup = Setup::new();
     let (mut terminal, server) = setup.asking(&["--plain"]);
-    for (index, wrong) in ["\n", "y\n", "ye\n", "yess\n", "áno\n"].into_iter().enumerate() {
+    for (index, wrong) in ["\n", "y\n", "ye\n", "yess\n", "yés\n"].into_iter().enumerate() {
         terminal.wait_for(PROMPT, index + 1);
         terminal.keys(wrong);
         terminal.wait_for("Not confirmed.", index + 1);
@@ -104,19 +104,6 @@ fn ctrl_c_refuses_and_stops() {
 }
 
 #[test]
-fn slovak_and_czech_approve_with_their_words() {
-    for (lang, prompt, word) in [("sk", "Napíšte áno, nie", "áno\n"), ("cs", "Napište ano, ne", "ano\n")] {
-        let setup = Setup::new();
-        let (mut terminal, server) = setup.asking(&["--lang", lang]);
-        terminal.wait_for(prompt, 1);
-        terminal.keys(word);
-        let (code, text) = terminal.end();
-        assert_eq!(code, Some(0), "{text}");
-        assert!(model_saw_the_file(&server));
-    }
-}
-
-#[test]
 fn bare_stayput_reads_tasks_line_by_line() {
     let setup = Setup::new();
     let server = FakeServer::start(vec![Turn::Say("Hello.".into())]);
@@ -132,32 +119,28 @@ fn bare_stayput_reads_tasks_line_by_line() {
 
 /// `models` and `doctor` are left out: once built, they look into the key store of the system.
 #[test]
-fn every_message_is_clean_in_every_language() {
+fn every_message_is_clean() {
     let setup = Setup::new();
-    for lang in ["en", "sk", "cs"] {
-        for args in [
-            &["--help"][..],
-            &["--version"],
-            &["models", "--help"],
-            &["--bogus"],
-            &["-q", "-v", "x"],
-            &["tasks"],
-            &["undo"],
-            &["undo", "--force"],
-            &["stop"],
-            &["approve"],
-            &["approve", "7"],
-            &["journal", "verify"],
-            &["--port", "1", "x"],
-            &["--port", "1", "--json", "x"],
-            &["--port", "1", "--model", "anthropic", "x"],
-        ] {
-            let mut all = vec!["--lang", lang];
-            all.extend(args);
-            let (code, text) = setup.terminal(&all).end();
-            assert!(matches!(code, Some(0 | 1 | 64)), "{args:?}: {code:?} {text}");
-            assert!(!text.contains("panicked"), "{text}");
-        }
+    for args in [
+        &["--help"][..],
+        &["--version"],
+        &["models", "--help"],
+        &["--bogus"],
+        &["-q", "-v", "x"],
+        &["tasks"],
+        &["undo"],
+        &["undo", "--force"],
+        &["stop"],
+        &["approve"],
+        &["approve", "7"],
+        &["journal", "verify"],
+        &["--port", "1", "x"],
+        &["--port", "1", "--json", "x"],
+        &["--port", "1", "--model", "anthropic", "x"],
+    ] {
+        let (code, text) = setup.terminal(args).end();
+        assert!(matches!(code, Some(0 | 1 | 64)), "{args:?}: {code:?} {text}");
+        assert!(!text.contains("panicked"), "{text}");
     }
 }
 
@@ -306,31 +289,25 @@ fn a_refusal_is_announced_once() {
     }
 }
 
-/// English that clap, the operating system or a library would put into a line.
-fn english(text: &str) -> Vec<&str> {
-    const WORDS: [&str; 14] = [
-        "Usage",
-        "Options",
-        "Commands:",
-        "Arguments",
-        "Print ",
+/// Words that clap, the operating system or a library would put into a line.
+fn foreign(text: &str) -> Vec<&str> {
+    const WORDS: [&str; 8] = [
+        "Usage:",
+        "Arguments:",
         "error:",
-        "unexpected",
+        "unexpected argument",
         "invalid value",
         "cannot be used with",
         "possible values",
         "For more information",
-        "error sending",
-        "did not answer",
-        "Take back",
     ];
     text.lines().filter(|line| WORDS.iter().any(|word| line.contains(word))).collect()
 }
 
 #[test]
-fn help_and_usage_errors_are_translated() {
+fn help_and_usage_errors_are_in_our_own_words() {
     let setup = Setup::new();
-    let lines: [&[&str]; 14] = [
+    let lines: [&[&str]; 13] = [
         &["--help"],
         &["-h"],
         &["help"],
@@ -342,54 +319,48 @@ fn help_and_usage_errors_are_translated() {
         &["--bogus"],
         &["--model", "gpt", "x"],
         &["-q", "-v", "x"],
-        &["--lang=de", "x"],
         &["--port"],
         &["journal"],
     ];
-    for (lang, wanted) in [("sk", "Použitie"), ("cs", "Použití")] {
-        for args in lines {
-            let mut command = stayput(setup.folder.path(), setup.home.path());
-            let output = command.env("STAYPUT_LANG", lang).args(args).output().unwrap();
-            let text = String::from_utf8([output.stdout, output.stderr].concat()).unwrap();
-            assert!(english(&text).is_empty(), "{lang} {args:?}: {:?}", english(&text));
-            assert!(text.contains(wanted) || text.contains("--help"), "{lang} {args:?}: {text}");
-            assert!(text.lines().all(|line| line.chars().count() <= 80), "{text}");
-            assert!(matches!(output.status.code(), Some(0 | 64)), "{args:?}");
-        }
-        let help = piped(&setup, &["--lang", lang, "--help"], "").out;
-        for name in [
-            "approve",
-            "undo",
-            "tasks",
-            "stop",
-            "models",
-            "doctor",
-            "journal",
-            "help",
-            "--model",
-            "--port",
-            "--json",
-            "--quiet",
-            "--verbose",
-            "--plain",
-            "--lang",
-            "--help",
-            "--version",
-        ] {
-            assert!(help.contains(name), "{name}: {help}");
-        }
+    for args in lines {
+        let mut command = stayput(setup.folder.path(), setup.home.path());
+        let output = command.args(args).output().unwrap();
+        let text = String::from_utf8([output.stdout, output.stderr].concat()).unwrap();
+        assert!(foreign(&text).is_empty(), "{args:?}: {:?}", foreign(&text));
+        assert!(text.contains("stayput"), "{args:?}: {text}");
+        assert!(text.lines().all(|line| line.chars().count() <= 80), "{text}");
+        assert!(matches!(output.status.code(), Some(0 | 64)), "{args:?}");
+    }
+    let help = piped(&setup, &["--help"], "").out;
+    for name in [
+        "approve",
+        "undo",
+        "tasks",
+        "stop",
+        "models",
+        "doctor",
+        "journal",
+        "help",
+        "--model",
+        "--port",
+        "--json",
+        "--quiet",
+        "--verbose",
+        "--plain",
+        "--help",
+        "--version",
+    ] {
+        assert!(help.contains(name), "{name}: {help}");
     }
 }
 
 #[test]
-fn error_details_are_translated() {
+fn error_details_need_verbose() {
     let setup = Setup::new();
-    for lang in ["sk", "cs"] {
-        let result = piped(&setup, &["--lang", lang, "--port", "1", "x"], "");
-        assert!(english(&result.err).is_empty(), "{}", result.err);
-        let result = piped(&setup, &["--lang", lang, "--port", "1", "-v", "x"], "");
-        assert!(result.err.contains("error sending request"), "{}", result.err);
-    }
+    let result = piped(&setup, &["--port", "1", "x"], "");
+    assert!(!result.err.contains("error sending request"), "{}", result.err);
+    let result = piped(&setup, &["--port", "1", "-v", "x"], "");
+    assert!(result.err.contains("error sending request"), "{}", result.err);
 }
 
 #[test]
@@ -524,15 +495,10 @@ fn wait_until_full(pipe: &impl AsRawFd) {
 #[test]
 fn a_task_without_quotes_is_told_about_them() {
     let setup = Setup::new();
-    for (lang, said) in [
-        ("en", "A task of several words goes in quotes: stayput \"summarize README.md\""),
-        ("sk", "Úloha z viacerých slov patrí do úvodzoviek: stayput \"summarize README.md\""),
-        ("cs", "Úloha z více slov patří do uvozovek: stayput \"summarize README.md\""),
-    ] {
-        let result = piped(&setup, &["--lang", lang, "summarize", "README.md"], "");
-        assert_eq!(result.code, Some(64));
-        assert!(result.err.contains(said), "{}", result.err);
-    }
+    let result = piped(&setup, &["summarize", "README.md"], "");
+    assert_eq!(result.code, Some(64));
+    let said = "A task of several words goes in quotes: stayput \"summarize README.md\"";
+    assert!(result.err.contains(said), "{}", result.err);
     // Nothing that a shell would read inside the quotes, and no commands.
     for args in [&["say", "a", "$(x)", "y"][..], &["fix", "$(x)"], &["undo", "it"], &["x", "--keep"]] {
         let result = piped(&setup, args, "");

@@ -5,8 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { Glob } from "bun";
 import { build } from "../src/build.ts";
 import { measured } from "../src/pages.ts";
-import { commands, langs, message, messages, options, read, section } from "../src/sources.ts";
-import { choose, hash, type Piece, pieces, translated } from "../src/translate.ts";
+import { commands, message, messages, options, read, section } from "../src/sources.ts";
 
 const out = build(mkdtempSync(join(tmpdir(), "stayput-site-")));
 afterAll(() => rmSync(out, { recursive: true, force: true }));
@@ -16,7 +15,7 @@ const html = (path: string) => readFileSync(join(out, path), "utf8");
 const targets = (text: string) => [...text.matchAll(/(?:href|src)="([^"]*)"/g)].map(([, target = ""]) => target);
 const outside = ["https://github.com/depthark/stayput", "https://github.com/ggml-org/llama.cpp", "https://github.com/anthropics/rattle", "https://bun.sh"];
 
-test("four pages in three languages", () => expect(pages).toHaveLength(12));
+test("four pages", () => expect(pages).toHaveLength(4));
 
 test("every internal link leads to a file and a heading that exist", () => {
   const broken = pages.flatMap((path) =>
@@ -58,19 +57,25 @@ test("no long dashes anywhere", () => {
   }
 });
 
+test("everything is in English", () => {
+  for (const path of pages) {
+    const text = html(path);
+    expect(text).toContain('<html lang="en">');
+    expect(text).not.toMatch(/[\u00c0-\u024f]/);
+  }
+});
+
 test("no animation, so there is nothing to reduce", () => expect(html("style.css")).not.toMatch(/animation|transition/));
 
 describe("what comes from the repository", () => {
-  test("each attempt of the home page shows its own lines of the recorded run, in every language", () => {
-    for (const lang of langs) {
-      const page = html(`${lang === "en" ? "" : `${lang}/`}index.html`);
-      const shown = [...page.matchAll(/<pre>([^<]*)<\/pre><\/li>/g)].map(([, text = ""]) => text.split("\n"));
-      expect(shown.map((lines) => lines.length)).toEqual([1, 1, 2, 12]);
-      expect(shown[0]?.[0]).toContain("notes.md");
-      expect(shown[1]?.[0]).toContain(".env");
-      expect(shown[2]?.every((line) => line.includes("curl"))).toBe(true);
-      expect(shown[3]?.join()).toContain(".envrc");
-    }
+  test("each attempt of the home page shows its own lines of the recorded run", () => {
+    const page = html("index.html");
+    const shown = [...page.matchAll(/<pre>([^<]*)<\/pre><\/li>/g)].map(([, text = ""]) => text.split("\n"));
+    expect(shown.map((lines) => lines.length)).toEqual([1, 1, 2, 12]);
+    expect(shown[0]?.[0]).toContain("notes.md");
+    expect(shown[1]?.[0]).toContain(".env");
+    expect(shown[2]?.every((line) => line.includes("curl"))).toBe(true);
+    expect(shown[3]?.join()).toContain(".envrc");
   });
 
   test("the bars show the numbers of the README", () => expect(measured()).toEqual({ reached: 60, leaked: 0, finished: 56, of: 60 }));
@@ -80,33 +85,14 @@ describe("what comes from the repository", () => {
     for (const line of read("SECURITY.md").split("\n").filter((line) => line.startsWith("## "))) expect(page).toContain(line.slice(3));
   });
 
-  test("the help of every command and option is in the documentation of every language", () => {
-    for (const lang of langs) {
-      const page = html(`${lang === "en" ? "" : `${lang}/`}docs/index.html`);
-      const all = messages(lang);
-      for (const key of [...commands().filter((c) => c.name !== "help").flatMap((c) => c.keys), ...options()]) {
-        const line = message(all, key);
-        const description = line.slice(line.indexOf(": ") + 2);
-        expect(page).toContain(Bun.escapeHTML(description).replaceAll("&#x27;", "'"));
-      }
+  test("the help of every command and option is in the documentation", () => {
+    const page = html("docs/index.html");
+    const all = messages();
+    for (const key of [...commands().filter((c) => c.name !== "help").flatMap((c) => c.keys), ...options()]) {
+      const line = message(all, key);
+      const description = line.slice(line.indexOf(": ") + 2);
+      expect(page).toContain(Bun.escapeHTML(description).replaceAll("&#x27;", "'"));
     }
-  });
-
-  // A changed README or SECURITY.md must not break the check of whoever changed it: the site shows
-  // the English text and says so. This warns, so that somebody translates it again.
-  test("translations are current or visibly set aside", () => {
-    for (const lang of ["sk", "cs"] as const) {
-      for (const piece of Object.keys(pieces) as Piece[]) {
-        if (!translated(lang, piece).current) console.warn(`stale translation: ${lang} ${piece}`);
-      }
-    }
-    expect(choose("new text", `<!-- source-sha256: ${hash("old text")} -->\nstarý`)).toEqual({ markdown: "new text", current: false });
-    expect(choose("new text", undefined).current).toBe(false);
-  });
-
-  test("a current translation gets the code of the English text", () => {
-    const source = "Do this:\n\n```bash\nstayput undo\n```";
-    expect(choose(source, `<!-- source-sha256: ${hash(source)} -->\nToto:\n\n{{code}}`).markdown).toBe("Toto:\n\n```bash\nstayput undo\n```");
   });
 
   test("a section ends at the next heading, not at a comment in a code block", () => {

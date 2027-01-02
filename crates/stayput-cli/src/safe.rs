@@ -52,7 +52,7 @@ mod tests {
     #[test]
     fn nothing_dangerous_survives() {
         assert!(!safe(EVIL, true).chars().any(is_dangerous));
-        assert_eq!(safe("č. 5\nďalej", true), "č. 5\nďalej");
+        assert_eq!(safe("n° 5\nété", true), "n° 5\nété");
         assert_eq!(safe("a\nb", false), "a\\u{a}b");
     }
 

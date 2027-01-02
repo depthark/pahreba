@@ -1,43 +1,39 @@
 import { describe, expect, test } from "bun:test";
 import type { ApprovalRequest, Effect } from "@stayput/protocol";
 import { diff, runQuestion, seeds, sendQuestion } from "../../../packages/client/fake/seed.ts";
-import { languages, translator } from "../src/i18n/index.ts";
 import { allowKey, mcpServer, notice, where } from "../src/lib/describe.ts";
 import { parseDiff } from "../src/lib/diff.ts";
 import { timeline } from "../src/lib/timeline.ts";
 import { type Action, initial, type Layout, leaves, place, reduce, restore } from "../src/state/layout.ts";
 import { chord, defaults, reachesTerminal } from "../src/state/shortcuts.ts";
+import { t } from "../src/texts/index.ts";
+import { messages } from "../src/texts/messages.ts";
 
 const run = (...actions: Action[]) => actions.reduce(reduce, initial());
 const tab = (layout: Layout) => layout.tabs.find((t) => t.id === layout.active) as Layout["tabs"][number];
 const session = (id: string) => ({ kind: "session", session: id }) as const;
 
-describe("languages", () => {
-  const shape = (messages: object) =>
-    Object.entries(messages).map(([key, value]) => {
-      const forms = typeof value === "string" ? [value] : Object.values(value as Record<string, string>);
-      expect(forms.every((form) => form.trim().length > 0)).toBe(true);
-      const names = [...new Set(forms.flatMap((form) => form.match(/\{\w+\}/g) ?? []))].sort();
-      return `${key} ${typeof value} ${names.join()}`;
-    }).sort();
-
-  test("sk, cs and en have the same keys, forms and placeholders", () => {
-    expect(shape(languages.sk)).toEqual(shape(languages.en));
-    expect(shape(languages.cs)).toEqual(shape(languages.en));
+describe("texts", () => {
+  test("none is empty, and a plural has the same placeholders in both forms", () => {
+    const names = (text: string) => [...new Set(text.match(/\{\w+\}/g) ?? [])].sort();
+    for (const message of Object.values(messages)) {
+      const forms = typeof message === "string" ? [message] : [message.one, message.other];
+      for (const form of forms) {
+        expect(form.trim()).not.toBe("");
+        expect(names(form)).toEqual(names(forms[0] as string));
+      }
+    }
   });
 
-  test("plurals follow the language, and values are not expanded again", () => {
-    const sk = translator("sk");
-    expect([1, 3, 5].map((count) => sk("steps.count", { count }))).toEqual(["1 krok", "3 kroky", "5 krokov"]);
-    expect(translator("en")("effect.read", { what: "{added}" })).toBe("Read {added}");
+  test("a number chooses the plural, and values are not expanded again", () => {
+    expect([1, 3].map((count) => t("steps.count", { count }))).toEqual(["1 step", "3 steps"]);
+    expect(t("effect.read", { what: "{added}" })).toBe("Read {added}");
   });
 
-  test("changes that cannot be undone are counted in the plural of the language", () => {
-    const said = (language: "en" | "sk" | "cs", total: number) => notice({ code: "cannot_undo", files: ["a"], total }, translator(language));
-    expect(said("en", 1)).toBe("1 change cannot be undone, for example: a");
-    expect(said("en", 2)).toBe("2 changes cannot be undone, for example: a");
-    expect([1, 3, 5].map((total) => said("sk", total).split(",")[0])).toEqual(["1 zmena sa nedá vrátiť", "3 zmeny sa nedajú vrátiť", "5 zmien sa nedá vrátiť"]);
-    expect([1, 3, 5].map((total) => said("cs", total).split(",")[0])).toEqual(["1 změnu nelze vrátit", "3 změny nelze vrátit", "5 změn nelze vrátit"]);
+  test("changes that cannot be undone are counted", () => {
+    const said = (total: number) => notice({ code: "cannot_undo", files: ["a"], total }, t);
+    expect(said(1)).toBe("1 change cannot be undone, for example: a");
+    expect(said(2)).toBe("2 changes cannot be undone, for example: a");
   });
 });
 

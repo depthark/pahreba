@@ -199,7 +199,7 @@ mod tests {
         let expand = |text: &str| expand(home.path(), folder.path(), text);
         assert_eq!(expand("/review a.rs and b.rs"), message("Find bugs in a.rs and b.rs."));
         assert_eq!(expand("/plain"), message("Say hello."));
-        assert_eq!(expand("/plain\nin Slovak"), message("Say hello.\n\nTask: in Slovak"));
+        assert_eq!(expand("/plain\nin German"), message("Say hello.\n\nTask: in German"));
         assert_eq!(expand("/tidy src"), message("Work by these instructions:\n\nBe tidy.\n\nTask: src"));
         assert_eq!(expand("/nothing here"), Expanded::Unknown("nothing".into()));
         for ordinary in ["fix it", "/etc/hosts is wrong", "/", "/../x", "/Users", "a /review"] {

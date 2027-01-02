@@ -99,7 +99,7 @@ test("the terminal takes keys, is left by a shortcut and has a text view", async
   await expect(page.getByRole("region", { name: "Terminal content as text" })).toContainText("$ pwd");
 });
 
-test("languages, theme and own shortcuts are remembered", async ({ page }) => {
+test("theme and own shortcuts are remembered", async ({ page }) => {
   await enter(page);
   const command = async (text: string) => {
     await page.keyboard.press("Control+KeyK");
@@ -117,9 +117,7 @@ test("languages, theme and own shortcuts are remembered", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
   await command("Theme");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await command("slovenčina");
-  await expect(page.getByRole("button", { name: "Nová relácia" })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Nová relácia" })).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("lang", "sk");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });

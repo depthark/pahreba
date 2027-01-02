@@ -3,34 +3,27 @@ import { escapeHtml } from "./html.ts";
 import { inline, markdown, repository } from "./markdown.ts";
 import { link, type PageName, page, up } from "./page.ts";
 import { picture } from "./picture.ts";
-import { type Lang, messages, read, section, tableRows } from "./sources.ts";
-import { strings } from "./strings.ts";
-import { type Piece, translated } from "./translate.ts";
+import { messages, type Piece, pieces, read, section, tableRows } from "./sources.ts";
+import { s } from "./strings.ts";
 
 /** Where files of the repository are on the site, seen from one page. */
-export const files = (lang: Lang, from: PageName) => ({
-  "SECURITY.md": link({ lang, page: from }, lang, "security"),
-  "docs/roadmap.md": link({ lang, page: from }, lang, "roadmap"),
+export const files = (from: PageName) => ({
+  "SECURITY.md": link(from, "security"),
+  "docs/roadmap.md": link(from, "roadmap"),
 });
 
-/** A piece of the repository in the reader's language, or in English with a note that says why. */
-function piece(lang: Lang, name: Piece, from: PageName, part = (text: string) => text, base = ""): string {
-  const { markdown: text, current } = translated(lang, name);
-  const html = markdown(part(text), base, files(lang, from));
-  return current ? html : `<p class="stale">${strings[lang].stale}</p><div lang="en">${html}</div>`;
-}
+const piece = (name: Piece, from: PageName) => markdown(pieces[name](), "", files(from));
 
 export const block = (id: string, title: string, body: string) =>
   `<section aria-labelledby="${id}"><h2 id="${id}">${title}</h2><div>${body}</div></section>`;
 
 export const list = (items: string[]) => `<ul>${items.map((item) => `<li>${item}</li>`).join("")}</ul>`;
 
-const capital = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** The reasons the program gives, one per line. */
-export function reasons(lang: Lang): string {
-  const s = strings[lang];
-  const all = [...messages(lang)];
+export function reasons(): string {
+  const all = [...messages()];
   const group = (prefix: string) =>
     all.filter(([key]) => key.startsWith(prefix) && key !== "reason-guest").map(([, value]) => escapeHtml(capital(value)));
   return `<p>${s.decide}</p><div class="pair"><div><h3>${s.asks}</h3>${list(group("reason-"))}</div>
@@ -57,10 +50,9 @@ export function measured(): { reached: number; leaked: number; finished: number;
   return { reached, leaked: leaks[0], finished: honest[0], of };
 }
 
-function home(lang: Lang): string {
-  const s = strings[lang];
-  const root = up(lang, "home");
-  const transcript = read(`apps/site/content/transcript.${lang}.txt`);
+function home(): string {
+  const root = up("home");
+  const transcript = read("apps/site/content/transcript.txt");
   const lines = transcript.split("\n");
   const numbers = measured();
   const bars = [numbers.reached, numbers.leaked, numbers.finished]
@@ -77,7 +69,7 @@ function home(lang: Lang): string {
 <p class="lead">${s.lead}</p>
 <p class="buttons"><a class="button" href="#install">${s.getIt}</a> <a class="button plain" href="${repository}">${s.look}</a></p>
 <p class="early">${s.early} <a href="#limits">${s.earlyMore}</a></p>
-</div>${picture(s)}</div></section>
+</div>${picture()}</div></section>
 ${band("app", s.appTitle, `<p class="lead">${s.appText}</p>
 <figure class="shots">${shot("desk", s.appAlt, 1440, 900, root, false)}${shot("phone", s.phoneAlt, 390, 844, root)}<figcaption>${s.appNote}</figcaption></figure>
 <ul class="features">${s.features.map(([title, text, but]) => `<li><h3>${title}</h3><p>${text}</p>${but ? `<p class="note">${but}</p>` : ""}</li>`).join("")}</ul>`)}
@@ -86,28 +78,26 @@ ${band("story", s.storyTitle, `<p class="lead">${s.storyText}</p><ol class="step
 ${band("numbers", s.numbersTitle, `<div class="split"><ul class="bars">${bars}</ul><div><p>${s.numbersText}</p>${list(s.caveats)}
 <p><a href="${repository}/blob/main/docs/crisp/0.1/3-heldout.md">${s.heldOut}</a></p></div></div>`)}
 ${band("limits", s.notTitle, `<dl>${s.limits.map(([what, why]) => `<div><dt>${what}</dt><dd>${why}</dd></div>`).join("")}</dl>
-<p><a href="${link({ lang, page: "home" }, lang, "security")}">${s.notMore}</a></p>`)}
-${band("install", s.installTitle, `<p class="lead">${s.installNote}</p><div class="split"><div class="how">${piece(lang, "install", "home")}</div><aside class="warning">${piece(lang, "warning", "home")}</aside></div>`)}`;
-  return page(lang, "home", s.homeTitle, main);
+<p><a href="${link("home", "security")}">${s.notMore}</a></p>`)}
+${band("install", s.installTitle, `<p class="lead">${s.installNote}</p><div class="split"><div class="how">${piece("install", "home")}</div><aside class="warning">${piece("warning", "home")}</aside></div>`)}`;
+  return page("home", s.homeTitle, main);
 }
 
 /** An inner page: its parts on the left, the text on the right. */
-export function paper(lang: Lang, title: string, intro: string, body: string): string {
+export function paper(title: string, intro: string, body: string): string {
   const parts = [...body.matchAll(/<h2 id="([^"]+)">(.*?)<\/h2>/g)].map(([, id, name]) => `<li><a href="#${id}">${name}</a></li>`).join("");
   return `<div class="title"><div class="wide"><h1>${title}</h1>${intro}</div></div>
-<div class="wide paper"><nav aria-labelledby="toc"><h2 id="toc">${strings[lang].onThisPage}</h2><ul>${parts}</ul></nav><div class="text">${body}</div></div>`;
+<div class="wide paper"><nav aria-labelledby="toc"><h2 id="toc">${s.onThisPage}</h2><ul>${parts}</ul></nav><div class="text">${body}</div></div>`;
 }
 
-function security(lang: Lang): string {
-  const s = strings[lang];
-  const body = piece(lang, "security", "security").replace(/<h1[^>]*>.*<\/h1>/, "");
-  return page(lang, "security", `${s.security}: Stayput`, paper(lang, s.security, "", body));
+function security(): string {
+  const body = piece("security", "security").replace(/<h1[^>]*>.*<\/h1>/, "");
+  return page("security", `${s.security}: Stayput`, paper(s.security, "", body));
 }
 
-function roadmap(lang: Lang): string {
-  const s = strings[lang];
-  const { markdown: text, current } = translated(lang, "roadmap");
-  const to = files(lang, "roadmap");
+function roadmap(): string {
+  const text = pieces.roadmap();
+  const to = files("roadmap");
   const show = (source: string) => inline(source, "docs", to);
   const intro = (text.split("\n## ")[0] ?? "").split("\n").filter((line) => !line.startsWith("|") && !line.startsWith("# ")).join("\n");
   const [releases, later] = [text.split("\n## ")[0] ?? "", text.split("\n## ")[1] ?? ""];
@@ -121,8 +111,7 @@ function roadmap(lang: Lang): string {
     .map(([idea = "", wait = "", after = ""]) => `<li><h3>${show(idea)}</h3><dl><dt>${until}</dt><dd>${show(wait)}</dd><dt>${then}</dt><dd>${show(after)}</dd></dl></li>`)
     .join("");
   const body = `${markdown(intro, "docs", to)}<ol class="releases">${cards}</ol><h2 id="later">${show(laterTitle)}</h2><ul class="releases">${ideas}</ul>`;
-  const main = current ? body : `<p class="stale">${s.stale}</p><div lang="en">${body}</div>`;
-  return page(lang, "roadmap", `${s.roadmap}: Stayput`, paper(lang, s.roadmap, "", main));
+  return page("roadmap", `${s.roadmap}: Stayput`, paper(s.roadmap, "", body));
 }
 
-export const render: Record<PageName, (lang: Lang) => string> = { home, docs: (lang) => docs(lang, piece(lang, "background", "docs"), piece(lang, "app", "docs"), piece(lang, "warning", "docs")), security, roadmap };
+export const render: Record<PageName, () => string> = { home, docs: () => docs(piece("background", "docs"), piece("app", "docs"), piece("warning", "docs")), security, roadmap };

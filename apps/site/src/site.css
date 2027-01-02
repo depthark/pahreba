@@ -1,8 +1,6 @@
 /* biome-ignore-all lint/style/noDescendingSpecificity: the rules follow the page from top to bottom */
 /* The site: a picture book for grown ups. Flat fields of colour from edge to edge, one house, big words. */
-@font-face { font-family: Gabarito; src: url(fonts/gabarito-latin-ext.woff2) format("woff2"); font-weight: 400 900; font-display: swap; unicode-range: U+100-107, U+10A-113, U+116-11B, U+139-13E, U+141-148, U+154-15B, U+15E-161, U+164-165, U+16A-17E; }
 @font-face { font-family: Gabarito; src: url(fonts/gabarito-latin.woff2) format("woff2"); font-weight: 400 900; font-display: swap; unicode-range: U+20-7E, U+A0-FF, U+2018-201E, U+2026, U+20AC; }
-@font-face { font-family: Figtree; src: url(fonts/figtree-latin-ext.woff2) format("woff2"); font-weight: 300 900; font-display: swap; unicode-range: U+100-107, U+10A-113, U+116-11B, U+139-13E, U+141-148, U+154-15B, U+15E-161, U+164-165, U+16A-17E; }
 @font-face { font-family: Figtree; src: url(fonts/figtree-latin.woff2) format("woff2"); font-weight: 300 900; font-display: swap; unicode-range: U+20-7E, U+A0-FF, U+2018-201E, U+2026, U+20AC; }
 
 :root {
@@ -60,11 +58,6 @@ main:focus { outline: none; }
 .top a { display: inline-block; padding: 0.6rem 0; color: var(--text); font-weight: 600; text-decoration: none; }
 .top a:hover, .top a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.4em; }
 .top .brand, footer .brand { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 1.6rem; font-weight: 800; text-decoration: none; }
-.languages { margin-left: auto; position: relative; }
-.languages summary { cursor: pointer; padding: 0.6rem 0; font-weight: 600; list-style: none; }
-.languages summary::-webkit-details-marker { display: none; }
-.languages summary::after { content: " \25BE" / ""; }
-.languages ul { position: absolute; right: 0; flex-direction: column; background: var(--raised); border-radius: 0.75rem; padding: 0.4rem 1.1rem; box-shadow: 0 0.4rem 1.5rem rgb(0 20 60 / 0.25); }
 
 .button { display: inline-block; background: var(--text); color: var(--bg); border: 2px solid var(--text); border-radius: 0.8rem; padding: 0.8rem 1.4rem; font-size: 1.15rem; font-weight: 700; text-decoration: none; }
 .button.plain { background: transparent; color: var(--text); }
@@ -119,7 +112,6 @@ main:focus { outline: none; }
 .install :not(pre) > code { background: var(--raised); }
 .warning { border-top: 0.5rem solid var(--notice); background: var(--raised); border-radius: 0.75rem; padding: 1rem 1.25rem; align-self: start; }
 .warning > :last-child { margin-bottom: 0; }
-.stale { border: 1px dashed var(--line-strong); padding: 0.5rem 0.75rem; }
 
 footer { background: var(--ground); color: var(--on-ground, #0c1a30); padding: 2.5rem 0 3rem; }
 footer .wide { display: grid; gap: 1rem 3rem; }
@@ -218,7 +210,7 @@ thead th { border-bottom: 2px solid var(--text); }
   }
   body { font-size: 10.5pt; color: #000; }
   .wide { width: 100%; }
-  .skip, .top nav, .languages, .paper nav, .picture, .shots, .buttons { display: none; }
+  .skip, .top nav, .paper nav, .picture, .shots, .buttons { display: none; }
   .hero .wide, .paper, .split { display: block; }
   .band { padding-block: 1rem; }
   pre, .story pre { background: #fff; border: 1px solid #bbb; }

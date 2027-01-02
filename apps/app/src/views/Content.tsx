@@ -1,7 +1,7 @@
 import type { Snapshot } from "@stayput/client";
 import { oneLine } from "@stayput/ui";
-import type { Translate } from "../i18n/index.ts";
 import type { Content } from "../state/layout.ts";
+import type { Translate } from "../texts/index.ts";
 import { ApprovalStack } from "./Approvals.tsx";
 import { Changes } from "./Changes.tsx";
 import { NewSession } from "./NewSession.tsx";

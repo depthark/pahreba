@@ -17,30 +17,34 @@ use stayput_core::without_secrets;
 const LOOK_BACK: usize = 8 * 1024;
 const LONGEST_KEY: usize = 32 * 1024;
 
-/// Text that comes in pieces, given on as whole lines without secrets. A secret that arrives in pieces
+/// Text that comes in pieces, given on as whole lines and sentences without secrets. A secret that arrives in pieces
 /// would pass a check of the pieces.
 #[derive(Default)]
 pub struct Lines {
     all: String,
-    /// Bytes of the cleaned text that were passed on.
+    /// Bytes of the text that were looked at, and of the cleaned text that were passed on.
+    seen: usize,
     passed: usize,
 }
 
 impl Lines {
-    /// The new whole lines.
+    /// The new whole lines, and the whole sentences of an open line that cannot hold a secret.
     pub fn add(&mut self, text: &str) -> Option<String> {
         self.all.push_str(text);
-        if !text.contains('\n') {
-            return None;
-        }
         let whole = self.all.rfind('\n').map_or(0, |at| at + 1);
-        let new = self.up_to(whole);
         let done = self.all.get(..whole).unwrap_or_default();
         // The end of a private key that is still open must be recognised as such.
         let key_is_open = done.rfind("-----BEGIN") > done.rfind("-----END");
+        let end = whole + if key_is_open { 0 } else { sentences(self.all.get(whole..).unwrap_or_default()) };
+        if end <= self.seen {
+            return None;
+        }
+        let new = self.up_to(end);
         if whole > if key_is_open { LONGEST_KEY } else { LOOK_BACK } {
+            let done = without_secrets(self.all.get(..whole).unwrap_or_default());
+            self.passed = self.passed.saturating_sub(done.len());
+            self.seen -= whole;
             self.all.drain(..whole);
-            self.passed = 0;
         }
         new
     }
@@ -56,8 +60,24 @@ impl Lines {
         let clean = without_secrets(self.all.get(..end).unwrap_or_default());
         let new = clean.get(self.passed..).filter(|new| !new.is_empty()).map(str::to_owned);
         self.passed = self.passed.max(clean.len());
+        self.seen = self.seen.max(end);
         new
     }
+}
+
+/// Bytes of the whole sentences at the start of an open line. Only up to a character or word that can begin a
+/// secret with a name: what follows may belong to it, so that waits for the end of the line. So does a very long line,
+/// which would be looked through again for each of its sentences.
+fn sentences(line: &str) -> usize {
+    if line.len() > LOOK_BACK {
+        return 0;
+    }
+    let head = line.split([':', '=']).next().unwrap_or_default();
+    let lower = head.to_ascii_lowercase();
+    if ["bearer", "basic", "-----"].iter().any(|word| lower.contains(word)) {
+        return 0;
+    }
+    [". ", "! ", "? "].iter().filter_map(|end| head.rfind(end)).max().map_or(0, |at| at + 2)
 }
 
 /// A body whose session hears no secrets.

@@ -21,7 +21,7 @@ use stayput_gateway::{Devices, Embedded, Gateway, Launcher, Options};
 use crate::{
     App,
     args::PhoneRight,
-    lang::{Arg, Code},
+    lang::Arg,
     launch::{Order, launch, sessions},
     safe::safe,
 };
@@ -86,7 +86,7 @@ fn ensure(app: &App) -> Result<(PathBuf, Window), String> {
     }
     let program = std::env::current_exe().map_err(|error| wrong(app, &error))?;
     let mut command = Command::new(program);
-    command.arg("gateway-process").args(["--lang", app.lang.code().tag()]);
+    command.arg("gateway-process");
     if let Some(port) = app.options.port {
         command.args(["--port", &port.to_string()]);
     }
@@ -261,8 +261,8 @@ const LOOK: Duration = Duration::from_millis(300);
 
 /// The background process. It ends when `window.json` is no longer its own: `stayput app --close` removes
 /// the file, and a newer gateway writes another one.
-pub fn process(options: crate::args::Options, code: Code) -> Exit {
-    let app = App::new(options, code);
+pub fn process(options: crate::args::Options) -> Exit {
+    let app = App::new(options);
     let (Ok(folder), Ok(sessions)) = (folder(&app), sessions(&app)) else { return Exit::Error };
     let names = names(&folder);
     // Browsers of an earlier time have lost their token with their tab.

@@ -4,8 +4,6 @@ use std::str::FromStr;
 
 use clap::{Parser, Subcommand};
 
-use crate::lang::Code;
-
 /// An agent that works in the current folder and asks before anything leaves it.
 #[derive(Debug, Parser)]
 // No colour: help and errors are lines like everything else (decision 0010).
@@ -39,8 +37,6 @@ pub struct Options {
     /// No bell. Stayput never uses colour or redraws.
     #[arg(long, global = true)]
     pub plain: bool,
-    #[arg(long, global = true, value_enum)]
-    pub lang: Option<Code>,
     /// An MCP server that was added with `stayput mcp add`, for this task.
     #[arg(long = "mcp", value_name = "NAME")]
     pub mcp: Vec<String>,
@@ -289,7 +285,7 @@ mod tests {
     fn tasks_commands_and_options() {
         assert_eq!(parse("stayput hello").task.as_deref(), Some("hello"));
         assert_eq!(parse("stayput -").task.as_deref(), Some("-"));
-        assert!(matches!(parse("stayput --lang sk tasks").command, Some(Command::Tasks)));
+        assert!(matches!(parse("stayput --plain tasks").command, Some(Command::Tasks)));
         assert!(matches!(parse("stayput undo --force --json").command, Some(Command::Undo { force: true })));
         assert!(matches!(parse("stayput approve").command, Some(Command::Approve { id: None })));
         assert_eq!(

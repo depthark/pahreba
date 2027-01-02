@@ -1,35 +1,26 @@
 import { escapeHtml } from "./html.ts";
 import { repository, site } from "./markdown.ts";
-import { type Lang, langs } from "./sources.ts";
-import { strings } from "./strings.ts";
+import { s } from "./strings.ts";
 
 export const pageNames = ["home", "docs", "security", "roadmap"] as const;
 export type PageName = (typeof pageNames)[number];
 
 /** Folder of a page, from the root of the site. */
-export const folder = (lang: Lang, page: PageName) => `${lang === "en" ? "" : `${lang}/`}${page === "home" ? "" : `${page}/`}`;
+export const folder = (page: PageName) => (page === "home" ? "" : `${page}/`);
 
-/** Relative, so that the site works under any address. */
-export function link(from: { lang: Lang; page: PageName }, lang: Lang, page: PageName): string {
-  const up = "../".repeat(folder(from.lang, from.page).split("/").length - 1);
-  return `${up}${folder(lang, page)}` || "./";
-}
+/** From a page to the root of the site. Relative, so that the site works under any address. */
+export const up = (page: PageName) => (page === "home" ? "" : "../");
 
-export const up = (lang: Lang, page: PageName) => "../".repeat(folder(lang, page).split("/").length - 1);
+export const link = (from: PageName, to: PageName) => `${up(from)}${folder(to)}` || "./";
 
 export const policy = "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'";
 
-export function page(lang: Lang, name: PageName, title: string, main: string): string {
-  const s = strings[lang];
-  const here = { lang, page: name };
+export function page(name: PageName, title: string, main: string): string {
   const items = (names: readonly PageName[]) =>
-    names.map((to) => `<li><a href="${link(here, lang, to)}"${to === name ? ' aria-current="page"' : ""}>${s[to]}</a></li>`).join("");
-  const languages = langs
-    .map((to) => `<li><a href="${link(here, to, name)}" hreflang="${to}" lang="${to}"${to === lang ? ' aria-current="true"' : ""}>${strings[to].name}</a></li>`)
-    .join("");
-  const root = up(lang, name);
+    names.map((to) => `<li><a href="${link(name, to)}"${to === name ? ' aria-current="page"' : ""}>${s[to]}</a></li>`).join("");
+  const root = up(name);
   return `<!doctype html>
-<html lang="${lang}">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${policy}">
@@ -48,9 +39,8 @@ export function page(lang: Lang, name: PageName, title: string, main: string): s
 <body class="${name}">
 <a class="skip" href="#content">${s.skip}</a>
 <header class="top">
-<a class="brand" href="${link(here, lang, "home")}"><img src="${root}mark.svg" alt="" width="36" height="36">Stayput</a>
+<a class="brand" href="${link(name, "home")}"><img src="${root}mark.svg" alt="" width="36" height="36">Stayput</a>
 <nav aria-label="${s.nav}"><ul>${items(pageNames.slice(1))}<li><a href="${repository}">GitHub</a></li></ul></nav>
-<details class="languages"><summary><span class="sr-only">${s.languages}: </span>${s.name}</summary><ul>${languages}</ul></details>
 </header>
 <main id="content" tabindex="-1">
 ${main}

@@ -204,9 +204,9 @@ mod tests {
 
     #[test]
     fn whole_sentences_and_lines() {
-        let (early, rest) = feed(&["Cena je 3", ".5 eur, napr", ". dnes. Dru", "há veta.\nTre", "tia"]);
-        assert_eq!(early, ["Cena je 3.5 eur, napr. dnes.", "Druhá veta."]);
-        assert_eq!(rest, ["Tretia"]);
+        let (early, rest) = feed(&["It costs 3", ".5 euro, e.g", ". today. The se", "cond one.\nThe thi", "rd"]);
+        assert_eq!(early, ["It costs 3.5 euro, e.g. today.", "The second one."]);
+        assert_eq!(rest, ["The third"]);
     }
 
     #[test]
@@ -220,7 +220,7 @@ mod tests {
 
     #[test]
     fn long_text_is_cut_under_a_thousand_characters() {
-        for text in ["word ".repeat(900), "č".repeat(3000), format!("```\n{}\n", "x".repeat(2500))] {
+        for text in ["word ".repeat(900), "é".repeat(3000), format!("```\n{}\n", "x".repeat(2500))] {
             let (mut pieces, rest) = feed(&[&text]);
             pieces.extend(rest);
             assert!(pieces.len() > 2);

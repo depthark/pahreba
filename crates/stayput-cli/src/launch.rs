@@ -18,7 +18,6 @@ use crate::{
     App,
     args::ModelChoice,
     keep_out::KeepOut,
-    lang::Code,
     safe::safe,
     session_guest::{self, GuestBody},
     session_task::TaskBody,
@@ -38,7 +37,6 @@ pub struct Order {
     /// `false` only when the person wants another agent without the sandbox.
     pub sandbox: bool,
     pub port: Option<u16>,
-    pub lang: String,
     /// The session that is over and goes on.
     pub again: Option<SessionInfo>,
     /// MCP servers of the task.
@@ -56,7 +54,6 @@ impl Order {
             worktree: false,
             sandbox: true,
             port: app.options.port,
-            lang: app.lang.code().tag().to_owned(),
             again: None,
             mcp: Vec::new(),
             branch: None,
@@ -100,7 +97,7 @@ pub fn sessions(app: &App) -> Result<PathBuf, String> {
     Ok(app.home.as_ref().ok_or_else(|| app.lang.t("no-home"))?.join("sessions"))
 }
 
-/// Starts the session and returns when it answers. The error is a translated sentence.
+/// Starts the session and returns when it answers. The error is a sentence for the person.
 pub fn launch(app: &App, mut order: Order) -> Result<SessionInfo, String> {
     let lang = &app.lang;
     let folder = sessions(app)?;
@@ -202,8 +199,8 @@ fn worktree(project: &Path, wanted: &str, id: &str) -> Result<Worktree, Worktree
     Ok(Worktree { branch, folder })
 }
 
-/// The process of a session. `make` builds the application once the language is known.
-pub fn session_process(id: &str, make: impl FnOnce(Code, Option<u16>) -> App) -> Exit {
+/// The process of a session. `make` builds the application once the order is read.
+pub fn session_process(id: &str, make: impl FnOnce(Option<u16>) -> App) -> Exit {
     let read = || -> Result<(PathBuf, Order), String> {
         let folder = stayput_host::default_folder().map_err(|error| error.to_string())?;
         let path = order_path(&folder, id);
@@ -218,7 +215,7 @@ pub fn session_process(id: &str, make: impl FnOnce(Code, Option<u16>) -> App) ->
             return Exit::Usage;
         }
     };
-    let app = make(Code::from_tag(&order.lang), order.port);
+    let app = make(order.port);
     let (kind, body) = body(app, &order);
     let session = Session {
         sessions: folder,

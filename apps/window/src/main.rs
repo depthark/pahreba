@@ -15,19 +15,12 @@ mod watch;
 
 use std::io::Write;
 
-use stayput_window::text::Lang;
 use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 
 /// Lines for whoever started the program in a terminal. Never a link, a token or a session's text.
 fn log(line: &str) {
     let _ = writeln!(std::io::stderr(), "stayput-window: {line}");
-}
-
-/// The language of the system; `STAYPUT_LANG` wins, as in the `stayput` program.
-fn language() -> Lang {
-    let tag = std::env::var("STAYPUT_LANG").ok().or_else(sys_locale::get_locale);
-    Lang::from_tag(&tag.unwrap_or_default())
 }
 
 /// The configuration and icons, read at build time. Only one place may expand this.
@@ -45,8 +38,7 @@ fn main() {
             shell::own_page(context.app_handle(), request.uri().path())
         })
         .setup(|app| {
-            let lang = language();
-            app.manage(shell::Shell::new(lang));
+            app.manage(shell::Shell::new());
             menu::install(app.handle())?;
             shell::build(app.handle())?;
             notify::prepare(&app.config().identifier);

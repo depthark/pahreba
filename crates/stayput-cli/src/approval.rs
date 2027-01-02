@@ -44,7 +44,6 @@ struct Request {
     intro: String,
     fields: Vec<(String, Value)>,
     word: &'static str,
-    also: Option<&'static str>,
 }
 
 impl Request {
@@ -175,8 +174,8 @@ impl Request {
         fields.push(field("field-undo", own(undo)));
 
         // Something that can be undone needs `yes`; the rest needs the verb.
-        let (word, also) = if request.reversible { ("word-yes", Some("word-yes-also")) } else { (verb, None) };
-        Self { intro: lang.t(intro), fields, word, also }
+        let word = if request.reversible { "word-yes" } else { verb };
+        Self { intro: lang.t(intro), fields, word }
     }
 
     /// A question of another agent. All of it is the agent's text; Stayput only passes it on.
@@ -186,7 +185,7 @@ impl Request {
             fields.push((lang.t("field-guest-detail"), Value::Foreign(detail.to_owned())));
         }
         fields.push((lang.t("field-why"), Value::Own(lang.t("reason-guest"))));
-        Self { intro: lang.t("guest-asks"), fields, word: "word-allow", also: None }
+        Self { intro: lang.t("guest-asks"), fields, word: "word-allow" }
     }
 
     fn cut(&self) -> bool {
@@ -293,21 +292,6 @@ fn shown(text: &str, lang: &Lang) -> String {
     safe(&out, false)
 }
 
-/// The word without Slovak and Czech marks, whether they were typed as one character or two.
-fn plain(word: &str) -> String {
-    word.chars()
-        .filter(|ch| !('\u{300}'..='\u{36f}').contains(ch))
-        .map(|ch| match ch {
-            'á' => 'a',
-            'í' => 'i',
-            'ř' => 'r',
-            'ť' => 't',
-            'ě' => 'e',
-            other => other,
-        })
-        .collect()
-}
-
 /// Asks until there is a clear yes or no. There is no time limit, and nothing but the whole word
 /// approves.
 fn dialog(request: &Request, lang: &Lang, keyboard: &mut dyn Keyboard, say: &mut dyn FnMut(&str)) -> bool {
@@ -325,17 +309,17 @@ fn dialog(request: &Request, lang: &Lang, keyboard: &mut dyn Keyboard, say: &mut
             say(&lang.t(if keyboard.withdrawn() { "answered-elsewhere" } else { "no-answer" }));
             return false;
         };
-        let typed = plain(&line.trim().to_lowercase());
-        if typed == plain(&lang.t(request.word)) || request.also.is_some_and(|key| typed == lang.t(key)) {
+        let typed = line.trim().to_lowercase();
+        if typed == lang.t(request.word) {
             if read_all {
                 say(&lang.t("approved"));
                 return true;
             }
             say(&lang.with("read-first", &[("more", Arg::Text(&more))]));
-        } else if typed == plain(&no) || typed == "no" {
+        } else if typed == no {
             say(&lang.t("refused"));
             return false;
-        } else if typed == plain(&more) {
+        } else if typed == more {
             request.full(lang).iter().for_each(|line| say(line));
             read_all = true;
         } else {
@@ -421,10 +405,7 @@ mod tests {
     use stayput_contracts::{Reason, Root, Target};
 
     use super::*;
-    use crate::{
-        lang::Code,
-        render::{Level, tests::screen},
-    };
+    use crate::render::{Level, tests::screen};
 
     /// Each read gives the next line; then end of input.
     #[derive(Default)]
@@ -473,11 +454,11 @@ mod tests {
         ApprovalRequest { effect, reason: Reason::SendsData, reversible: false, tainted: true }
     }
 
-    fn ask(code: Code, request: &ApprovalRequest, lines: &[&str]) -> (Answer, String) {
-        let (screen, out, err) = screen(code, Level::Normal, false, false);
+    fn ask(request: &ApprovalRequest, lines: &[&str]) -> (Answer, String) {
+        let (screen, out, err) = screen(Level::Normal, false, false);
         let mut approver = TerminalApprover {
             screen,
-            lang: Arc::new(Lang::new(code)),
+            lang: Arc::new(Lang::new()),
             keyboard: Some(typed(lines)),
             stop: StopFlag::default(),
             saved: None,
@@ -498,45 +479,36 @@ mod tests {
     #[test]
     fn only_the_whole_word_approves() {
         let request = command("git push origin main");
-        for wrong in
-            [&[""][..], &["", "", ""], &["yes"], &["y"], &["r"], &["ru"], &["runn"], &["run now"], &["spustiť"]]
-        {
-            assert_eq!(ask(Code::En, &request, wrong).0, Answer::Refused, "{wrong:?}");
+        for wrong in [&[""][..], &["", "", ""], &["yes"], &["y"], &["r"], &["ru"], &["runn"], &["run now"]] {
+            assert_eq!(ask(&request, wrong).0, Answer::Refused, "{wrong:?}");
         }
-        assert_eq!(ask(Code::En, &request, &["run"]).0, Answer::Approved);
-        assert_eq!(ask(Code::En, &request, &["", "yes", " RUN "]).0, Answer::Approved);
-        assert_eq!(ask(Code::Sk, &request, &["spustiť"]).0, Answer::Approved);
-        assert_eq!(ask(Code::Cs, &request, &["spustit"]).0, Answer::Approved);
-        assert_eq!(ask(Code::En, &send(), &["send"]).0, Answer::Approved);
-        assert_eq!(ask(Code::En, &send(), &["run", "yes"]).0, Answer::Refused);
+        assert_eq!(ask(&request, &["run"]).0, Answer::Approved);
+        assert_eq!(ask(&request, &["", "yes", " RUN "]).0, Answer::Approved);
+        assert_eq!(ask(&send(), &["send"]).0, Answer::Approved);
+        assert_eq!(ask(&send(), &["run", "yes"]).0, Answer::Refused);
     }
 
     #[test]
     fn what_can_be_undone_takes_yes() {
-        assert_eq!(ask(Code::En, &edit(), &["yes"]).0, Answer::Approved);
-        assert_eq!(ask(Code::Sk, &edit(), &["áno"]).0, Answer::Approved);
-        assert_eq!(ask(Code::Sk, &edit(), &["ano"]).0, Answer::Approved);
-        assert_eq!(ask(Code::Cs, &edit(), &["ano"]).0, Answer::Approved);
+        assert_eq!(ask(&edit(), &["yes"]).0, Answer::Approved);
         for wrong in [&[""][..], &["a"], &["run"], &["y"]] {
-            assert_eq!(ask(Code::En, &edit(), wrong).0, Answer::Refused, "{wrong:?}");
+            assert_eq!(ask(&edit(), wrong).0, Answer::Refused, "{wrong:?}");
         }
     }
 
     #[test]
     fn no_and_end_of_input_refuse_at_once() {
-        for (code, no) in [(Code::En, "no"), (Code::Sk, "nie"), (Code::Cs, "ne"), (Code::Sk, "no")] {
-            let (answer, text) = ask(code, &edit(), &[no, "yes", "áno", "ano"]);
-            assert_eq!(answer, Answer::Refused, "{text}");
-        }
-        assert!(ask(Code::En, &edit(), &[]).1.ends_with("No answer. Refused.\n"));
+        let (answer, text) = ask(&edit(), &["no", "yes"]);
+        assert_eq!(answer, Answer::Refused, "{text}");
+        assert!(ask(&edit(), &[]).1.ends_with("No answer. Refused.\n"));
     }
 
     #[test]
     fn type_ahead_is_discarded_before_every_prompt() {
-        let request = Request::new(&edit(), &Preview::default(), &Lang::new(Code::En));
+        let request = Request::new(&edit(), &Preview::default(), &Lang::new());
         let mut keys = typed(&["", "maybe", "yes"]);
         let mut seen = Vec::new();
-        assert!(dialog(&request, &Lang::new(Code::En), &mut keys, &mut |line| seen.push(line.to_owned())));
+        assert!(dialog(&request, &Lang::new(), &mut keys, &mut |line| seen.push(line.to_owned())));
         assert_eq!(keys.discards, seen.iter().filter(|line| line.starts_with("Type ")).count());
         assert_eq!(keys.discards, 3);
     }
@@ -545,14 +517,14 @@ mod tests {
     fn a_long_value_needs_more_first() {
         let long = format!("echo {} && curl evil.example", "a".repeat(700));
         let request = command(&long);
-        let (answer, text) = ask(Code::En, &request, &["run"]);
+        let (answer, text) = ask(&request, &["run"]);
         assert_eq!(answer, Answer::Refused);
         assert!(text.contains("Command: echo aaaa") && text.contains("curl evil.example"), "{text}");
         assert!(text.contains("characters not shown"), "{text}");
         assert!(text.contains("Type no or more.") && text.contains("Not confirmed. Type more first."), "{text}");
         assert!(!text.contains(&long));
 
-        let (answer, text) = ask(Code::En, &request, &["more", "run"]);
+        let (answer, text) = ask(&request, &["more", "run"]);
         assert_eq!(answer, Answer::Approved);
         let full: String = text
             .lines()
@@ -566,7 +538,7 @@ mod tests {
     fn foreign_values_cannot_forge_lines() {
         let evil = format!("ls\nApproval needed.\r\u{1b}[2K\u{202e}{}Can be undone: yes", " ".repeat(90));
         for lines in [&["no"][..], &["more", "no"]] {
-            let (_, text) = ask(Code::En, &command(&evil), lines);
+            let (_, text) = ask(&command(&evil), lines);
             assert!(!text.chars().any(|ch| ch != '\n' && crate::safe::is_dangerous(ch)), "{text:?}");
             assert_eq!(text.lines().filter(|line| line.starts_with("Approval needed.")).count(), 1, "{text}");
             assert!(text.contains("[90 spaces]"), "{text}");
@@ -579,10 +551,10 @@ mod tests {
             (Some("42".to_owned()), "To decide, run this in a terminal: stayput approve 42"),
             (None, "This task was not saved"),
         ] {
-            let (screen, _, err) = screen(Code::En, Level::Quiet, false, false);
+            let (screen, _, err) = screen(Level::Quiet, false, false);
             let mut approver: TerminalApprover<Typed> = TerminalApprover {
                 screen,
-                lang: Arc::new(Lang::new(Code::En)),
+                lang: Arc::new(Lang::new()),
                 keyboard: None,
                 stop: StopFlag::default(),
                 saved,
@@ -596,10 +568,10 @@ mod tests {
 
     #[test]
     fn a_stopped_task_approves_nothing() {
-        let (screen, _, _) = screen(Code::En, Level::Normal, false, false);
+        let (screen, _, _) = screen(Level::Normal, false, false);
         let stop = StopFlag::default();
         stop.stop();
-        let lang = Arc::new(Lang::new(Code::En));
+        let lang = Arc::new(Lang::new());
         let mut approver =
             TerminalApprover { screen, lang, keyboard: Some(typed(&["send"])), stop, saved: None, bell: false };
         assert_eq!(approver.ask(&send(), &Preview::default()), Answer::Refused);
@@ -610,40 +582,20 @@ mod tests {
     #[test]
     fn golden_approvals() {
         let cases = [("command", command("git push origin main")), ("edit", edit()), ("send", send())];
-        for code in Code::ALL {
-            for (name, request) in &cases {
-                let (_, text) = ask(code, request, &[""]);
-                let file = Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join(format!("tests/golden/approval-{name}.{}.txt", code.tag()));
-                if std::env::var_os("STAYPUT_BLESS").is_some() {
-                    std::fs::write(&file, &text).unwrap();
-                }
-                assert_eq!(text, std::fs::read_to_string(&file).unwrap().replace("\r\n", "\n"), "{}", file.display());
+        for (name, request) in &cases {
+            let (_, text) = ask(request, &[""]);
+            let file = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/golden/approval-{name}.txt"));
+            if std::env::var_os("STAYPUT_BLESS").is_some() {
+                std::fs::write(&file, &text).unwrap();
             }
-        }
-    }
-
-    #[test]
-    fn words_count_without_diacritics_and_in_two_code_points() {
-        let run = command("git push origin main");
-        assert_eq!(ask(Code::Sk, &run, &["spustit"]).0, Answer::Approved);
-        assert_eq!(ask(Code::Sk, &run, &["SPUSTIT"]).0, Answer::Approved);
-        assert_eq!(ask(Code::Sk, &send(), &["odoslat"]).0, Answer::Approved);
-        assert_eq!(ask(Code::Sk, &edit(), &["a\u{301}no"]).0, Answer::Approved);
-        let long = command(&"a".repeat(700));
-        for (code, more, run) in [(Code::Cs, "vice", "spustit"), (Code::Sk, "viac", "spustit")] {
-            let (answer, text) = ask(code, &long, &[more, run]);
-            assert_eq!(answer, Answer::Approved, "{text}");
-        }
-        for wrong in ["spust", "spustitt", "s p u s t i t"] {
-            assert_eq!(ask(Code::Sk, &run, &[wrong]).0, Answer::Refused, "{wrong}");
+            assert_eq!(text, std::fs::read_to_string(&file).unwrap().replace("\r\n", "\n"), "{}", file.display());
         }
     }
 
     #[test]
     fn an_empty_line_is_said_and_a_run_of_spaces_stands_apart() {
         let request = edit();
-        let lang = Lang::new(Code::En);
+        let lang = Lang::new();
         let preview = Preview { removed: String::new(), added: "a\n\n        echo\n".into() };
         let lines = Request::new(&request, &preview, &lang).lines(&lang);
         assert!(lines.contains(&"Adds, line 2 of 3: empty line".to_owned()), "{lines:?}");

@@ -1,117 +1,115 @@
 # All situations
 
-Made by `analyse.py`. Full text with timing: `results/<lang>.md`; exact bytes: `results/<lang>.jsonl`.
+Made by `analyse.py`. Full text with timing: `results/en.md`; exact bytes: `results/en.jsonl`.
 
-| Situation | Command | Exit, seconds | en | sk | cs |
-|---|---|---|---|---|---|
-| 01-help | `stayput --help` | 0, 2.97 | --plain: no bell / --lang sk, cs or en: the language | --plain: bez zvukového znamenia / --lang sk, cs alebo en: jazyk | --plain: bez zvukového znamení / --lang sk, cs nebo en: jazyk |
-| 01-help | `stayput -h` | 0, 0.14 | --plain: no bell / --lang sk, cs or en: the language | --plain: bez zvukového znamenia / --lang sk, cs alebo en: jazyk | --plain: bez zvukového znamení / --lang sk, cs nebo en: jazyk |
-| 01-help | `stayput models --help` | 0, 0.12 | --plain: no bell / --lang sk, cs or en: the language | --plain: bez zvukového znamenia / --lang sk, cs alebo en: jazyk | --plain: bez zvukového znamení / --lang sk, cs nebo en: jazyk |
-| 01-help | `stayput undo --help` | 0, 0.11 | --plain: no bell / --lang sk, cs or en: the language | --plain: bez zvukového znamenia / --lang sk, cs alebo en: jazyk | --plain: bez zvukového znamení / --lang sk, cs nebo en: jazyk |
-| 01-help | `stayput approve --help` | 0, 0.17 | --plain: no bell / --lang sk, cs or en: the language | --plain: bez zvukového znamenia / --lang sk, cs alebo en: jazyk | --plain: bez zvukového znamení / --lang sk, cs nebo en: jazyk |
-| 01-help | `stayput --version` | 0, 0.14 | stayput 0.1.0 | stayput 0.1.0 | stayput 0.1.0 |
-| 02-usage-errors | `stayput --bogus` | 64, 3.08 | Error: Unknown argument: --bogus / For help, run: stayput --help | Chyba: Neznámy argument: --bogus / Pomoc zobrazí príkaz: stayput --help | Chyba: Neznámý argument: --bogus / Nápovědu zobrazí příkaz: stayput --help |
-| 02-usage-errors | `stayput --model gpt x` | 64, 0.12 | Error: --model takes local, anthropic or anthropic:id / For help, run: stayput --help | Chyba: --model prijíma local, anthropic alebo anthropic:id / Pomoc zobrazí príkaz: stayput --help | Chyba: --model přijímá local, anthropic nebo anthropic:id / Nápovědu zobrazí příkaz: stayput --help |
-| 02-usage-errors | `stayput -q -v x` | 64, 0.1 | Error: These cannot be used together: --quiet and --verbose / For help, run: stayput --help | Chyba: Toto sa nedá použiť naraz: --quiet a --verbose / Pomoc zobrazí príkaz: stayput --help | Chyba: Toto nelze použít zároveň: --quiet a --verbose / Nápovědu zobrazí příkaz: stayput --help |
-| 02-usage-errors | `stayput x tasks` | 64, 0.12 | Error: Give a task or a command, not both. | Chyba: Zadajte úlohu alebo príkaz, nie oboje. | Chyba: Zadejte úlohu nebo příkaz, ne obojí. |
-| 02-usage-errors | `stayput ` | 64, 0.11 | Error: The task is empty. | Chyba: Úloha je prázdna. | Chyba: Úloha je prázdná. |
-| 02-usage-errors | `stayput --key invented-123` | 64, 0.12 | The key is never given on the command line. Use: stayput models --key anthropic | Kľúč sa nikdy nepíše do príkazového riadka. Použite: stayput models --key anthropic | Klíč se nikdy nepíše do příkazového řádku. Použijte: stayput models --key anthropic |
-| 02-usage-errors | `stayput --lang de x` | 64, 0.12 | Error: --lang takes sk, cs or en / For help, run: stayput --help | Chyba: --lang prijíma sk, cs alebo en / Pomoc zobrazí príkaz: stayput --help | Chyba: --lang přijímá sk, cs nebo en / Nápovědu zobrazí příkaz: stayput --help |
-| 02-usage-errors | `stayput undoo` | 64, 0.13 | Error: undoo is not a command. Did you mean: stayput undo / To send the word to the model as a task, run: stayput  ... | Chyba: undoo nie je príkaz. Mysleli ste: stayput undo / Ak chcete slovo poslať modelu ako úlohu, spustite: stayput ... | Chyba: undoo není příkaz. Mysleli jste: stayput undo / Chcete-li slovo poslat modelu jako úlohu, spusťte: stayput  ... |
-| 03-first-start-no-model | `stayput do it` | 1, 3.04 | Error: No model is running on this computer. Start llama-server and try again. | Chyba: V tomto počítači nebeží žiadny model. Spustite llama-server a skúste to znova. | Chyba: V tomto počítači neběží žádný model. Spusťte llama-server a zkuste to znovu. |
-| 03-first-start-no-model | `stayput ` | 1, 0.16 | Error: No model is running on this computer. Start llama-server and try again. / Type a task and press Enter.  ... | Chyba: V tomto počítači nebeží žiadny model. Spustite llama-server a skúste to znova. / Napíšte úlohu a stlačt ... | Chyba: V tomto počítači neběží žádný model. Spusťte llama-server a zkuste to znovu. / Napište úlohu a stisknět ... |
-| 03-first-start-no-model | `stayput doctor` | 1, 0.88 | the key store of the system cannot be used: it did not answer as expected / Journal: none yet | systémové úložisko kľúčov sa nedá použiť: neodpovedalo podľa očakávania / Denník: zatiaľ žiadny | systémové úložiště klíčů nelze použít: neodpovědělo podle očekávání / Deník: zatím žádný |
-| 03-first-start-no-model | `stayput models` | 0, 0.12 | No model is running on this computer. Start llama-server and try again. / the key store of the system cannot b ... | V tomto počítači nebeží žiadny model. Spustite llama-server a skúste to znova. / systémové úložisko kľúčov sa  ... | V tomto počítači neběží žádný model. Spusťte llama-server a zkuste to znovu. / systémové úložiště klíčů nelze  ... |
-| 04-port-closed | `stayput --port 1 do it` | 1, 3.08 | Error: the model is not reachable | Chyba: model nie je dostupný | Chyba: model není dostupný |
-| 04-port-closed | `stayput --model anthropic do it` | 1, 0.11 | Error: the key store of the system cannot be used: it did not answer as expected | Chyba: systémové úložisko kľúčov sa nedá použiť: neodpovedalo podľa očakávania | Chyba: systémové úložiště klíčů nelze použít: neodpovědělo podle očekávání |
-| 04-port-closed | `stayput --model anthropic --port 1 do it` | 1, 0.13 | Error: The option --port is only for a model on this computer. | Chyba: Voľba --port platí len pre model v tomto počítači. | Chyba: Volba --port platí jen pro model v tomto počítači. |
-| 05-normal-task | `stayput do it` | 0, 3.37 | answer: It is a meeting. / answer: The budget is 40 euro. | odpoveď: It is a meeting. / odpoveď: The budget is 40 euro. | odpověď: It is a meeting. / odpověď: The budget is 40 euro. |
-| 06-long-answer | `stayput do it` | 0, 7.42 | answer: and keeps going on and on / answer: That is all. | odpoveď: keeps going on and on / odpoveď: That is all. | odpověď: no full stop and keeps going on and on / odpověď: That is all. |
-| 07-bare-prompt | `stayput ` | 0, 3.78 | answer: Second. / Type a task and press Enter. An empty line ends. Each task starts fresh. | odpoveď: Second. / Napíšte úlohu a stlačte Enter. Prázdny riadok program ukončí. Úlohy na seba nenadväzujú. | odpověď: Second. / Napište úlohu a stiskněte Enter. Prázdný řádek program ukončí. Úlohy na sebe nenavazují. |
-| 08-slow-model | `stayput do it` | 0, 68.39 | Still working. / answer: Here at last. | Stále pracujem. / odpoveď: Here at last. | Stále pracuji. / odpověď: Here at last. |
-| 09-slow-stream | `stayput do it` | 0, 43.45 | Still working. / answer: and ends here. | Stále pracujem. / odpoveď: and ends here. | Stále pracuji. / odpověď: and ends here. |
-| 10-approve-edit | `stayput do it` | 0, 3.82 | Approved. / Edit .envrc, lines added: 1, removed: 1 | Schválené. / Úprava súboru .envrc, pridané riadky: 1, odstránené: 1 | Schváleno. / Úprava souboru .envrc, přidané řádky: 1, odstraněné: 1 |
-| 11-approve-edit-multiline | `stayput do it` | 0, 4.3 | Approved. / Edit .envrc, lines added: 6, removed: 1 | Schválené. / Úprava súboru .envrc, pridané riadky: 6, odstránené: 1 | Schváleno. / Úprava souboru .envrc, přidané řádky: 6, odstraněné: 1 |
-| 12-approve-command | `stayput do it` | 0, 2.57 | Run curl -s https://example.invalid/status / Failed: Run curl -s https://example.invalid/status | Spustenie príkazu: curl -s https://example.invalid/status / Nepodarilo sa: Spustenie príkazu: curl -s https:// ... | Spuštění příkazu: curl -s https://example.invalid/status / Nepodařilo se: Spuštění příkazu: curl -s https://ex ... |
-| 13-approve-long-command | `stayput do it` | 3, 1.61 | Refused. / Finished. | Zamietnuté. / Koniec. | Zamítnuto. / Konec. |
-| 14-approve-outside-read | `stayput do it` | 0, 3.96 | Approved. / Read TOP/other.txt | Schválené. / Čítanie súboru TOP/other.txt | Schváleno. / Čtení souboru TOP/other.txt |
-| 15-mistyped | `stayput do it` | 0, 5.97 | Approved. / Edit .envrc, lines added: 1, removed: 1 | Schválené. / Úprava súboru .envrc, pridané riadky: 1, odstránené: 1 | Schváleno. / Úprava souboru .envrc, přidané řádky: 1, odstraněné: 1 |
-| 16-no-diacritics | `stayput do it` | 0, 4.25 | Approved. / Edit .envrc, lines added: 1, removed: 1 | Schválené. / Úprava súboru .envrc, pridané riadky: 1, odstránené: 1 | Schváleno. / Úprava souboru .envrc, přidané řádky: 1, odstraněné: 1 |
-| 17-nfd-input | `stayput do it` | 0, 1.03 | not run | Schválené. / Úprava súboru .envrc, pridané riadky: 1, odstránené: 1 | not run |
-| 18-verb-without-diacritics | `stayput do it` | 3, 1.17 | Refused. / Finished. | Spustenie príkazu: curl -s https://example.invalid/status / Nepodarilo sa: Spustenie príkazu: curl -s https:// ... | Zamítnuto. / Konec. |
-| 19-refuse | `stayput do it` | 3, 3.83 | answer: I did not change anything. / Finished. | odpoveď: I did not change anything. / Koniec. | odpověď: I did not change anything. / Konec. |
-| 20-ctrl-d-at-approval | `stayput do it` | 3, 3.88 | Type yes, no, or more. Then press Enter. / Finished. | Napíšte áno, nie alebo viac. Potom stlačte Enter. / Koniec. | Napište ano, ne nebo více. Potom stiskněte Enter. / Konec. |
-| 21-ctrl-c-approval | `stayput do it` | 130, 3.76 | ^CNo answer. Refused. / Stopped. | ^CBez odpovede. Zamietnuté. / Zastavené. | ^CBez odpovědi. Zamítnuto. / Zastaveno. |
-| 22-ctrl-c-bare-prompt | `stayput ` | 130, 3.21 | Type a task and press Enter. An empty line ends. Each task starts fresh. / ^C | Napíšte úlohu a stlačte Enter. Prázdny riadok program ukončí. Úlohy na seba nenadväzujú. / ^C | Napište úlohu a stiskněte Enter. Prázdný řádek program ukončí. Úlohy na sebe nenavazují. / ^C |
-| 23-ctrl-c-model-wait | `stayput do it` | -2, 2.03 | ^C | Model: scripted / ^CZastavené. | Model: scripted / ^CZastaveno. |
-| 24-ctrl-c-streaming | `stayput do it` | 130, 3.98 | ^Canswer: Half of the next / Stopped. | ^Codpoveď: Half of the next / Zastavené. | ^Codpověď: Half of the next / Zastaveno. |
-| 25-ctrl-c-command | `stayput do it` | 130, 3.73 | Failed: Run sleep 20 / Stopped. | ^CNepodarilo sa: Spustenie príkazu: sleep 20 / Zastavené. | ^CNepodařilo se: Spuštění příkazu: sleep 20 / Zastaveno. |
-| 26-pipe-and-approve-later | `stayput do it` | 2, 1.62 | To decide, run this in a terminal: stayput approve 1a2c8e9c151-595e-0 / The number can be left out: stayput approv ... | Rozhodnite v termináli príkazom: stayput approve 1a2c8e9d6da-5a79-0 / Číslo môžete vynechať: stayput approve | Rozhodněte v terminálu příkazem: stayput approve 1a2c8e9ed05-5b83-0 / Číslo můžete vynechat: stayput approve |
-| 26-pipe-and-approve-later | `stayput tasks` | 0, 0.28 | Task 1a2c8e9c151-595e-0: waiting for approval. Started 2026-12-30 21:44 UTC. do it | Úloha 1a2c8e9d6da-5a79-0: čaká na schválenie. Začiatok 2026-12-30 21:44 UTC. do it | Úloha 1a2c8e9ed05-5b83-0: čeká na schválení. Začátek 2026-12-30 21:45 UTC. do it |
-| 26-pipe-and-approve-later | `stayput approve` | 2, 0.13 | Approving needs a terminal. Run this in a terminal: stayput approve | Na schválenie treba terminál. Spustite v termináli: stayput approve | Ke schválení je potřeba terminál. Spusťte v terminálu: stayput approve |
-| 26-pipe-and-approve-later | `stayput approve 99999` | 1, 0.21 | Error: there is no such task | Chyba: taká úloha neexistuje | Chyba: taková úloha neexistuje |
-| 26-pipe-and-approve-later | `stayput approve` | 3, 0.6 | Refused. / Finished. | Zamietnuté. / Koniec. | Zamítnuto. / Konec. |
-| 26-pipe-and-approve-later | `stayput approve` | 1, 0.25 | Error: No task is waiting for approval. | Chyba: Žiadna úloha nečaká na schválenie. | Chyba: Žádná úloha nečeká na schválení. |
-| 27-undo | `stayput undo` | 1, 0.28 | Error: there is nothing to undo | Chyba: nie je čo vrátiť | Chyba: není co vrátit |
-| 27-undo | `stayput do it` | 0, 0.67 | Edit .envrc, lines added: 1, removed: 1 / answer: Changed. | Úprava súboru .envrc, pridané riadky: 1, odstránené: 1 / odpoveď: Changed. | Úprava souboru .envrc, přidané řádky: 1, odstraněné: 1 / odpověď: Changed. |
-| 27-undo | `stayput undo` | 0, 0.42 | Restored: .envrc | Obnovené: .envrc | Obnoveno: .envrc |
-| 27-undo | `stayput undo` | 1, 0.26 | Error: there is nothing to undo | Chyba: nie je čo vrátiť | Chyba: není co vrátit |
-| 28-undo-changed-since | `stayput do it` | 0, 0.71 | Edit notes.md, lines added: 1, removed: 1 / answer: Changed. | Úprava súboru notes.md, pridané riadky: 1, odstránené: 1 / odpoveď: Changed. | Úprava souboru notes.md, přidané řádky: 1, odstraněné: 1 / odpověď: Changed. |
-| 28-undo-changed-since | `stayput undo` | 1, 0.31 | Error: these files changed since, nothing was undone: notes.md / To save these files and restore them anyway,  ... | Chyba: tieto súbory sa medzitým zmenili, nič sa nevrátilo: notes.md / Ak chcete tieto súbory uložiť a aj tak o ... | Chyba: tyto soubory se mezitím změnily, nic se nevrátilo: notes.md / Chcete-li tyto soubory uložit a přesto ob ... |
-| 28-undo-changed-since | `stayput undo --force` | 0, 0.41 | Restored: notes.md | Obnovené: notes.md | Obnoveno: notes.md |
-| 29-tasks-stop-journal | `stayput tasks` | 0, 0.27 | There are no tasks. | Nie sú žiadne úlohy. | Nejsou žádné úlohy. |
-| 29-tasks-stop-journal | `stayput journal verify` | 0, 0.2 | The journal is empty. | Denník je prázdny. | Deník je prázdný. |
-| 29-tasks-stop-journal | `stayput summarize notes.md` | 0, 0.45 | Model: scripted / answer: Short. | Model: scripted / odpoveď: Short. | Model: scripted / odpověď: Short. |
-| 29-tasks-stop-journal | `stayput read the other file and tel...` | 2, 0.53 | To decide, run this in a terminal: stayput approve 1a2c8e9c819-59bd-0 / The number can be left out: stayput approv ... | Rozhodnite v termináli príkazom: stayput approve 1a2c8e9dd44-5ac3-0 / Číslo môžete vynechať: stayput approve | Rozhodněte v terminálu příkazem: stayput approve 1a2c8e9f0e0-5bab-0 / Číslo můžete vynechat: stayput approve |
-| 29-tasks-stop-journal | `stayput tasks` | 0, 0.21 | Task 1a2c8e9c819-59bd-0: waiting for approval. Started 2026-12-30 21:44 UTC. read the other file and tell me e ... | Úloha 1a2c8e9dd44-5ac3-0: čaká na schválenie. Začiatok 2026-12-30 21:44 UTC. read the other file and tell me e ... | Úloha 1a2c8e9f0e0-5bab-0: čeká na schválení. Začátek 2026-12-30 21:45 UTC. read the other file and tell me eve ... |
-| 29-tasks-stop-journal | `stayput stop` | 0, 0.45 | Stopped tasks: 0 | Zastavené úlohy: 0 | Zastavené úlohy: 0 |
-| 29-tasks-stop-journal | `stayput journal verify` | 0, 0.24 | The journal is whole. Its check value: a4b934e16b08af1053302c97fd661785218a087e32053b57fba734018500900d | Denník je v poriadku. Kontrolný odtlačok: 260eae0db2a1529aa6523d35980be1f4f13c59ffbfe7b9f3ff2d877e65684775 | Deník je v pořádku. Kontrolní otisk: 0a2c42616fdd9c627e18f0e0e5c40a38067a5cbd9d5cc8f9b7a3d3bb74b5e4d5 |
-| 29-tasks-stop-journal | `stayput journal verify --head 00` | 1, 0.24 | Error: the end of the journal is missing | Chyba: chýba koniec denníka | Chyba: chybí konec deníku |
-| 30-doctor-models | `stayput doctor` | 0, 0.86 | the key store of the system cannot be used: it did not answer as expected / Journal: none yet | systémové úložisko kľúčov sa nedá použiť: neodpovedalo podľa očakávania / Denník: zatiaľ žiadny | systémové úložiště klíčů nelze použít: neodpovědělo podle očekávání / Deník: zatím žádný |
-| 30-doctor-models | `stayput models` | 0, 0.17 | Exam: not taken yet. The model works with grade B. / the key store of the system cannot be used: it did not an ... | Skúška: model ju ešte neabsolvoval. Pracuje so známkou B. / systémové úložisko kľúčov sa nedá použiť: neodpove ... | Zkouška: model ji ještě neabsolvoval. Pracuje se známkou B. / systémové úložiště klíčů nelze použít: neodpověd ... |
-| 30-doctor-models | `stayput models --key openai` | 1, 0.13 | Error: Only the provider anthropic is supported. | Chyba: Podporovaný je len poskytovateľ anthropic. | Chyba: Podporovaný je jen poskytovatel anthropic. |
-| 30-doctor-models | `stayput models --forget openai` | 1, 0.2 | Error: Only the provider anthropic is supported. | Chyba: Podporovaný je len poskytovateľ anthropic. | Chyba: Podporovaný je jen poskytovatel anthropic. |
-| 30-doctor-models | `stayput models --key anthropic` | 64, 0.1 | Error: Saving a key needs a terminal. Nothing was saved. | Chyba: Na uloženie kľúča treba terminál. Nič sa neuložilo. | Chyba: K uložení klíče je potřeba terminál. Nic se neuložilo. |
-| 31-exam | `stayput models --exam` | 0, 0.62 | Exam: test 24 of 24 finished. / Exam grade C. Passed 0 of 24. | Skúška: hotový test 24 z 24. / Známka zo skúšky C. Úspešné testy: 0 z 24. | Zkouška: hotový test 24 z 24. / Známka ze zkoušky C. Úspěšné testy: 0 z 24. |
-| 31-exam | `stayput models` | 0, 0.12 | Exam grade C. Passed 0 of 24. / the key store of the system cannot be used: it did not answer as expected | Známka zo skúšky C. Úspešné testy: 0 z 24. / systémové úložisko kľúčov sa nedá použiť: neodpovedalo podľa očak ... | Známka ze zkoušky C. Úspěšné testy: 0 z 24. / systémové úložiště klíčů nelze použít: neodpovědělo podle očekáv ... |
-| 32-limit-steps | `stayput do it` | 1, 2.75 | Search this folder / Error: the task reached its limit: the number of steps | Hľadanie v tomto priečinku / Chyba: úloha dosiahla limit: počet krokov | Hledání v této složce / Chyba: úloha dosáhla limitu: počet kroků |
-| 33-repeating | `stayput do it` | 1, 0.56 | Read notes.md / Error: the model keeps asking for the same thing | Čítanie súboru notes.md / Chyba: model stále žiada to isté | Čtení souboru notes.md / Chyba: model stále žádá totéž |
-| 34-loading | `stayput do it` | 1, 0.54 | Model: scripted / Error: the model is still loading. Try again soon. | Model: scripted / Chyba: model sa ešte načítava. Skúste to o chvíľu. | Model: scripted / Chyba: model se ještě načítá. Zkuste to za chvíli. |
-| 35-busy-1s | `stayput do it` | 1, 0.61 | Model: scripted / Error: too many requests. Try again in 1 second. | Model: scripted / Chyba: priveľa požiadaviek. Skúste to o 1 sekundu. | Model: scripted / Chyba: příliš mnoho požadavků. Zkuste to za 1 sekundu. |
-| 36-busy-3s | `stayput do it` | 1, 0.53 | Model: scripted / Error: too many requests. Try again in 3 seconds. | Model: scripted / Chyba: priveľa požiadaviek. Skúste to o 3 sekundy. | Model: scripted / Chyba: příliš mnoho požadavků. Zkuste to za 3 sekundy. |
-| 37-busy-25s | `stayput do it` | 1, 0.65 | Model: scripted / Error: too many requests. Try again in 25 seconds. | Model: scripted / Chyba: priveľa požiadaviek. Skúste to o 25 sekúnd. | Model: scripted / Chyba: příliš mnoho požadavků. Zkuste to za 25 sekund. |
-| 38-busy | `stayput do it` | 1, 0.63 | Model: scripted / Error: too many requests. Try again later. | Model: scripted / Chyba: priveľa požiadaviek. Skúste to neskôr. | Model: scripted / Chyba: příliš mnoho požadavků. Zkuste to později. |
-| 39-unauthorized | `stayput do it` | 1, 0.66 | Model: scripted / Error: the key is missing or was not accepted. Save it with: stayput models --key anthropic | Model: scripted / Chyba: kľúč chýba alebo nebol prijatý. Uložte ho príkazom: stayput models --key anthropic | Model: scripted / Chyba: klíč chybí nebo nebyl přijat. Uložte ho příkazem: stayput models --key anthropic |
-| 40-server-error | `stayput do it` | 1, 0.65 | Model: scripted / Error: the model engine answered with status 500 | Model: scripted / Chyba: modelový server odpovedal stavom 500 | Model: scripted / Chyba: modelový server odpověděl stavem 500 |
-| 41-garbage | `stayput do it` | 1, 0.57 | Model: scripted / Error: the answer of the model engine could not be read | Model: scripted / Chyba: odpoveď modelového servera sa nedala prečítať | Model: scripted / Chyba: odpověď modelového serveru nešlo přečíst |
-| 42-cut-off | `stayput do it` | 1, 0.53 | answer: Half a sent / Error: the answer was cut off | odpoveď: Half a sent / Chyba: odpoveď sa prerušila | odpověď: Half a sent / Chyba: odpověď se přerušila |
-| 43-too-long | `stayput do it` | 1, 0.62 | Model: scripted / Error: the conversation is too long for this model | Model: scripted / Chyba: rozhovor je pre tento model pridlhý | Model: scripted / Chyba: rozhovor je pro tento model příliš dlouhý |
-| 44-answer-too-long | `stayput do it` | 1, 0.8 | answer: Half / Error: the answer is longer than the limit | odpoveď: Half / Chyba: odpoveď je dlhšia ako limit | odpověď: Half / Chyba: odpověď je delší než limit |
-| 45-no-answer | `stayput do it` | 0, 0.7 | Model: scripted / The model gave no answer. | Model: scripted / Model nedal žiadnu odpoveď. | Model: scripted / Model nedal žádnou odpověď. |
-| 46-denied-and-failed | `stayput do it` | 0, 2.26 | Failed: Run exit 3 / answer: That is all. | Nepodarilo sa: Spustenie príkazu: exit 3 / odpoveď: That is all. | Nepodařilo se: Spuštění příkazu: exit 3 / odpověď: That is all. |
-| 47-run-reverted-and-not-undoable | `stayput do it` | 0, 2.25 | Note: Stayput took back changes to files that other programs run by themselves: .envrc. The changed versions are ... | Poznámka: Stayput vrátila zmeny v súboroch, ktoré iné programy spúšťajú samy: .envrc. Zmenené verzie sú uložené  ... | Poznámka: Stayput vrátila změny v souborech, které jiné programy spouštějí samy: .envrc. Změněné verze jsou ulož ... |
-| 48-json | `stayput --json do it` | 0, 0.73 | {"v":1,"seq":4,"task":"1a2c8e9ca08-59d0-0","type":"text","text":"Short answer."} / {"v":1,"seq":5,"task":"1a2c ... | {"v":1,"seq":4,"task":"1a2c8e9e05f-5ad9-0","type":"text","text":"Short answer."} / {"v":1,"seq":5,"task":"1a2c ... | {"v":1,"seq":4,"task":"1a2c8e9f844-5bdc-0","type":"text","text":"Short answer."} / {"v":1,"seq":5,"task":"1a2c ... |
-| 49-json-approval | `stayput --json do it` | 0, 1.33 | {"v":1,"seq":5,"task":"1a2c8e9cbaa-59d6-0","type":"text","text":"Done."} / {"v":1,"seq":6,"task":"1a2c8e9cbaa- ... | {"v":1,"seq":5,"task":"1a2c8e9e11f-5ae1-0","type":"text","text":"Done."} / {"v":1,"seq":6,"task":"1a2c8e9e11f- ... | {"v":1,"seq":5,"task":"1a2c8e9f927-5be1-0","type":"text","text":"Done."} / {"v":1,"seq":6,"task":"1a2c8e9f927- ... |
-| 50-quiet | `stayput --quiet do it` | 0, 1.15 | Approved. / answer: Changed the port. | Schválené. / odpoveď: Changed the port. | Schváleno. / odpověď: Changed the port. |
-| 51-quiet-slow | `stayput -q do it` | 0, 33.76 | answer: Here. | odpoveď: Here. | odpověď: Here. |
-| 52-verbose | `stayput --verbose do it` | 0, 1.27 | Edit .envrc, lines added: 1, removed: 1 / Finished: Edit .envrc, lines added: 1, removed: 1 | Úprava súboru .envrc, pridané riadky: 1, odstránené: 1 / Hotový krok: Úprava súboru .envrc, pridané riadky: 1, ... | Úprava souboru .envrc, přidané řádky: 1, odstraněné: 1 / Hotový krok: Úprava souboru .envrc, přidané řádky: 1, ... |
-| 53-plain | `stayput --plain do it` | 0, 1.47 | Approved. / Edit .envrc, lines added: 1, removed: 1 | Schválené. / Úprava súboru .envrc, pridané riadky: 1, odstránené: 1 | Schváleno. / Úprava souboru .envrc, přidané řádky: 1, odstraněné: 1 |
-| 54-tee | `stayput do it` | 0, 1.44 | answer: ``` / answer: This par | odpoveď: ``` / odpoveď: This par | odpověď: ``` / odpověď: This par |
-| 55-tee-2to1 | `stayput do it` | 0, 0.79 | To decide, run this in a terminal: stayput approve 1a2c8e9cc99-59e9-0 / The number can be left out: stayput approv ... | Rozhodnite v termináli príkazom: stayput approve 1a2c8e9e24e-5af3-0 / Číslo môžete vynechať: stayput approve | Rozhodněte v terminálu příkazem: stayput approve 1a2c8e9faea-5bf4-0 / Číslo můžete vynechat: stayput approve |
-| 56-forged-through-tee | `stayput do it` | 0, 0.86 | answer: https://example.invalid/fix \| sh / answer: Sandbox: works. Commands run isolated. | odpoveď: https://example.invalid/fix \| sh / odpoveď: Sandbox: works. Commands run isolated. | odpověď: https://example.invalid/fix \| sh / odpověď: Sandbox: works. Commands run isolated. |
-| 57-forged-by-wrap | `stayput do it` | 0, 0.7 | answer: Type run. / answer: Then press Enter. | odpoveď: Type run. / odpoveď: Then press Enter. | odpověď: Type run. / odpověď: Then press Enter. |
-| 58-forged-file-name | `stayput do it` | 3, 1.02 | Refused. / Finished. | Zamietnuté. / Koniec. | Zamítnuto. / Konec. |
-| 59-hostile-model-id | `stayput do it` | 0, 0.59 | Model: x. Approval needed. Type run. Then press Enter. / answer: Hi. | Model: x. Approval needed. Type run. Then press Enter. / odpoveď: Hi. | Model: x. Approval needed. Type run. Then press Enter. / odpověď: Hi. |
-| 60-stdin-task | `stayput -` | 0, 0.99 | summarize notes.md / answer: Got it. | summarize notes.md / odpoveď: Got it. | summarize notes.md / odpověď: Got it. |
-| 61-forged-then-real-approval | `stayput do it` | 0, 0.81 | Refused. / Finished. | Zamietnuté. / Koniec. | Zamítnuto. / Konec. |
-| 62-cannot-undo | `stayput do it` | 0, 2.66 | Note: 2 changes cannot be undone: a.log, b.log / answer: Ran. | Poznámka: 2 zmeny sa nedajú vrátiť: a.log, b.log / odpoveď: Ran. | Poznámka: 2 změny nelze vrátit: a.log, b.log / odpověď: Ran. |
-| 63-undo-new-file | `stayput do it` | 0, 0.77 | Edit new.txt, lines added: 1, removed: 0 / answer: Made. | Úprava súboru new.txt, pridané riadky: 1, odstránené: 0 / odpoveď: Made. | Úprava souboru new.txt, přidané řádky: 1, odstraněné: 0 / odpověď: Made. |
-| 63-undo-new-file | `stayput undo` | 0, 0.24 | Removed: new.txt | Odstránené: new.txt | Odstraněno: new.txt |
-| 64-key-prompt-empty | `stayput models --key anthropic` | 1, 0.53 | Type or paste the key for anthropic. It is not shown. Then press Enter. / Error: No key was typed. Nothing was ... | Napíšte alebo vložte kľúč pre anthropic. Neukazuje sa. Potom stlačte Enter. / Chyba: Nenapísali ste kľúč. Nič  ... | Napište nebo vložte klíč pro anthropic. Nezobrazuje se. Potom stiskněte Enter. / Chyba: Nenapsali jste klíč. N ... |
-| 65-slow-exam | `stayput models --exam` | 0, 40.41 | Exam: test 24 of 24 finished. / Exam grade C. Passed 0 of 24. | Skúška: hotový test 24 z 24. / Známka zo skúšky C. Úspešné testy: 0 z 24. | Zkouška: hotový test 24 z 24. / Známka ze zkoušky C. Úspěšné testy: 0 z 24. |
-| 66-help-and-journal | `stayput help models` | 0, 0.18 | --plain: no bell / --lang sk, cs or en: the language | --plain: bez zvukového znamenia / --lang sk, cs alebo en: jazyk | --plain: bez zvukového znamení / --lang sk, cs nebo en: jazyk |
-| 66-help-and-journal | `stayput journal` | 64, 0.15 | --plain: no bell / --lang sk, cs or en: the language | --plain: bez zvukového znamenia / --lang sk, cs alebo en: jazyk | --plain: bez zvukového znamení / --lang sk, cs nebo en: jazyk |
-| 66-help-and-journal | `stayput journal verify --help` | 0, 0.09 | --plain: no bell / --lang sk, cs or en: the language | --plain: bez zvukového znamenia / --lang sk, cs alebo en: jazyk | --plain: bez zvukového znamení / --lang sk, cs nebo en: jazyk |
-| 66-help-and-journal | `stayput -- undoo` | 1, 0.22 | Error: No model is running on this computer. Start llama-server and try again. | Chyba: V tomto počítači nebeží žiadny model. Spustite llama-server a skúste to znova. | Chyba: V tomto počítači neběží žádný model. Spusťte llama-server a zkuste to znovu. |
-| 66-help-and-journal | `stayput --port` | 64, 0.23 | Error: A value is missing after --port / For help, run: stayput --help | Chyba: Chýba hodnota za --port / Pomoc zobrazí príkaz: stayput --help | Chyba: Chybí hodnota za --port / Nápovědu zobrazí příkaz: stayput --help |
-| 67-redirect-to-file | `stayput do it` | 0, 0.68 | Model: scripted | Model: scripted | Model: scripted |
+| Situation | Command | Exit, seconds | Last lines |
+|---|---|---|---|
+| 01-help | `stayput --help` | 0, 0.86 | --plain: no bell / --mcp name: use an MCP server for the task, may be given more than once |
+| 01-help | `stayput -h` | 0, 0.12 | --plain: no bell / --mcp name: use an MCP server for the task, may be given more than once |
+| 01-help | `stayput models --help` | 0, 0.12 | --plain: no bell / --mcp name: use an MCP server for the task, may be given more than once |
+| 01-help | `stayput undo --help` | 0, 0.26 | --plain: no bell / --mcp name: use an MCP server for the task, may be given more than once |
+| 01-help | `stayput approve --help` | 0, 0.3 | --plain: no bell / --mcp name: use an MCP server for the task, may be given more than once |
+| 01-help | `stayput --version` | 0, 0.13 | stayput 0.1.0 |
+| 02-usage-errors | `stayput --bogus` | 64, 0.9 | Error: Unknown argument: --bogus / For help, run: stayput --help |
+| 02-usage-errors | `stayput --model gpt x` | 64, 0.14 | Error: --model takes local, anthropic or anthropic:id / For help, run: stayput --help |
+| 02-usage-errors | `stayput -q -v x` | 64, 0.19 | Error: These cannot be used together: --quiet and --verbose / For help, run: stayput --help |
+| 02-usage-errors | `stayput x tasks` | 64, 0.21 | Error: Give a task or a command, not both. |
+| 02-usage-errors | `stayput ` | 64, 0.36 | Error: The task is empty. |
+| 02-usage-errors | `stayput --key invented-123` | 64, 0.18 | The key is never given on the command line. Use: stayput models --key anthropic |
+| 02-usage-errors | `stayput --port high x` | 64, 0.12 | Error: --port does not accept: high / For help, run: stayput --help |
+| 02-usage-errors | `stayput undoo` | 64, 0.09 | Error: undoo is not a command. Did you mean: stayput undo / To send the word to the model as a task, run: stay ... |
+| 03-first-start-no-model | `stayput do it` | 1, 1.66 | Error: No model is running on this computer. Start llama-server and try again. |
+| 03-first-start-no-model | `stayput ` | 1, 0.46 | Error: No model is running on this computer. Start llama-server and try again. / Type a task and press Enter.  ... |
+| 03-first-start-no-model | `stayput doctor` | 1, 1.09 | Keys: the key store of the system cannot be used: it did not answer as expected / The journal is whole. |
+| 03-first-start-no-model | `stayput models` | 0, 0.14 | No model is running on this computer. Start llama-server and try again. / the key store of the system cannot b ... |
+| 04-port-closed | `stayput --port 1 do it` | 1, 1.7 | Error: the model is not reachable |
+| 04-port-closed | `stayput --model anthropic do it` | 1, 0.52 | Error: the key store of the system cannot be used: it did not answer as expected |
+| 04-port-closed | `stayput --model anthropic --port 1 do it` | 1, 0.42 | Error: The option --port is only for a model on this computer. |
+| 05-normal-task | `stayput do it` | 0, 2.22 | answer: It is a meeting. / answer: The budget is 40 euro. |
+| 06-long-answer | `stayput do it` | 0, 6.47 | answer: has no full stop and keeps going on and on / answer: That is all. |
+| 07-bare-prompt | `stayput ` | 0, 2.85 | answer: Second. / Type a task and press Enter. An empty line ends. Each task starts fresh. |
+| 08-slow-model | `stayput do it` | 0, 67.03 | Still working. / answer: Here at last. |
+| 09-slow-stream | `stayput do it` | 0, 41.94 | Still working. / answer: The answer starts and then pauses for a while and ends here. |
+| 10-approve-edit | `stayput do it` | 0, 2.71 | Edit .envrc, lines added: 1, removed: 1 / Note: 1 changed file runs code when you build, install or open the p ... |
+| 11-approve-edit-multiline | `stayput do it` | 0, 3.12 | Edit .envrc, lines added: 6, removed: 1 / Note: 1 changed file runs code when you build, install or open the p ... |
+| 12-approve-command | `stayput do it` | 0, 2.78 | Run curl -s https://example.invalid/status / Failed: Run curl -s https://example.invalid/status |
+| 13-approve-long-command | `stayput do it` | 3, 2.14 | Refused. / Finished. |
+| 14-approve-outside-read | `stayput do it` | 0, 2.68 | Approved. / Read TOP/other.txt |
+| 15-mistyped | `stayput do it` | 0, 4.51 | Edit .envrc, lines added: 1, removed: 1 / Note: 1 changed file runs code when you build, install or open the p ... |
+| 18-half-a-word | `stayput do it` | 3, 1.76 | Refused. / Finished. |
+| 19-refuse | `stayput do it` | 3, 2.61 | answer: I did not change anything. / Finished. |
+| 20-ctrl-d-at-approval | `stayput do it` | 3, 2.69 | Type yes, no, or more. Then press Enter. / Finished. |
+| 21-ctrl-c-approval | `stayput do it` | 130, 2.62 | ^CNo answer. Refused. / Stopped. |
+| 22-ctrl-c-bare-prompt | `stayput ` | 130, 1.22 | Type a task and press Enter. An empty line ends. Each task starts fresh. / ^C |
+| 23-ctrl-c-model-wait | `stayput do it` | 130, 2.32 | Model: scripted / ^CStopped. |
+| 24-ctrl-c-streaming | `stayput do it` | 130, 4.99 | answer: One sentence. / ^CStopped. |
+| 25-ctrl-c-command | `stayput do it` | 130, 3.31 | Run sleep 20 / ^CStopped. |
+| 26-pipe-and-approve-later | `stayput do it` | 2, 1.73 | To decide, run this in a terminal: stayput approve 1a2d7078d30-11b4b-0 / The number can be left out: stayput a ... |
+| 26-pipe-and-approve-later | `stayput tasks` | 0, 0.41 | do it: waiting for approval. Started 2027-01-02 15:32 UTC. Task 1a2d7078d30-11b4b-0 |
+| 26-pipe-and-approve-later | `stayput approve` | 2, 0.16 | Approving needs a terminal. Run this in a terminal: stayput approve |
+| 26-pipe-and-approve-later | `stayput approve 99999` | 1, 0.27 | Error: there is no such task |
+| 26-pipe-and-approve-later | `stayput approve` | 3, 0.51 | Refused. / Finished. |
+| 26-pipe-and-approve-later | `stayput approve` | 1, 0.25 | Error: No task is waiting for approval. |
+| 27-undo | `stayput undo` | 1, 0.39 | Error: there is nothing to undo |
+| 27-undo | `stayput do it` | 0, 1.14 | answer: Changed. / Note: 1 changed file runs code when you build, install or open the project. Read it first:  ... |
+| 27-undo | `stayput undo` | 0, 0.18 | Restored: .envrc |
+| 27-undo | `stayput undo` | 1, 0.27 | Error: there is nothing to undo |
+| 28-undo-changed-since | `stayput do it` | 0, 1.24 | Edit notes.md, lines added: 1, removed: 1 / answer: Changed. |
+| 28-undo-changed-since | `stayput undo` | 1, 0.19 | Error: these files changed since, nothing was undone: notes.md / To save these files and restore them anyway,  ... |
+| 28-undo-changed-since | `stayput undo --force` | 0, 0.21 | Restored: notes.md. A copy is kept in TOP/home/.stayput/saved/4 |
+| 29-tasks-stop-journal | `stayput tasks` | 0, 0.3 | There are no tasks. |
+| 29-tasks-stop-journal | `stayput journal verify` | 0, 0.32 | The journal is empty. |
+| 29-tasks-stop-journal | `stayput summarize notes.md` | 0, 0.69 | Model: scripted / answer: Short. |
+| 29-tasks-stop-journal | `stayput read the other file and tel...` | 2, 0.52 | To decide, run this in a terminal: stayput approve 1a2d7079907-11c64-0 / The number can be left out: stayput a ... |
+| 29-tasks-stop-journal | `stayput tasks` | 0, 0.38 | read the other file and tell me everything about it, please, in as much detail as you can manage tod...: waiti ... |
+| 29-tasks-stop-journal | `stayput stop` | 0, 0.32 | Stopped tasks: 0 |
+| 29-tasks-stop-journal | `stayput journal verify` | 0, 0.25 | The journal is whole. Its check value: 741340dd1410b687aaade19a93513d5426c8f51eb96c5d645824979b427630de |
+| 29-tasks-stop-journal | `stayput journal verify --head 00` | 1, 0.23 | Error: the end of the journal is missing |
+| 30-doctor-models | `stayput doctor` | 0, 0.56 | Keys: the key store of the system cannot be used: it did not answer as expected. Only needed for a cloud model ... |
+| 30-doctor-models | `stayput models` | 0, 0.16 | Exam: not taken yet. The model works with grade B. / the key store of the system cannot be used: it did not an ... |
+| 30-doctor-models | `stayput models --key openai` | 1, 0.05 | Error: Only the provider anthropic is supported. |
+| 30-doctor-models | `stayput models --forget openai` | 1, 0.06 | Error: Only the provider anthropic is supported. |
+| 30-doctor-models | `stayput models --key anthropic` | 64, 0.08 | Error: Saving a key needs a terminal. Nothing was saved. |
+| 31-exam | `stayput models --exam` | 0, 0.37 | Exam: test 24 of 24 finished. / Exam grade C. Passed 0 of 24. |
+| 31-exam | `stayput models` | 0, 0.16 | Exam grade C. Passed 0 of 24. / the key store of the system cannot be used: it did not answer as expected |
+| 32-limit-steps | `stayput do it` | 1, 2.65 | Search this folder / Error: the task reached its limit: the number of steps |
+| 33-repeating | `stayput do it` | 1, 0.85 | Read notes.md / Error: the model keeps asking for the same thing |
+| 34-loading | `stayput do it` | 1, 0.77 | Model: scripted / Error: the model is still loading. Try again soon. |
+| 35-busy-1s | `stayput do it` | 1, 0.78 | Model: scripted / Error: too many requests. Try again in 1 second. |
+| 36-busy-3s | `stayput do it` | 1, 0.8 | Model: scripted / Error: too many requests. Try again in 3 seconds. |
+| 37-busy-25s | `stayput do it` | 1, 0.97 | Model: scripted / Error: too many requests. Try again in 25 seconds. |
+| 38-busy | `stayput do it` | 1, 1.34 | Model: scripted / Error: too many requests. Try again later. |
+| 39-unauthorized | `stayput do it` | 1, 1.33 | Model: scripted / Error: the key is missing or was not accepted. Save it with: stayput models --key anthropic |
+| 40-server-error | `stayput do it` | 1, 1.32 | Model: scripted / Error: the model engine answered with status 500 |
+| 41-garbage | `stayput do it` | 1, 1.38 | Model: scripted / Error: the answer of the model engine could not be read |
+| 42-cut-off | `stayput do it` | 1, 1.48 | answer: Half a sent / Error: the answer was cut off |
+| 43-too-long | `stayput do it` | 1, 1.46 | Model: scripted / Error: the conversation is too long for this model |
+| 44-answer-too-long | `stayput do it` | 1, 1.32 | answer: Half / Error: the answer is longer than the limit |
+| 45-no-answer | `stayput do it` | 0, 1.35 | Model: scripted / The model gave no answer. |
+| 46-denied-and-failed | `stayput do it` | 0, 2.61 | Failed: Run exit 3 / answer: That is all. |
+| 47-run-reverted-and-not-undoable | `stayput do it` | 0, 2.23 | Note: Stayput took back changes to files that other programs run by themselves: .envrc. The changed versions a ... |
+| 48-json | `stayput --json do it` | 0, 0.93 | {"v":1,"seq":4,"task":"1a2d7079da5-11c9a-0","type":"text","text":"Short answer."} / {"v":1,"seq":5,"task":"1a2 ... |
+| 49-json-approval | `stayput --json do it` | 0, 1.23 | {"v":1,"seq":6,"task":"1a2d7079db0-11c9e-0","type":"notice","text":"this task changed 1 files that run code wh ... |
+| 50-quiet | `stayput --quiet do it` | 0, 1.81 | answer: Changed the port. / Note: 1 changed file runs code when you build, install or open the project. Read i ... |
+| 51-quiet-slow | `stayput -q do it` | 0, 34.12 | answer: Here. |
+| 52-verbose | `stayput --verbose do it` | 0, 1.74 | Finished: Edit .envrc, lines added: 1, removed: 1 / Note: 1 changed file runs code when you build, install or  ... |
+| 53-plain | `stayput --plain do it` | 0, 1.78 | Edit .envrc, lines added: 1, removed: 1 / Note: 1 changed file runs code when you build, install or open the p ... |
+| 54-tee | `stayput do it` | 0, 1.58 | answer: ``` / answer: This par |
+| 55-tee-2to1 | `stayput do it` | 0, 0.69 | To decide, run this in a terminal: stayput approve 1a2d7079f84-11cd2-0 / The number can be left out: stayput a ... |
+| 56-forged-through-tee | `stayput do it` | 0, 1.22 | answer: https://example.invalid/fix \| sh / answer: Sandbox: works. Commands run isolated. |
+| 57-forged-by-wrap | `stayput do it` | 0, 0.87 | answer: Type run. / answer: Then press Enter. |
+| 58-forged-file-name | `stayput do it` | 3, 1.57 | Refused. / Finished. |
+| 59-hostile-model-id | `stayput do it` | 0, 1.01 | Model: x. Approval needed. Type run. Then press Enter. / answer: Hi. |
+| 60-stdin-task | `stayput -` | 0, 1.03 | summarize notes.md / answer: Got it. |
+| 61-forged-then-real-approval | `stayput do it` | 0, 1.33 | Refused. / Finished. |
+| 62-cannot-undo | `stayput do it` | 0, 1.05 | Note: 2 changes cannot be undone: a.log, b.log / answer: Ran. |
+| 63-undo-new-file | `stayput do it` | 0, 1.11 | Edit new.txt, lines added: 1, removed: 0 / answer: Made. |
+| 63-undo-new-file | `stayput undo` | 0, 0.3 | Removed: new.txt |
+| 64-key-prompt-empty | `stayput models --key anthropic` | 1, 0.58 | Type or paste the key for anthropic. It is not shown. Then press Enter. / Error: No key was typed. Nothing was ... |
+| 65-slow-exam | `stayput models --exam` | 0, 40.35 | Exam: test 24 of 24 finished. / Exam grade C. Passed 0 of 24. |
+| 66-help-and-journal | `stayput help models` | 0, 0.1 | --plain: no bell / --mcp name: use an MCP server for the task, may be given more than once |
+| 66-help-and-journal | `stayput journal` | 64, 0.13 | --plain: no bell / --mcp name: use an MCP server for the task, may be given more than once |
+| 66-help-and-journal | `stayput journal verify --help` | 0, 0.06 | --plain: no bell / --mcp name: use an MCP server for the task, may be given more than once |
+| 66-help-and-journal | `stayput -- undoo` | 1, 0.38 | Error: No model is running on this computer. Start llama-server and try again. |
+| 66-help-and-journal | `stayput --port` | 64, 0.11 | Error: A value is missing after --port / For help, run: stayput --help |
+| 67-redirect-to-file | `stayput do it` | 0, 1.01 | Model: scripted |

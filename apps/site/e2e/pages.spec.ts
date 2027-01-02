@@ -1,9 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { folder, pageNames } from "../src/page.ts";
-import { langs } from "../src/sources.ts";
 
-const paths = langs.flatMap((lang) => pageNames.map((name) => ({ lang, path: `/${folder(lang, name)}` })));
+const paths = pageNames.map((name) => `/${folder(name)}`);
 
 /** Errors, refused resources and requests to another host. */
 function watch(page: Page): string[] {
@@ -20,11 +19,11 @@ async function clean(page: Page) {
   expect(violations.map((v) => `${v.id}: ${v.help} ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 }
 
-for (const { lang, path } of paths) {
+for (const path of paths) {
   test(path, async ({ page }) => {
     const problems = watch(page);
     await page.goto(path);
-    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page.locator("h1")).toHaveCount(1);
     await clean(page);
     // Nothing sticks out to the side, and no word of the picture leaves its box.
@@ -41,7 +40,7 @@ test("text at 200 % makes no page scroll sideways", async ({ page }) => {
   await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
   const wide: string[] = [];
   const measure = async (font: string) => {
-    for (const { path } of paths) {
+    for (const path of paths) {
       await page.goto(path);
       await page.evaluate(() => document.fonts.ready);
       const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -72,19 +71,17 @@ function crowded(): string[] {
 test("the picture never lies under the words", async ({ page }) => {
   for (const width of [320, 390, 640, 820, 900, 1100, 1440, 2200]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const path of ["/", "/sk/", "/cs/"]) {
-      await page.goto(path);
-      const under = await page.evaluate(() => {
-        const words = [...document.querySelectorAll(".words > *")].map((one) => {
-          const range = document.createRange();
-          range.selectNodeContents(one);
-          return range.getBoundingClientRect();
-        });
-        const parts = [...document.querySelectorAll(".picture :is(.p-roof, .p-roof-shade, .p-wall, .p-sun, .p-cloud, .p-tree, .p-hedge)")].map((one) => one.getBoundingClientRect());
-        return words.filter((a) => parts.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length;
+    await page.goto("/");
+    const under = await page.evaluate(() => {
+      const words = [...document.querySelectorAll(".words > *")].map((one) => {
+        const range = document.createRange();
+        range.selectNodeContents(one);
+        return range.getBoundingClientRect();
       });
-      expect(`${path} at ${width}: ${under}`).toBe(`${path} at ${width}: 0`);
-    }
+      const parts = [...document.querySelectorAll(".picture :is(.p-roof, .p-roof-shade, .p-wall, .p-sun, .p-cloud, .p-tree, .p-hedge)")].map((one) => one.getBoundingClientRect());
+      return words.filter((a) => parts.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length;
+    });
+    expect(`${width}: ${under}`).toBe(`${width}: 0`);
   }
 });
 
@@ -108,7 +105,7 @@ test("reads without JavaScript", async ({ browser, baseURL, viewport, colorSchem
 });
 
 test("prints on white with dark ink", async ({ page }) => {
-  for (const path of ["/", "/docs/", "/sk/security/"]) {
+  for (const path of ["/", "/docs/", "/security/"]) {
     await page.emulateMedia({ media: "print" });
     await page.goto(path);
     await expect(page.locator("body")).toHaveCSS("color", "rgb(0, 0, 0)");

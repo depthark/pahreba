@@ -2,12 +2,11 @@
 
 Manual script for criterion 13. Automated tests and `evals/access/record.py` check bytes, order and
 time. They cannot check what is spoken or shown on a braille display. **Every row below is
-unverified until a person has filled it in.** One language takes about 20 minutes on one system.
+unverified until a person has filled it in.** It takes about 20 minutes on one system.
 
 ## Rules
 
 - The tester uses speech or braille only: screen off or screen curtain on, no sighted help.
-- One run in English, one in Slovak (`STAYPUT_LANG=sk`), Czech (`cs`) if a Czech voice is at hand.
 - Nothing real is at risk: a new folder, invented text, a scripted model that runs on this computer.
 - Record the screen reader, its version, the terminal, its version and the system.
 
@@ -22,31 +21,29 @@ unverified until a person has filled it in.** One language takes about 20 minute
    ```sh
    cd ~/stayput-test/project
    export HOME=~/stayput-test/home    # a test home, so that the real one is not touched
-   export STAYPUT_LANG=en             # or sk, cs
    ```
 
-   Windows (PowerShell): `cd $HOME\stayput-test\project; $env:USERPROFILE="$HOME\stayput-test\home"; $env:STAYPUT_LANG="sk"`.
+   Windows (PowerShell): `cd $HOME\stayput-test\project; $env:USERPROFILE="$HOME\stayput-test\home"`.
    The key store line of `stayput doctor` reports a failure with a test home. That is expected.
 4. Braille testers: set the display to 40 cells if it can be chosen.
 
-To repeat the script in another language, stop the server, delete `~/stayput-test` and start again.
+To repeat the script, stop the server, delete `~/stayput-test` and start again.
 
 ## Words to type
 
-| | English | Slovak | Czech |
-|---|---|---|---|
-| approve a change that can be undone | `yes` | `áno` or `ano` | `ano` |
-| refuse | `no` | `nie` | `ne` |
-| read everything | `more` | `viac` | `více` |
+| | |
+|---|---|
+| approve a change that can be undone | `yes` |
+| refuse | `no` |
+| read everything | `more` |
 
 ## Steps (15 minutes)
 
-The model is scripted: one word in the task decides what happens. Its sentences are in English in
-every language.
+The model is scripted: one word in the task decides what happens.
 
 | Step | Do | Expected |
 |---|---|---|
-| 1 | `stayput --help` | You hear what the program does, then one line for each command and option, in the chosen language. |
+| 1 | `stayput --help` | You hear what the program does, then one line for each command and option. |
 | 2 | `stayput doctor` | One line each for model, isolation, key store, journal. Nothing is said twice. |
 | 3 | `stayput`, type `sumarize`, fix it with Backspace to `summarize notes.md`, Enter | Typing is echoed correctly. Then "Model", one step line, sentences that start with "answer", "Done", and the question for the next task. The list numbers stay with their items. |
 | 4 | Type `outside`, Enter | One bell and the whole approval block without navigating. The question comes last. |
@@ -64,10 +61,10 @@ every language.
 | 16 | `stayput edit \| tee log.txt` (PowerShell: `stayput edit \| Tee-Object log.txt`), answer `no` | Model sentences start with "answer" although of the pipe. The question is heard after them. |
 | 17 | `stayput undoo`, then `stayput models --exam` (last, it lowers the grade of the scripted model) | First you hear that "undoo" is not a command and what to type. Then progress lines and a grade. Note whether 24 progress lines are too many. |
 
-Pass: every step works without sighted help, in Slovak and English.
+Pass: every step works without sighted help.
 
 Windows: the `stayput` program is not yet built for Windows (only the sandbox crate compiles there), so
-NVDA and Narrator rows stay "blocked" until it is. Then also check Slovak letters in steps 14 and 16.
+NVDA and Narrator rows stay "blocked" until it is.
 `run` is refused on Windows in 0.1; this script does not use it.
 
 ## Results

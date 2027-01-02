@@ -3,7 +3,7 @@
 // a variable of site.css, so at night the same house has its lamps on. The land is drawn wider than the
 // picture, so that it runs under the words to both edges of the window.
 import { escapeHtml } from "./html.ts";
-import type { Strings } from "./strings.ts";
+import { s } from "./strings.ts";
 
 /** The one who lives here: the mark with feet. `look` moves the eyes. */
 function dweller(x: number, y: number, dx: number, dy: number): string {
@@ -27,7 +27,8 @@ const stars = [[-60, 30], [40, 60], [92, 158], [150, 40], [212, 92], [470, 36], 
   .map(([x, y], at) => `<circle class="p-star" cx="${x}" cy="${y}" r="${at % 3 ? 1.8 : 2.8}"/>`)
   .join("");
 
-export function picture({ picTitle, picDesc, pic }: Strings): string {
+export function picture(): string {
+  const { picTitle, picDesc, pic } = s;
   return `<svg class="picture" viewBox="0 0 680 600" preserveAspectRatio="xMidYMax slice" role="img" aria-labelledby="pic-title pic-desc" xmlns="http://www.w3.org/2000/svg">
 <title id="pic-title">${escapeHtml(picTitle)}</title><desc id="pic-desc">${escapeHtml(picDesc)}</desc>
 ${stars}

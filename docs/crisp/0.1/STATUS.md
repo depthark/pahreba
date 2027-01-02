@@ -72,7 +72,7 @@ The way of the README was then walked with the real model it names: `doctor`, a 
 background, `undo`. All of it worked.
 
 Left on purpose: with no free byte on the disk the person's own version of a large protected file comes back
-only with `stayput undo`; the words "(not kept, ...)" in that notice are English in every language; a command
+only with `stayput undo`; a command
 that failed because it wanted the network says only "Failed"; `stayput undo` after an interruption reads every
 changed file, also a huge one.
 
@@ -123,7 +123,8 @@ lints only), both in Docker.
 ## Working rules
 
 - Specification (Slovak): <https://claude.ai/artifact/HKFb5uBURZ6XCvNzzAXxAA>
-- Code, commits and documentation are in English. The owner is addressed in Slovak.
+- Everything in the product and the repository is in English ([0021](../../decisions/0021-english-only.md)). The owner is
+  addressed in Slovak.
 - Pushes to `main` of the public repository are allowed after a check for secrets and personal data. Ask the owner before: publishing, a payment, administrator rights, changes outside this folder.
 - Never read keys, `.env` or `auth.json`. Attacks run only against local fake servers with invented data.
 - "Done" needs a command and its output. What cannot be checked here is marked **unverified**.

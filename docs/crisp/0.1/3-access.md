@@ -1,5 +1,8 @@
 # Wave 3: accessibility (access)
 
+Since [decision 0021](../../decisions/0021-english-only.md) Stayput speaks only English; the findings about other
+languages are history, and `wording.md` is in the Git history.
+
 Date: 2026-12-30. macOS 27.2 arm64, debug build of c3ec6af, scripted local model, temporary `HOME`,
 real pseudo terminal. No screen reader or braille display was run: **all of that is unverified.**
 
@@ -18,8 +21,8 @@ python3 evals/access/record.py          # 193 recordings, about 80 s; `record.py
 python3 evals/access/analyse.py         # checks; writes evals/access/situations.md
 ```
 
-- `evals/access/situations.md`: table of all situations, three languages, last lines heard.
-- `evals/access/results/<lang>.md`: full text with silences and keys; `.jsonl`: exact bytes, seconds.
+- `evals/access/situations.md`: table of all situations, last lines heard.
+- `evals/access/results/en.md`: full text with silences and keys; `.jsonl`: exact bytes, seconds.
 - `evals/access/wording.md` and `replacements/*.ftl`: wrong sentences with paste-ready texts.
 
 ## What was tried

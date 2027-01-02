@@ -50,7 +50,7 @@ function model(): Promise<Server> {
 
 const path = mode === "missing" || mode === "bundle" ? "/usr/bin:/bin" : `${stayputFolder}:/usr/bin:/bin`;
 // CFFIXED_USER_HOME moves the folders of macOS itself (window state, WebKit) into the temporary home.
-const env: Record<string, string> = { HOME: home, CFFIXED_USER_HOME: home, PATH: path, STAYPUT_LANG: "en", TMPDIR: tmpdir() };
+const env: Record<string, string> = { HOME: home, CFFIXED_USER_HOME: home, PATH: path, TMPDIR: tmpdir() };
 const run = promisify(execFile);
 const stayput = async (...args: string[]) => (await run(join(stayputFolder, "stayput"), args, { cwd: work, env, timeout: 30_000 })).stdout;
 

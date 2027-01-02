@@ -5,9 +5,6 @@ import { resolve } from "node:path";
 export const root = resolve(import.meta.dirname, "../../..");
 export const read = (path: string) => readFileSync(resolve(root, path), "utf8");
 
-export type Lang = "en" | "sk" | "cs";
-export const langs: Lang[] = ["en", "sk", "cs"];
-
 /** The text under a heading, up to the next heading of the same or a higher level. */
 export function section(markdown: string, heading: string): string {
   const lines = markdown.split("\n");
@@ -30,15 +27,27 @@ export function warning(readme: string): string {
   return quoted.map((line) => line.replace(/^> ?/, "")).join("\n");
 }
 
+/** The parts of the repository that the site shows. */
+export const pieces = {
+  warning: () => warning(read("README.md")),
+  measured: () => section(read("README.md"), "## What has been measured"),
+  install: () => section(read("README.md"), "## Try it").split("\n### ")[0]?.trim() ?? "",
+  background: () => section(read("README.md"), "### Work in the background"),
+  app: () => section(read("README.md"), "### The app"),
+  security: () => read("SECURITY.md").trim(),
+  roadmap: () => read("docs/roadmap.md").trim(),
+};
+export type Piece = keyof typeof pieces;
+
 /** The rows of the first table, without its head. */
 export function tableRows(markdown: string): string[][] {
   const rows = markdown.split("\n").filter((line) => line.startsWith("|"));
   return rows.slice(2).map((line) => line.split("|").slice(1, -1).map((cell) => cell.trim()));
 }
 
-/** Single line messages of one language of the program. */
-export function messages(lang: Lang): Map<string, string> {
-  const source = read(`crates/stayput-cli/locales/${lang}.ftl`);
+/** Single line messages of the program. */
+export function messages(): Map<string, string> {
+  const source = read(`crates/stayput-cli/locales/en.ftl`);
   return new Map([...source.matchAll(/^([a-z][a-z0-9-]*) = (.+)$/gm)].map(([, key = "", value = ""]) => [key, value]));
 }
 

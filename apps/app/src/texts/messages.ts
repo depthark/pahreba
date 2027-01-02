@@ -1,4 +1,4 @@
-export const en = {
+export const messages = {
   "app.name": "Stayput",
   "enter.title": "Connect to your computer",
   "enter.code": "Code",
@@ -80,8 +80,8 @@ export const en = {
   "who.you": "You",
   "who.stayput": "Stayput",
   "who.thought": "{agent} (thinking)",
-  "steps.count": { one: "{count} step", few: "{count} steps", other: "{count} steps" },
-  "steps.failed": { one: "{count} failed", few: "{count} failed", other: "{count} failed" },
+  "steps.count": { one: "{count} step", other: "{count} steps" },
+  "steps.failed": { one: "{count} failed", other: "{count} failed" },
   "step.running": "running",
   "step.done": "done",
   "step.failed": "failed",
@@ -116,7 +116,7 @@ export const en = {
   "notice.not_reverted": "Changes that were not taken back (in total {total}). Check them before you open or build the project: {files}",
   "notice.ignored_not_saved": "Files that git ignores are not saved, so changes to them cannot be undone.",
   "notice.kept": "The changed versions are kept in {folder}.",
-  "notice.cannot_undo": { one: "{total} change cannot be undone, for example: {files}", few: "{total} changes cannot be undone, for example: {files}", other: "{total} changes cannot be undone, for example: {files}" },
+  "notice.cannot_undo": { one: "{total} change cannot be undone, for example: {files}", other: "{total} changes cannot be undone, for example: {files}" },
   "notice.runs_later": "This task changed files that run when you build or open the project (in total {total}): {files}",
   "failure.text": "The task ended with an error: {code}",
   "ended": "The session ended: {how}",
@@ -243,7 +243,6 @@ export const en = {
   "theme.system": "as the system",
   "theme.light": "light",
   "theme.dark": "dark",
-  "cmd.language": "Language: {name}",
   "cmd.open": "Show session: {name}",
   "keys.title": "Shortcuts",
   "keys.change": "Change",

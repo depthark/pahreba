@@ -134,7 +134,7 @@ impl Drop for Terminal {
 pub fn stayput(folder: &Path, home: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_stayput"));
     // A colour terminal, so that anything that would colour its output does.
-    command.current_dir(folder).env_clear().env("HOME", home).env("STAYPUT_LANG", "en").env("TERM", "xterm-256color");
+    command.current_dir(folder).env_clear().env("HOME", home).env("TERM", "xterm-256color");
     command
 }
 

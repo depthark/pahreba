@@ -1,6 +1,6 @@
 import type { Effect, Failure, Notice, Question } from "@stayput/protocol";
 import { oneLine } from "@stayput/ui";
-import type { Key, Translate } from "../i18n/index.ts";
+import type { Key, Translate } from "../texts/index.ts";
 
 /** What the effect touches, as written by the Guard. Foreign bytes are made visible. */
 export function where(effect: Effect): string {

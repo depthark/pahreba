@@ -1,9 +1,6 @@
 //! The menu of the program and of the tray icon: Open, New session, sessions that wait, Quit.
 
-use stayput_window::{
-    text::{Texts, texts},
-    waiting::Waiter,
-};
+use stayput_window::{text, waiting::Waiter};
 use tauri::{
     AppHandle, Manager,
     image::Image,
@@ -25,25 +22,25 @@ pub fn label(name: &str) -> String {
     name.replace('&', "&&")
 }
 
-fn waiting(app: &AppHandle, t: &Texts, waiting: &[Waiter]) -> tauri::Result<Submenu<tauri::Wry>> {
-    let menu = Submenu::new(app, t.waiting, true)?;
+fn waiting(app: &AppHandle, waiting: &[Waiter]) -> tauri::Result<Submenu<tauri::Wry>> {
+    let menu = Submenu::new(app, text::WAITING, true)?;
     for waiter in waiting {
         menu.append(&item(app, &format!("{WAIT}{}", waiter.id), &label(&waiter.name), None)?)?;
     }
     if waiting.is_empty() {
-        menu.append(&MenuItem::new(app, t.none_waiting, false, None::<&str>)?)?;
+        menu.append(&MenuItem::new(app, text::NONE_WAITING, false, None::<&str>)?)?;
     }
     Ok(menu)
 }
 
 /// The entries both menus share.
-fn own(app: &AppHandle, t: &Texts, list: &[Waiter]) -> tauri::Result<Vec<Box<dyn IsMenuItem<tauri::Wry>>>> {
+fn own(app: &AppHandle, list: &[Waiter]) -> tauri::Result<Vec<Box<dyn IsMenuItem<tauri::Wry>>>> {
     Ok(vec![
-        Box::new(item(app, "open", t.open, Some("CmdOrCtrl+O"))?),
-        Box::new(item(app, "new", t.new_session, Some("CmdOrCtrl+N"))?),
-        Box::new(waiting(app, t, list)?),
+        Box::new(item(app, "open", text::OPEN, Some("CmdOrCtrl+O"))?),
+        Box::new(item(app, "new", text::NEW_SESSION, Some("CmdOrCtrl+N"))?),
+        Box::new(waiting(app, list)?),
         Box::new(PredefinedMenuItem::separator(app)?),
-        Box::new(item(app, "quit", t.quit, Some("CmdOrCtrl+Q"))?),
+        Box::new(item(app, "quit", text::QUIT, Some("CmdOrCtrl+Q"))?),
     ])
 }
 
@@ -52,8 +49,8 @@ fn references(items: &[Box<dyn IsMenuItem<tauri::Wry>>]) -> Vec<&dyn IsMenuItem<
 }
 
 /// The menu bar. Without the entries for editing, copy and paste would not work on macOS.
-fn bar(app: &AppHandle, t: &Texts, list: &[Waiter]) -> tauri::Result<Menu<tauri::Wry>> {
-    let mut sessions = own(app, t, list)?;
+fn bar(app: &AppHandle, list: &[Waiter]) -> tauri::Result<Menu<tauri::Wry>> {
+    let mut sessions = own(app, list)?;
     let menu = Menu::new(app)?;
     #[cfg(target_os = "macos")]
     {
@@ -64,11 +61,11 @@ fn bar(app: &AppHandle, t: &Texts, list: &[Waiter]) -> tauri::Result<Menu<tauri:
             "Stayput",
             true,
             &[
-                &PredefinedMenuItem::about(app, Some(t.about), None)?,
+                &PredefinedMenuItem::about(app, Some(text::ABOUT), None)?,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::hide(app, Some(t.hide))?,
-                &PredefinedMenuItem::hide_others(app, Some(t.hide_others))?,
-                &PredefinedMenuItem::show_all(app, Some(t.show_all))?,
+                &PredefinedMenuItem::hide(app, Some(text::HIDE))?,
+                &PredefinedMenuItem::hide_others(app, Some(text::HIDE_OTHERS))?,
+                &PredefinedMenuItem::show_all(app, Some(text::SHOW_ALL))?,
                 &PredefinedMenuItem::separator(app)?,
             ],
         )?;
@@ -77,48 +74,47 @@ fn bar(app: &AppHandle, t: &Texts, list: &[Waiter]) -> tauri::Result<Menu<tauri:
         }
         menu.append(&first)?;
     }
-    menu.append(&Submenu::with_items(app, t.sessions_menu, true, &references(&sessions))?)?;
+    menu.append(&Submenu::with_items(app, text::SESSIONS_MENU, true, &references(&sessions))?)?;
     menu.append(&Submenu::with_items(
         app,
-        t.edit,
+        text::EDIT,
         true,
         &[
-            &PredefinedMenuItem::undo(app, Some(t.undo))?,
-            &PredefinedMenuItem::redo(app, Some(t.redo))?,
+            &PredefinedMenuItem::undo(app, Some(text::UNDO))?,
+            &PredefinedMenuItem::redo(app, Some(text::REDO))?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::cut(app, Some(t.cut))?,
-            &PredefinedMenuItem::copy(app, Some(t.copy))?,
-            &PredefinedMenuItem::paste(app, Some(t.paste))?,
-            &PredefinedMenuItem::select_all(app, Some(t.select_all))?,
+            &PredefinedMenuItem::cut(app, Some(text::CUT))?,
+            &PredefinedMenuItem::copy(app, Some(text::COPY))?,
+            &PredefinedMenuItem::paste(app, Some(text::PASTE))?,
+            &PredefinedMenuItem::select_all(app, Some(text::SELECT_ALL))?,
         ],
     )?)?;
     menu.append(&Submenu::with_items(
         app,
-        t.view,
+        text::VIEW,
         true,
         &[
-            &item(app, "zoom-in", t.zoom_in, Some("CmdOrCtrl+="))?,
-            &item(app, "zoom-out", t.zoom_out, Some("CmdOrCtrl+-"))?,
-            &item(app, "zoom-reset", t.actual_size, Some("CmdOrCtrl+0"))?,
+            &item(app, "zoom-in", text::ZOOM_IN, Some("CmdOrCtrl+="))?,
+            &item(app, "zoom-out", text::ZOOM_OUT, Some("CmdOrCtrl+-"))?,
+            &item(app, "zoom-reset", text::ACTUAL_SIZE, Some("CmdOrCtrl+0"))?,
         ],
     )?)?;
     menu.append(&Submenu::with_items(
         app,
-        t.window,
+        text::WINDOW,
         true,
         &[
-            &PredefinedMenuItem::minimize(app, Some(t.minimize))?,
-            &PredefinedMenuItem::maximize(app, Some(t.zoom))?,
-            &PredefinedMenuItem::close_window(app, Some(t.close_window))?,
+            &PredefinedMenuItem::minimize(app, Some(text::MINIMIZE))?,
+            &PredefinedMenuItem::maximize(app, Some(text::ZOOM))?,
+            &PredefinedMenuItem::close_window(app, Some(text::CLOSE_WINDOW))?,
         ],
     )?)?;
     Ok(menu)
 }
 
 pub fn install(app: &AppHandle) -> tauri::Result<()> {
-    let t = texts(app.state::<Shell>().lang);
-    app.set_menu(bar(app, &t, &[])?)?;
-    let tray = Menu::with_items(app, &references(&own(app, &t, &[])?))?;
+    app.set_menu(bar(app, &[])?)?;
+    let tray = Menu::with_items(app, &references(&own(app, &[])?))?;
     // A missing tray, as on some Linux desktops, is not a reason not to start.
     let built = TrayIconBuilder::with_id(TRAY)
         .icon_templated(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
@@ -133,12 +129,11 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
 
 /// Puts the sessions that wait into both menus and their number on the icon.
 pub fn update(app: &AppHandle, list: &[Waiter]) {
-    let t = texts(app.state::<Shell>().lang);
     let count = i64::try_from(list.len()).ok().filter(|count| *count > 0);
     let done = (|| -> tauri::Result<()> {
-        app.set_menu(bar(app, &t, list)?)?;
+        app.set_menu(bar(app, list)?)?;
         if let Some(tray) = app.tray_by_id(TRAY) {
-            tray.set_menu(Some(Menu::with_items(app, &references(&own(app, &t, list)?))?))?;
+            tray.set_menu(Some(Menu::with_items(app, &references(&own(app, list)?))?))?;
             #[cfg(target_os = "macos")]
             tray.set_title(Some(count.map(|count| count.to_string()).unwrap_or_default()))?;
         }

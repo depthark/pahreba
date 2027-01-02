@@ -159,17 +159,14 @@ fn a_missing_program_is_said_before_anything_starts() {
     let setup = Setup::new();
     // The agent is there, its adapter is not.
     fs::remove_file(setup.programs.path().join("pi-acp")).unwrap();
-    for (lang, agent, program, said) in [
-        ("en", "codex", "codex-acp", "The agent was not started: codex-acp is not installed, or it is not in PATH"),
-        ("sk", "pi", "pi-acp", "Agent sa nespustil: pi-acp nie je nainštalovaný alebo nie je v PATH"),
-        ("cs", "pi", "pi-acp", "Agent se nespustil: pi-acp není nainstalovaný nebo není v PATH"),
-    ] {
+    for (agent, program) in [("codex", "codex-acp"), ("pi", "pi-acp")] {
+        let said = format!("The agent was not started: {program} is not installed, or it is not in PATH");
         for extra in [&[][..], &["--no-sandbox"]] {
-            let out = setup.stayput(&["--lang", lang, "guest", agent]).args(extra).output().unwrap();
-            assert_eq!(out.status.code(), Some(1), "{lang} {program}");
+            let out = setup.stayput(&["guest", agent]).args(extra).output().unwrap();
+            assert_eq!(out.status.code(), Some(1), "{program}");
             assert!(out.stdout.is_empty());
             let text = String::from_utf8_lossy(&out.stderr).into_owned();
-            assert!(text.contains(said), "{lang}: {text}");
+            assert!(text.contains(&said), "{text}");
         }
     }
     let listed = setup.stayput(&["sessions"]).output().unwrap();

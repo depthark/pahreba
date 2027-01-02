@@ -46,10 +46,10 @@ pub fn parse(answer: &str, success: bool) -> Result<Url, Failure> {
     Err(Failure::Refused(said))
 }
 
-/// Runs the program. `lang` is `en`, `sk` or `cs`.
-pub fn ask(program: &Path, lang: &str, home: Option<&Path>, path: Option<&OsStr>) -> Result<Url, Failure> {
+/// Runs the program.
+pub fn ask(program: &Path, home: Option<&Path>, path: Option<&OsStr>) -> Result<Url, Failure> {
     let mut command = Command::new(program);
-    command.args(["app", "--no-browser", "--json", "--lang", lang]);
+    command.args(["app", "--no-browser", "--json"]);
     command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     if let Some(home) = home {
         command.current_dir(home);
@@ -140,6 +140,6 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_program_that_cannot_run_gives_no_answer() {
-        assert_eq!(ask(Path::new("/nonexistent/stayput"), "en", None, None), Err(Failure::NoAnswer));
+        assert_eq!(ask(Path::new("/nonexistent/stayput"), None, None), Err(Failure::NoAnswer));
     }
 }

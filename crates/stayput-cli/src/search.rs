@@ -105,8 +105,7 @@ fn show(app: &App, info: &SessionInfo, who: Who<'_>, line: &str) {
     app.screen.lock().item(value, &lang.with("search-hit", &values));
 }
 
-/// A letter as it is compared: small and without its marks, as far as the Latin letters of the
-/// languages around here go.
+/// A letter as it is compared: small and without its marks, as far as common Latin letters go.
 fn plain(c: char) -> char {
     let c = c.to_lowercase().next().unwrap_or(c);
     let marked = [
@@ -160,9 +159,9 @@ mod tests {
 
     #[test]
     fn case_and_marks_do_not_matter() {
-        let wanted = fold("Zltoucky KUN").0;
-        assert_eq!(position("Príliš žľtoučký kůň", &wanted), Some(7));
-        assert_eq!(position("z\u{30c}ltoucky kun", &wanted), Some(0));
+        let wanted = fold("Deja VU").0;
+        assert_eq!(position("Garçon, déjà vu", &wanted), Some(8));
+        assert_eq!(position("de\u{301}ja vu", &wanted), Some(0));
         assert_eq!(position("something else", &wanted), None);
     }
 

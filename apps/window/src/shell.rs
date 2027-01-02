@@ -15,8 +15,7 @@ use stayput_window::{
     address::{self, Decision},
     link,
     page::{self, Problem},
-    program,
-    text::{Lang, texts},
+    program, text,
     waiting::Waiter,
 };
 use tauri::{
@@ -45,14 +44,13 @@ pub struct Current {
 }
 
 pub struct Shell {
-    pub lang: Lang,
     current: Mutex<Current>,
     pub zoom: Mutex<f64>,
 }
 
 impl Shell {
-    pub fn new(lang: Lang) -> Self {
-        Self { lang, current: Mutex::default(), zoom: Mutex::new(1.0) }
+    pub fn new() -> Self {
+        Self { current: Mutex::default(), zoom: Mutex::new(1.0) }
     }
 
     pub fn current(&self) -> MutexGuard<'_, Current> {
@@ -122,7 +120,7 @@ fn cut_ipc(window: &WebviewWindow) {
 pub fn own_page(app: &AppHandle, path: &str) -> Response<Vec<u8>> {
     let shell = app.state::<Shell>();
     let problem = shell.current().problem.clone().filter(|_| path != "/starting");
-    let mut response = Response::new(page::html(shell.lang, problem.as_ref()).into_bytes());
+    let mut response = Response::new(page::html(problem.as_ref()).into_bytes());
     for (name, value) in
         [(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CONTENT_SECURITY_POLICY, page::CSP)]
     {
@@ -179,16 +177,15 @@ fn question(app: &AppHandle, url: &Url) -> bool {
     if crate::check::asked(url) {
         return false;
     }
-    let t = texts(app.state::<Shell>().lang);
     let mut dialog = rfd::MessageDialog::new()
-        .set_title(t.ask_title)
-        .set_description(format!("{}\n\n{}", t.ask_body, address::shown(url)))
+        .set_title(text::ASK_TITLE)
+        .set_description(format!("{}\n\n{}", text::ASK_BODY, address::shown(url)))
         // Cancel comes first, so that the Return key does not open anything.
-        .set_buttons(rfd::MessageButtons::OkCancelCustom(t.ask_cancel.into(), t.ask_open.into()));
+        .set_buttons(rfd::MessageButtons::OkCancelCustom(text::ASK_CANCEL.into(), text::ASK_OPEN.into()));
     if let Some(window) = window(app) {
         dialog = dialog.set_parent(&window);
     }
-    dialog.show() == rfd::MessageDialogResult::Custom(t.ask_open.into())
+    dialog.show() == rfd::MessageDialogResult::Custom(text::ASK_OPEN.into())
 }
 
 fn open_in_browser(url: &Url) {
@@ -237,7 +234,7 @@ pub fn connect(app: &AppHandle) {
         current.connecting = true;
         (current.gateway, current.problem) = (None, None);
     }
-    let (app, lang) = (app.clone(), shell.lang);
+    let app = app.clone();
     thread::spawn(move || {
         go(&app, page::STARTING);
         let own = std::env::current_exe().ok();
@@ -245,9 +242,7 @@ pub fn connect(app: &AppHandle) {
         let found = program::find(own.as_deref().and_then(|file| file.parent()), path.as_deref());
         let answer = match found {
             None => Err(Problem::Missing),
-            Some(program) => {
-                link::ask(&program, lang.tag(), home().as_deref(), path.as_deref()).map_err(Problem::Failed)
-            }
+            Some(program) => link::ask(&program, home().as_deref(), path.as_deref()).map_err(Problem::Failed),
         };
         let next = {
             let shell = app.state::<Shell>();

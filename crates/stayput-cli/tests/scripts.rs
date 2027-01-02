@@ -25,7 +25,7 @@ impl Shell {
     fn run(&self, folder: &Path, script: &str) -> (bool, String, String) {
         let mut command = Command::new("/bin/sh");
         command.args(["-e", "-c", script]).current_dir(folder).env_clear().stdin(Stdio::null());
-        command.env("PATH", &self.path).env("HOME", self.home.path()).env("STAYPUT_LANG", "en");
+        command.env("PATH", &self.path).env("HOME", self.home.path());
         let (done, wait) = mpsc::channel();
         std::thread::spawn(move || done.send(command.output().unwrap()));
         let out = wait.recv_timeout(Duration::from_secs(60)).unwrap_or_else(|_| panic!("does not end: {script}"));

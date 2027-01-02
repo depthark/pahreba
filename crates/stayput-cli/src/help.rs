@@ -1,14 +1,11 @@
-//! Help and command line errors in the user's language. `clap` reads the line; every word a person
-//! sees comes from the `.ftl` files.
+//! Help and command line errors in Stayput's own words. `clap` reads the line; every word a person sees
+//! comes from the `.ftl` file.
 
-use clap::{
-    ValueEnum,
-    error::{ContextKind, ContextValue, ErrorKind},
-};
+use clap::error::{ContextKind, ContextValue, ErrorKind};
 use stayput_contracts::Exit;
 
 use crate::{
-    lang::{Arg, Code, Lang},
+    lang::{Arg, Lang},
     safe::safe,
 };
 
@@ -52,32 +49,17 @@ const COMMANDS: [(&str, &[&str]); 23] = [
     ("help", &["help-help"]),
 ];
 
-const OPTIONS: [&str; 10] = [
+const OPTIONS: [&str; 9] = [
     "help-model",
     "help-port",
     "help-json",
     "help-quiet",
     "help-verbose",
     "help-plain",
-    "help-lang",
     "help-mcp-option",
     "help-help-option",
     "help-version",
 ];
-
-/// `--lang` as typed, needed before and without a successful reading of the line.
-pub fn requested_lang(args: &[String]) -> Option<Code> {
-    let mut args = args.iter();
-    while let Some(arg) = args.next() {
-        let value = match arg.strip_prefix("--lang") {
-            Some("") => args.next().map(String::as_str),
-            Some(rest) => rest.strip_prefix('='),
-            None => continue,
-        };
-        return value.and_then(|value| Code::from_str(value, false).ok());
-    }
-    None
-}
 
 /// The command a word is at most two letters away from, as it would be typed.
 pub fn close_command(word: &str) -> Option<&'static str> {
@@ -146,7 +128,6 @@ pub fn answer(lang: &Lang, error: &clap::Error, args: &[String]) -> (String, Exi
     let key = match kind {
         ErrorKind::UnknownArgument | ErrorKind::InvalidSubcommand => "usage-unknown",
         ErrorKind::ArgumentConflict => "usage-conflict",
-        ErrorKind::InvalidValue if arg == "--lang" && !value.is_empty() => "usage-bad-lang",
         ErrorKind::InvalidValue if value.is_empty() => "usage-missing-value",
         ErrorKind::ValueValidation if arg == "--model" => "usage-model",
         ErrorKind::InvalidValue | ErrorKind::ValueValidation => "usage-bad-value",
@@ -188,26 +169,24 @@ mod tests {
     /// A new command or option cannot be forgotten in the help.
     #[test]
     fn the_help_names_every_command_and_option() {
-        for code in Code::ALL {
-            let lang = Lang::new(code);
-            let mut command = Args::command();
-            command.build();
-            let all = help(&lang, &[]);
-            for sub in command.get_subcommands().filter(|command| !command.is_hide_set()) {
-                let name = sub.get_name();
-                assert!(all.contains(&format!("stayput {name}")), "{code:?} {name}");
-                let own = help(&lang, &[name.to_owned()]);
-                for arg in sub.get_arguments().filter(|arg| !arg.is_global_set()) {
-                    if let Some(long) = arg.get_long().filter(|long| *long != "help") {
-                        assert!(own.contains(&format!("--{long}")), "{code:?} {name} {long}");
-                    }
+        let lang = Lang::new();
+        let mut command = Args::command();
+        command.build();
+        let all = help(&lang, &[]);
+        for sub in command.get_subcommands().filter(|command| !command.is_hide_set()) {
+            let name = sub.get_name();
+            assert!(all.contains(&format!("stayput {name}")), "{name}");
+            let own = help(&lang, &[name.to_owned()]);
+            for arg in sub.get_arguments().filter(|arg| !arg.is_global_set()) {
+                if let Some(long) = arg.get_long().filter(|long| *long != "help") {
+                    assert!(own.contains(&format!("--{long}")), "{name} {long}");
                 }
             }
-            for long in command.get_arguments().filter_map(clap::Arg::get_long) {
-                assert!(all.contains(&format!("--{long}")), "{code:?} {long}");
-            }
-            assert!(all.lines().all(|line| line.chars().count() <= 80), "{all}");
         }
+        for long in command.get_arguments().filter_map(clap::Arg::get_long) {
+            assert!(all.contains(&format!("--{long}")), "{long}");
+        }
+        assert!(all.lines().all(|line| line.chars().count() <= 80), "{all}");
     }
 
     #[test]

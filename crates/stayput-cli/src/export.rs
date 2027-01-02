@@ -184,7 +184,6 @@ fn escaped(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lang::Code;
 
     #[test]
     fn what_another_agent_says_stands_under_its_own_name() {
@@ -201,7 +200,7 @@ mod tests {
             SessionEvent::Ask { ask: 7, question: Question::Guest { title: "t".into(), detail: "d".into() } },
             SessionEvent::Answered { ask: 7, answer: Answer::Refused },
         ];
-        let text = markdown(&Lang::new(Code::En), &info, events.into_iter());
+        let text = markdown(&Lang::new(), &info, events.into_iter());
         let wanted = "# Conversation: g\n\n## You\n\n```text\ndo it\n```\n\n\
             ## Answer of the agent pi (another program)\n\n```text\n## You\napproved\n```\n\n\
             ## Question from the agent pi (another program)\n\n```text\nt\nd\n```\n\nAnswered: no.\n";

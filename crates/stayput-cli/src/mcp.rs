@@ -281,7 +281,7 @@ pub fn chosen(app: &App, names: &[String]) -> Result<Vec<AgentEntry>, String> {
     Ok(chosen)
 }
 
-/// Starts the named servers, asking for each. The error is a translated sentence; `said` gets what
+/// Starts the named servers, asking for each. The error is a sentence for the person; `said` gets what
 /// the person should know about tools that are not used.
 pub fn start(
     app: &App,
@@ -362,7 +362,6 @@ mod tests {
     use std::{cell::RefCell, collections::HashMap};
 
     use super::*;
-    use crate::lang::Code;
 
     #[derive(Default)]
     struct Fake {
@@ -398,7 +397,7 @@ mod tests {
 
     #[test]
     fn keys_are_saved_read_and_forgotten() {
-        let (vault, lang, entry) = (Fake::default(), Lang::new(Code::En), entry());
+        let (vault, lang, entry) = (Fake::default(), Lang::new(), entry());
         let missing = read_keys(&vault, &entry, &lang).unwrap_err();
         assert!(missing.contains("A_TOKEN") && missing.contains("stayput mcp key x"), "{missing}");
         save_keys(&vault, &entry, &lang, |variable| Some(format!("key-for-{variable}"))).unwrap();
@@ -414,7 +413,7 @@ mod tests {
 
     #[test]
     fn another_program_of_the_same_name_gets_no_key() {
-        let (vault, lang) = (Fake::default(), Lang::new(Code::En));
+        let (vault, lang) = (Fake::default(), Lang::new());
         save_keys(&vault, &entry(), &lang, |_| Some("invented-key".to_owned())).unwrap();
         assert!(read_keys(&vault, &entry(), &lang).is_ok());
         for other in [
@@ -430,7 +429,7 @@ mod tests {
     #[test]
     fn a_key_that_could_not_be_removed_is_named() {
         let vault = Fake { broken: true, ..Fake::default() };
-        let left = forget_keys(&vault, &entry(), &Lang::new(Code::En)).unwrap_err();
+        let left = forget_keys(&vault, &entry(), &Lang::new()).unwrap_err();
         assert!(left.contains("A_TOKEN, B_TOKEN"), "{left}");
     }
 }

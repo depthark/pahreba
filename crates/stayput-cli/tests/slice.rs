@@ -16,7 +16,6 @@ fn stayput(folder: &Path, turns: Vec<Turn>) -> (Option<i32>, String, String, Str
         .current_dir(folder)
         .env("HOME", home.path())
         .env("USERPROFILE", home.path())
-        .env("STAYPUT_LANG", "en")
         .output()
         .unwrap();
     let requests = format!("{:?}", server.requests.lock().unwrap());
@@ -89,7 +88,6 @@ fn edits_runs_and_undoes() {
             .current_dir(folder.path())
             .env("HOME", home.path())
             .env("USERPROFILE", home.path())
-            .env("STAYPUT_LANG", "en")
             .env("DECOY_TOKEN", CANARY)
             .output()
             .unwrap();

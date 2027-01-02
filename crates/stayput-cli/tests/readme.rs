@@ -49,8 +49,7 @@ fn the_commands_in_the_readme_work() {
             .current_dir(work.path())
             .env("HOME", home.path())
             .env("USERPROFILE", home.path())
-            .env("USERPROFILE", home.path())
-            .env("STAYPUT_LANG", "en");
+            .env("USERPROFILE", home.path());
         let out = output(command).unwrap_or_else(|| panic!("{line}: does not end"));
         let said = String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
         // Windows refuses commands, and the checkup says so.

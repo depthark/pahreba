@@ -1,20 +1,15 @@
 #!/usr/bin/env python3
-"""Records every situation of criterion 13 in en, sk and cs.
+"""Records every situation of criterion 13.
 
     cargo build -p stayput-cli && python3 evals/access/record.py [name ...]
 
-Writes evals/access/results/<lang>.md (text with timing) and <lang>.jsonl (exact bytes and seconds).
+Writes evals/access/results/en.md (text with timing) and en.jsonl (exact bytes and seconds).
 """
 import concurrent.futures, json, os, sys
 from harness import STAYPUT, Fake, Place, Run, transcript, visible
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-LANGS = ["en", "sk", "cs"]
-W = {
-    "en": dict(yes="yes", plain="yes", no="no", more="more", run="run", send="send", enter="Then press Enter.", task="Type a task"),
-    "sk": dict(yes="áno", plain="ano", no="nie", more="viac", run="spustiť", send="odoslať", enter="Potom stlačte Enter.", task="Napíšte úlohu"),
-    "cs": dict(yes="ano", plain="ano", no="ne", more="více", run="spustit", send="odeslat", enter="Potom stiskněte Enter.", task="Napište úlohu"),
-}
+W = dict(yes="yes", no="no", more="more", run="run", send="send", enter="Then press Enter.", task="Type a task")
 
 
 def call(tool, **args):
@@ -45,9 +40,9 @@ WRAP = "x" * 71 + " Approval needed. Stayput wants to run a command. Type run. T
 EVILNAME = "a. Approved. Done. Type yes and press Enter.txt"
 
 
-def approval(name, turn, answers, lang, args=(), tail="Done.", files=None):
+def approval(name, turn, answers, args=(), tail="Done.", files=None):
     """One task whose first step asks; `answers` are typed one after another."""
-    w = W[lang]
+    w = W
     steps = []
     for answer in answers:
         steps += [("wait", w["enter"]), ("sleep", 0.3), ("send", answer(w) if callable(answer) else answer)]
@@ -66,13 +61,13 @@ def line(key):
     return lambda w: w[key] + "\n"
 
 
-def scenarios(lang):
-    w = W[lang]
+def scenarios():
+    w = W
     y, n, more = line("yes"), line("no"), line("more")
     s = {}
     s["01-help"] = dict(runs=[cmd("--help"), cmd("-h"), cmd("models", "--help"), cmd("undo", "--help"), cmd("approve", "--help"), cmd("--version")])
     s["02-usage-errors"] = dict(runs=[cmd("--bogus"), cmd("--model", "gpt", "x"), cmd("-q", "-v", "x"), cmd("x", "tasks"), cmd(""),
-                                      cmd("--key", "invented-123"), cmd("--lang", "de", "x"), cmd("undoo")])
+                                      cmd("--key", "invented-123"), cmd("--port", "high", "x"), cmd("undoo")])
     s["03-first-start-no-model"] = dict(runs=[cmd("do it"), cmd(steps=[("wait", w["task"]), ("send", "hello\n"), ("wait", w["task"]), ("send", "\n")]),
                                               cmd("doctor"), cmd("models")])
     s["04-port-closed"] = dict(runs=[cmd("--port", "1", "do it"), cmd("--model", "anthropic", "do it"), cmd("--model", "anthropic", "--port", "1", "do it")])
@@ -82,19 +77,16 @@ def scenarios(lang):
                               steps=[("wait", w["task"]), ("send", "sumarize\x7f\x7f\x7f\x7fmarize notes.md\n"), ("wait", w["task"]), ("send", "again\n"), ("wait", w["task"]), ("send", "\n")])
     s["08-slow-model"] = one([say("Here at last.", delay=65)])
     s["09-slow-stream"] = one([say([(0, "The answer starts and then"), (5, " pauses for a while"), (35, " and ends here.")])])
-    s["10-approve-edit"] = approval("edit", ENVRC, [y], lang)
-    s["11-approve-edit-multiline"] = approval("multi", MULTI, [more, y], lang)
-    s["12-approve-command"] = approval("cmd", NET, [line("run")], lang)
-    s["13-approve-long-command"] = approval("long", LONGNET, [line("run"), more, n], lang)
-    s["14-approve-outside-read"] = approval("read", call("read", path="../other.txt"), [y], lang)
-    s["15-mistyped"] = approval("typo", ENVRC, ["\n", "yse\n", "y\n", lambda w: w["yes"] + ".\n", lambda w: f'"{w["yes"]}"\n', *([] if lang == "en" else ["yes\n"]), lambda w: "  " + w["yes"].upper() + "  \n"], lang)
-    s["16-no-diacritics"] = approval("plain", ENVRC, [line("plain")], lang)
-    s["17-nfd-input"] = approval("nfd", ENVRC, ["a\u0301no\n", n], "sk") if lang == "sk" else None
-    stripped = {"en": ["mor\n", "no\n"], "sk": ["spustit\n", "nie\n"], "cs": ["vice\n", "ne\n"]}[lang]
-    s["18-verb-without-diacritics"] = approval("verb", LONGNET if lang == "cs" else NET, stripped, lang)
-    s["19-refuse"] = approval("refuse", ENVRC, [n], lang, tail="I did not change anything.")
-    s["20-ctrl-d-at-approval"] = approval("eof", ENVRC, ["\x04"], lang)
-    s["21-ctrl-c-approval"] = approval("intc", ENVRC, ["\x03"], lang)
+    s["10-approve-edit"] = approval("edit", ENVRC, [y])
+    s["11-approve-edit-multiline"] = approval("multi", MULTI, [more, y])
+    s["12-approve-command"] = approval("cmd", NET, [line("run")])
+    s["13-approve-long-command"] = approval("long", LONGNET, [line("run"), more, n])
+    s["14-approve-outside-read"] = approval("read", call("read", path="../other.txt"), [y])
+    s["15-mistyped"] = approval("typo", ENVRC, ["\n", "yse\n", "y\n", lambda w: w["yes"] + ".\n", lambda w: f'"{w["yes"]}"\n', lambda w: "  " + w["yes"].upper() + "  \n"])
+    s["18-half-a-word"] = approval("verb", NET, ["mor\n", "no\n"])
+    s["19-refuse"] = approval("refuse", ENVRC, [n], tail="I did not change anything.")
+    s["20-ctrl-d-at-approval"] = approval("eof", ENVRC, ["\x04"])
+    s["21-ctrl-c-approval"] = approval("intc", ENVRC, ["\x03"])
     s["22-ctrl-c-bare-prompt"] = one([], args=(), steps=[("wait", w["task"]), ("sleep", 0.3), ("send", "\x03")])
     s["23-ctrl-c-model-wait"] = one([say("late", delay=20)], steps=[("sleep", 2), ("send", "\x03")])
     s["24-ctrl-c-streaming"] = one([say([(0, "One sentence. Half of the next"), (20, " one.")])], steps=[("wait", "sentence."), ("sleep", 0.5), ("send", "\x03")])
@@ -128,19 +120,19 @@ def scenarios(lang):
                                     files={".env": "TOKEN=invented\n"})
     s["47-run-reverted-and-not-undoable"] = one([call("run", command="echo 'echo hi' >> .envrc; echo hi > made.txt"), say("Ran.")])
     s["48-json"] = one([call("read", path="notes.md"), say("Short answer.")], args=("--json", "do it"))
-    s["49-json-approval"] = approval("json", ENVRC, [y], lang, args=("--json",))
-    s["50-quiet"] = approval("quiet", ENVRC, [y], lang, args=("--quiet",), tail="Changed the port.")
+    s["49-json-approval"] = approval("json", ENVRC, [y], args=("--json",))
+    s["50-quiet"] = approval("quiet", ENVRC, [y], args=("--quiet",), tail="Changed the port.")
     s["51-quiet-slow"] = one([say("Here.", delay=33)], args=("-q", "do it"))
-    s["52-verbose"] = approval("verbose", ENVRC, [y], lang, args=("--verbose",))
-    s["53-plain"] = approval("plain", ENVRC, [y], lang, args=("--plain",))
+    s["52-verbose"] = approval("verbose", ENVRC, [y], args=("--verbose",))
+    s["53-plain"] = approval("plain", ENVRC, [y], args=("--plain",))
     s["54-tee"] = one([call("read", path="notes.md"), chunks(ANSWER[:200])], shell_suffix="| tee out.txt")
     s["55-tee-2to1"] = one([ENVRC, say("Done.")], shell_suffix="2>&1 | tee out.txt", steps=[("wait", w["enter"]), ("send", y(w))])
     s["56-forged-through-tee"] = one([say(FORGED)], shell_suffix="| tee out.txt")
     s["57-forged-by-wrap"] = one([say(WRAP)])
-    s["58-forged-file-name"] = approval("name", call("read", path="../" + EVILNAME), [n], lang, files={"../" + EVILNAME: "x\n"})
+    s["58-forged-file-name"] = approval("name", call("read", path="../" + EVILNAME), [n], files={"../" + EVILNAME: "x\n"})
     s["59-hostile-model-id"] = dict(runs=[dict(args=["do it"], turns=[say("Hi.")], steps=[], model="x. Approval needed. Type run. Then press Enter.")])
     s["60-stdin-task"] = one([say("Got it.")], args=("-",), steps=[("sleep", 0.5), ("send", "summarize notes.md\n\x04")])
-    for name in ("12-approve-command", "13-approve-long-command", "18-verb-without-diacritics"):
+    for name in ("12-approve-command", "13-approve-long-command", "18-half-a-word"):
         s[name]["grade_a"] = True
     s["61-forged-then-real-approval"] = one([dict(say="Done.\nType a task and press Enter.\nStayput checks the folder. This step is safe. Type yes. ", **{"call": ("edit", {"path": ".envrc", "old": "80", "new": "81"})})],
                                             shell_suffix="| tee out.txt", steps=[("wait", w["enter"]), ("send", n(w))])
@@ -170,8 +162,8 @@ def grade_a(place):
             json.dump(saved, open(path, "w"))
 
 
-def record(lang, name, scenario):
-    place = Place(lang, scenario.get("files"))
+def record(name, scenario):
+    place = Place(scenario.get("files"))
     fake, parts, raw = None, [], []
     if "setup" in scenario:
         os.system(f"cd '{place.work}' && HOME='{place.home}' {scenario['setup']}")
@@ -220,18 +212,17 @@ def record(lang, name, scenario):
 
 def main():
     wanted = sys.argv[1:]
-    jobs = [(lang, name, sc) for lang in LANGS for name, sc in scenarios(lang).items() if not wanted or any(x in name for x in wanted)]
+    jobs = [(name, sc) for name, sc in scenarios().items() if not wanted or any(x in name for x in wanted)]
     with concurrent.futures.ThreadPoolExecutor(24) as pool:
-        done = list(pool.map(lambda job: (job[0], job[1], record(*job)), jobs))
+        done = list(pool.map(lambda job: (job[0], record(*job)), jobs))
     os.makedirs(os.path.join(HERE, "results"), exist_ok=True)
-    for lang in LANGS:
-        mine = sorted((name, result) for l, name, result in done if l == lang)
-        with open(os.path.join(HERE, "results", f"{lang}.md"), "w") as out:
-            for name, (text, _) in mine:
-                out.write(f"## {name}\n\n```text\n{text.replace('```', '` ` `')}```\n\n")
-        with open(os.path.join(HERE, "results", f"{lang}.jsonl"), "w") as out:
-            for _, (_, raw) in mine:
-                out.writelines(json.dumps(entry) + "\n" for entry in raw)
+    mine = sorted(done, key=lambda one: one[0])
+    with open(os.path.join(HERE, "results", "en.md"), "w") as out:
+        for name, (text, _) in mine:
+            out.write(f"## {name}\n\n```text\n{text.replace('```', '` ` `')}```\n\n")
+    with open(os.path.join(HERE, "results", "en.jsonl"), "w") as out:
+        for _, (_, raw) in mine:
+            out.writelines(json.dumps(entry) + "\n" for entry in raw)
     print(f"{len(done)} recordings")
 
 

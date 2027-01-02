@@ -1,5 +1,5 @@
-//! Texts in Slovak, Czech and English. Stayput's own words only; foreign values are made safe by the
-//! caller before they are put into a text.
+//! Every text of the program. Stayput's own words only; foreign values are made safe by the caller
+//! before they are put into a text.
 
 use fluent_bundle::{FluentArgs, FluentResource, FluentValue, concurrent::FluentBundle};
 use stayput_contracts::{DenyReason, Reason};
@@ -13,65 +13,11 @@ use crate::safe::safe;
 /// How SQLite and the systems name a full disk.
 const FULL_DISK: [&str; 3] = ["database or disk is full", "No space left on device", "not enough space on the disk"];
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, clap::ValueEnum)]
-pub enum Code {
-    Sk,
-    Cs,
-    #[default]
-    En,
-}
-
-impl Code {
-    #[cfg(test)]
-    pub const ALL: [Self; 3] = [Self::En, Self::Sk, Self::Cs];
-
-    pub fn source(self) -> &'static str {
-        match self {
-            Self::En => include_str!("../locales/en.ftl"),
-            Self::Sk => include_str!("../locales/sk.ftl"),
-            Self::Cs => include_str!("../locales/cs.ftl"),
-        }
-    }
-
-    /// English for anything unknown.
-    pub fn from_tag(tag: &str) -> Self {
-        match tag {
-            "sk" => Self::Sk,
-            "cs" => Self::Cs,
-            _ => Self::En,
-        }
-    }
-
-    pub fn tag(self) -> &'static str {
-        match self {
-            Self::En => "en",
-            Self::Sk => "sk",
-            Self::Cs => "cs",
-        }
-    }
-}
-
-/// `--lang` wins; otherwise the first of these variables that is set decides, English when it names
-/// a language Stayput does not have.
-pub fn choose(flag: Option<Code>, env: impl Fn(&str) -> Option<String>) -> Code {
-    if let Some(code) = flag {
-        return code;
-    }
-    let value = ["STAYPUT_LANG", "LC_ALL", "LC_MESSAGES", "LANG"]
-        .iter()
-        .find_map(|name| env(name).filter(|value| !value.is_empty()))
-        .unwrap_or_default();
-    match value.split(['_', '-', '.', '@']).next().unwrap_or_default().to_ascii_lowercase().as_str() {
-        "sk" => Code::Sk,
-        "cs" => Code::Cs,
-        _ => Code::En,
-    }
-}
+const TEXTS: &str = include_str!("../locales/en.ftl");
 
 pub struct Lang {
     bundle: FluentBundle<FluentResource>,
-    code: Code,
-    /// The English detail of other programs is added to an error.
+    /// The detail of other programs is added to an error.
     verbose: bool,
 }
 
@@ -86,18 +32,14 @@ pub enum Arg<'a> {
 }
 
 impl Lang {
-    pub fn new(code: Code) -> Self {
-        let locales = code.tag().parse().into_iter().collect();
+    pub fn new() -> Self {
+        let locales = "en".parse().into_iter().collect();
         let mut bundle = FluentBundle::new_concurrent(locales);
         // The invisible marks are exactly what `safe` removes from foreign text.
         bundle.set_use_isolating(false);
-        let resource = FluentResource::try_new(code.source().to_owned()).unwrap_or_else(|(partial, _)| partial);
+        let resource = FluentResource::try_new(TEXTS.to_owned()).unwrap_or_else(|(partial, _)| partial);
         bundle.add_resource_overriding(resource);
-        Self { bundle, code, verbose: false }
-    }
-
-    pub fn code(&self) -> Code {
-        self.code
+        Self { bundle, verbose: false }
     }
 
     pub fn detailed(mut self, verbose: bool) -> Self {
@@ -105,7 +47,7 @@ impl Lang {
         self
     }
 
-    /// A translated text, followed with `--verbose` by one line of the detail, which may be English.
+    /// A text, followed with `--verbose` by one line of the detail.
     pub fn detail(&self, text: String, detail: &str) -> String {
         if !self.verbose {
             return text;
@@ -314,9 +256,8 @@ impl Lang {
             Failure::Other { detail } if FULL_DISK.iter().any(|words| detail.contains(words)) => {
                 self.detail(self.t("store-full"), detail)
             }
-            // Errors of the journal and the system, which are English.
-            Failure::Other { detail } if self.code == Code::En => safe(detail, false),
-            Failure::Other { detail } => self.detail(self.t("failure-internal"), detail),
+            // Errors of the journal and the system.
+            Failure::Other { detail } => safe(detail, false),
         }
     }
 
@@ -340,13 +281,13 @@ mod tests {
     use super::*;
 
     /// Message name to the sorted variables it uses.
-    fn keys(code: Code) -> BTreeMap<String, Vec<String>> {
+    fn keys() -> BTreeMap<String, Vec<String>> {
         let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut last = String::new();
-        for line in code.source().lines() {
+        for line in TEXTS.lines() {
             if line.starts_with(|ch: char| ch.is_ascii_lowercase()) {
                 last = line.split(' ').next().unwrap().to_owned();
-                assert!(out.insert(last.clone(), Vec::new()).is_none(), "{last} twice in {code:?}");
+                assert!(out.insert(last.clone(), Vec::new()).is_none(), "{last} twice");
             }
             if line.starts_with('#') {
                 continue;
@@ -363,13 +304,10 @@ mod tests {
     }
 
     #[test]
-    fn all_languages_have_the_same_texts() {
-        assert_eq!(keys(Code::En), keys(Code::Sk));
-        assert_eq!(keys(Code::En), keys(Code::Cs));
-        for code in Code::ALL {
-            assert!(FluentResource::try_new(code.source().to_owned()).is_ok(), "{code:?}");
-            assert!(!code.source().contains(['\u{2013}', '\u{2014}']), "long dash in {code:?}");
-        }
+    fn the_texts_can_be_read() {
+        assert!(FluentResource::try_new(TEXTS.to_owned()).is_ok());
+        assert!(!TEXTS.contains(['\u{2013}', '\u{2014}']), "long dash");
+        assert!(TEXTS.is_ascii(), "the program speaks English");
     }
 
     #[test]
@@ -393,7 +331,7 @@ mod tests {
             include_str!("search.rs"),
             include_str!("wait.rs"),
         ];
-        let known = keys(Code::En);
+        let known = keys();
         let mut found = 0;
         for source in sources {
             let code = source.split("#[cfg(test)]").next().unwrap();
@@ -432,52 +370,27 @@ mod tests {
             D::GradeTooLow,
             D::RefusedByUser,
         ];
-        for code in Code::ALL {
-            let lang = Lang::new(code);
-            let texts: Vec<String> = reasons
-                .map(|reason| lang.reason(reason))
-                .into_iter()
-                .chain(denials.map(|reason| lang.deny(reason)))
-                .collect();
-            for text in texts {
-                assert!(!text.starts_with("reason-") && !text.starts_with("deny-"), "{code:?}: {text}");
-            }
+        let lang = Lang::new();
+        let texts =
+            reasons.map(|reason| lang.reason(reason)).into_iter().chain(denials.map(|reason| lang.deny(reason)));
+        for text in texts {
+            assert!(!text.starts_with("reason-") && !text.starts_with("deny-"), "{text}");
         }
     }
 
     #[test]
     fn plurals_are_right_and_without_marks() {
-        let bytes = |code, n| Lang::new(code).with("data-bytes", &[("bytes", Arg::Number(n))]);
-        assert_eq!(bytes(Code::En, 1), "1 byte");
-        assert_eq!(bytes(Code::En, 2), "2 bytes");
-        for (n, sk, cs) in [(1, "1 bajt", "1 bajt"), (3, "3 bajty", "3 bajty"), (5, "5 bajtov", "5 bajtů")] {
-            assert_eq!(bytes(Code::Sk, n), sk);
-            assert_eq!(bytes(Code::Cs, n), cs);
-        }
-    }
-
-    #[test]
-    fn language_order() {
-        let env = |pairs: &'static [(&str, &str)]| {
-            move |name: &str| pairs.iter().find(|(key, _)| *key == name).map(|(_, value)| (*value).to_owned())
-        };
-        assert_eq!(choose(None, env(&[("LANG", "sk_SK.UTF-8")])), Code::Sk);
-        assert_eq!(choose(None, env(&[("LC_MESSAGES", "cs_CZ"), ("LANG", "sk_SK")])), Code::Cs);
-        assert_eq!(choose(None, env(&[("LC_ALL", "C"), ("LANG", "sk_SK")])), Code::En);
-        assert_eq!(choose(None, env(&[("LC_ALL", ""), ("LANG", "sk")])), Code::Sk);
-        assert_eq!(choose(None, env(&[("STAYPUT_LANG", "cs"), ("LC_ALL", "sk")])), Code::Cs);
-        assert_eq!(choose(Some(Code::En), env(&[("STAYPUT_LANG", "cs")])), Code::En);
-        assert_eq!(choose(None, env(&[])), Code::En);
+        let bytes = |n| Lang::new().with("data-bytes", &[("bytes", Arg::Number(n))]);
+        assert_eq!(bytes(1), "1 byte");
+        assert_eq!(bytes(2), "2 bytes");
     }
 
     #[test]
     fn a_full_disk_is_called_a_full_disk() {
-        for (code, word) in [(Code::En, "disk is full"), (Code::Sk, "plný"), (Code::Cs, "plný")] {
-            let lang = Lang::new(code);
-            let full = std::io::Error::new(std::io::ErrorKind::StorageFull, "x");
-            assert!(lang.store_error(&StoreError::Io(full)).contains(word), "{code:?}");
-            let journal = "the journal could not be written: database or disk is full".to_owned();
-            assert!(lang.failure(&Failure::from(journal)).contains(word), "{code:?}");
-        }
+        let (lang, word) = (Lang::new(), "disk is full");
+        let full = std::io::Error::new(std::io::ErrorKind::StorageFull, "x");
+        assert!(lang.store_error(&StoreError::Io(full)).contains(word));
+        let journal = "the journal could not be written: database or disk is full".to_owned();
+        assert!(lang.failure(&Failure::from(journal)).contains(word));
     }
 }

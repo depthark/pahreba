@@ -1,4 +1,4 @@
-import type { Key } from "../i18n/index.ts";
+import type { Key } from "../texts/index.ts";
 
 export const commands = {
   palette: ["cmd.palette", "Mod+KeyK"],

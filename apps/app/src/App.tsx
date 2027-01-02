@@ -1,13 +1,13 @@
 import { Client } from "@stayput/client";
 import { Button, oneLine } from "@stayput/ui";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import { type Language, languageNames, languages, translator } from "./i18n/index.ts";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { asked, sentence } from "./lib/describe.ts";
 import { AppContext, type App as AppValue, useApp, useMedia, useSnapshot, useStored } from "./state/context.ts";
 import { type Content, type Action as LayoutAction, reduce, restore } from "./state/layout.ts";
 import { codeInAddress, pair, store, TOKEN } from "./state/pairing.ts";
 import { readSettings, themes } from "./state/settings.ts";
 import { type Command, chord, commandFor, commands, reachesTerminal } from "./state/shortcuts.ts";
+import { t } from "./texts/index.ts";
 import { Announcer, useSaid } from "./views/Announcer.tsx";
 import { answeredHere, pendingKey, usePending } from "./views/Approvals.tsx";
 import { ContentView, title } from "./views/Content.tsx";
@@ -30,13 +30,11 @@ export function App() {
   const [screen, setScreen] = useState<Content | null>(null);
   const [polite, announce] = useSaid();
   const [urgent, alarm, silence] = useSaid();
-  const t = useMemo(() => translator(settings.language), [settings.language]);
   const show = useCallback((content: Content) => (phone ? setScreen(content) : dispatch({ type: "show", content })), [phone]);
 
   const value: AppValue = {
     client,
     t,
-    language: settings.language,
     mac,
     phone,
     shortcuts: settings.shortcuts,
@@ -49,10 +47,9 @@ export function App() {
 
   useLayoutEffect(() => localStorage.setItem("stayput.layout", JSON.stringify(layout)), [layout]);
   useEffect(() => {
-    document.documentElement.lang = settings.language;
     if (settings.theme === "system") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = settings.theme;
-  }, [settings.language, settings.theme]);
+  }, [settings.theme]);
   useEffect(() => {
     const token = store.getItem(TOKEN);
     if (token) client.enter(token);
@@ -244,14 +241,6 @@ function Shell({ layout, dispatch, screen, setScreen, settings, setSettings, ala
         .filter((id) => id !== "palette" && available(id))
         .map((id) => ({ id, label: t(commands[id][0]), keys: app.shortcuts[id], run: run[id] })),
       { id: "theme", label: t("cmd.theme", { name: t(`theme.${theme}`) }), keys: "", run: () => setSettings((old) => ({ ...old, theme })) },
-      ...(Object.keys(languages) as Language[])
-        .filter((language) => language !== settings.language)
-        .map((language) => ({
-          id: `lang-${language}`,
-          label: t("cmd.language", { name: languageNames[language] }),
-          keys: "",
-          run: () => setSettings((old) => ({ ...old, language })),
-        })),
       {
         id: "leave",
         label: t("enter.leave"),

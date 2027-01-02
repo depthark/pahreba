@@ -160,7 +160,7 @@ class Run:
 class Place:
     """A project folder, a file outside it and a home folder, all new."""
 
-    def __init__(self, lang, files=None):
+    def __init__(self, files=None):
         self.top = tempfile.TemporaryDirectory(prefix="stayput-access-")
         top = os.path.realpath(self.top.name)
         self.work, self.home = os.path.join(top, "work"), os.path.join(top, "home")
@@ -174,7 +174,7 @@ class Place:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w") as handle:
                 handle.write(text)
-        self.env = {"HOME": self.home, "STAYPUT_LANG": lang, "TERM": "xterm-256color", "PATH": "/usr/bin:/bin"}
+        self.env = {"HOME": self.home, "TERM": "xterm-256color", "PATH": "/usr/bin:/bin"}
 
 
 def visible(data):

@@ -147,13 +147,13 @@ fn work_that_is_cut_short_is_not_done() {
 fn search_finds_lines_and_starts_nothing() {
     let setup = Setup::new();
     let many: String = (1..=60).map(|n| format!("needle number {n}\n")).collect();
-    let server = FakeServer::start(vec![say("Príliš žltý kôň\u{1b}[2J.\n"), say(&many)]);
+    let server = FakeServer::start(vec![say("Déjà vu, señor\u{1b}[2J.\n"), say(&many)]);
     let port = server.port.to_string();
     ok(&setup, &["--port", &port, "start", "tell about horses", "--name", "old", "--wait"]);
     ok(&setup, &["--port", &port, "start", "Needles please", "--name", "new", "--wait"]);
 
-    let horse = ok(&setup, &["search", "ZLTY KON"]);
-    assert_eq!(horse.out, "old, Stayput: Príliš žltý kôň\\u{1b}[2J.\n");
+    let horse = ok(&setup, &["search", "DEJA VU, SENOR"]);
+    assert_eq!(horse.out, "old, Stayput: Déjà vu, señor\\u{1b}[2J.\n");
     assert_eq!(ok(&setup, &["search", "horses"]).out, "old, you: tell about horses\n");
 
     // Newest session first, at most 50, then how many more.
