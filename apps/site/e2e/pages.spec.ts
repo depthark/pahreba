@@ -40,11 +40,22 @@ test("text at 200 % makes no page scroll sideways", async ({ page }) => {
   await cdp.send("Page.enable");
   await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
   const wide: string[] = [];
-  for (const { path } of paths) {
-    await page.goto(path);
-    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    if (over > 0) wide.push(`${path} by ${over} px`);
-  }
+  const measure = async (font: string) => {
+    for (const { path } of paths) {
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (over > 0) wide.push(`${path} by ${over} px, ${font}`);
+    }
+  };
+  await measure("own fonts");
+  // Until the fonts arrive, or when they never do, the page has a font of the system. This one is wide.
+  await page.route("**/fonts/**", (route) => route.abort());
+  await page.route("**/style.css", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: `${await answer.text()}\n* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }` });
+  });
+  await measure("font of the system");
   expect(wide).toEqual([]);
 });
 

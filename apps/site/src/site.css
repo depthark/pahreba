@@ -28,6 +28,8 @@
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 html { font-family: var(--body); background: var(--bg); color: var(--text); -webkit-text-size-adjust: 100%; scroll-padding-top: 1.5rem; }
 body { margin: 0; font-size: 1.0625rem; line-height: 1.6; overflow-wrap: break-word; overflow-x: clip; }
+/* Narrow for the size of the text: a long word breaks before it pushes the page to the side. */
+@media (max-width: 30rem) { body { overflow-wrap: anywhere; } }
 .wide { width: min(76rem, 100% - 2.5rem); margin-inline: auto; }
 h1, h2, h3, .brand, .button, .verdict, .bars strong, dt { font-family: var(--display); line-height: 1.1; text-wrap: balance; }
 h1 { font-size: clamp(2.35rem, 5.2vw, 4.1rem); font-weight: 800; letter-spacing: -0.015em; margin: 0 0 1.1rem; }
@@ -182,6 +184,7 @@ thead th { border-bottom: 2px solid var(--text); }
   .top ul { gap: 0 1rem; }
   .top nav a { font-size: 0.9375rem; padding: 0.4rem 0; }
 }
+@media (max-width: 20rem) { .bars li { grid-template-columns: minmax(0, 1fr); } .button { padding-inline: 1rem; } }
 @media (max-width: 30rem) {
   .shots { padding: 0; }
   .phone { position: static; width: 62%; margin: 1.25rem auto 0; }
