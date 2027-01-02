@@ -6,8 +6,8 @@ use serde::Deserialize;
 use serde_json::{Value, json, value::RawValue};
 use stayput_contracts::{Block, Completion, ModelError, Stop, StreamEvent, Timing, Usage};
 
-use super::{PROVIDER, is_too_long};
 use crate::{
+    cloud::mid_stream,
     metering,
     stream::{Tail, protocol},
 };
@@ -43,6 +43,7 @@ struct Pending {
 
 #[derive(Default)]
 pub(super) struct Answer {
+    provider: &'static str,
     blocks: Vec<Pending>,
     stop: Option<Stop>,
     usage: Option<Usage>,
@@ -51,6 +52,10 @@ pub(super) struct Answer {
 }
 
 impl Answer {
+    pub fn new(provider: &'static str) -> Self {
+        Self { provider, ..Self::default() }
+    }
+
     /// Returns true when the answer is complete.
     pub fn add(
         &mut self,
@@ -74,7 +79,7 @@ impl Answer {
                 self.count(&event.usage);
             }
             "message_stop" => return Ok(true),
-            "error" => return Err(error_event(&event.error)),
+            "error" => return Err(mid_stream(&event.error)),
             // `ping` and kinds added later.
             _ => {}
         }
@@ -179,7 +184,7 @@ impl Answer {
             if !block.closed {
                 return Err(protocol("a block was not finished"));
             }
-            blocks.extend(finished(block)?);
+            blocks.extend(finished(block, self.provider)?);
         }
         let wall_ms = metering::millis(started);
         let first_token_ms = self.first_token_ms.unwrap_or(wall_ms);
@@ -193,12 +198,12 @@ impl Answer {
     }
 }
 
-fn finished(block: Pending) -> Result<Option<Block>, ModelError> {
+fn finished(block: Pending, provider: &str) -> Result<Option<Block>, ModelError> {
     let field = |name: &str| {
         let value = block.start[name].as_str().filter(|value| !value.is_empty());
         value.map(str::to_owned).ok_or_else(|| protocol("a tool call has no id or name"))
     };
-    let opaque = |raw_json: String| Block::Opaque { provider: PROVIDER.to_owned(), raw_json };
+    let opaque = |raw_json: String| Block::Opaque { provider: provider.to_owned(), raw_json };
     Ok(match block.start["type"].as_str() {
         Some("text") => (!block.text.is_empty()).then_some(Block::Text { text: block.text }),
         Some("tool_use") => {
@@ -222,15 +227,5 @@ fn stop(reason: &str) -> Stop {
         "max_tokens" => Stop::MaxOutput,
         "refusal" => Stop::Refusal,
         other => Stop::Other(other.chars().filter(|c| c.is_ascii_lowercase() || *c == '_').take(40).collect()),
-    }
-}
-
-fn error_event(error: &Value) -> ModelError {
-    match error["type"].as_str() {
-        Some("overloaded_error" | "rate_limit_error") => ModelError::Busy { retry_after_s: None },
-        Some("authentication_error" | "permission_error") => ModelError::Unauthorized,
-        Some("request_too_large") => ModelError::ContextTooLong,
-        _ if is_too_long(error) => ModelError::ContextTooLong,
-        _ => ModelError::Interrupted,
     }
 }

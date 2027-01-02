@@ -505,3 +505,27 @@ fn a_task_without_quotes_is_told_about_them() {
         assert!(!result.err.contains("in quotes"), "{args:?}: {}", result.err);
     }
 }
+
+#[test]
+fn a_model_is_chosen_once_for_all_new_tasks() {
+    let setup = Setup::new();
+    let chosen = || std::fs::read_to_string(setup.home.path().join(".stayput/model")).unwrap();
+    let result = piped(&setup, &["models", "--use", "openai:gpt-6.2-sol"], "");
+    assert_eq!((result.code, result.out.as_str()), (Some(0), "New tasks use: openai:gpt-6.2-sol.\n"), "{}", result.err);
+    assert_eq!(chosen(), "openai:gpt-6.2-sol\n");
+
+    // A port means the engine on this computer, whatever was chosen.
+    let server = FakeServer::start(vec![Turn::Say("Ok.".into())]);
+    let result = piped(&setup, &["--port", &server.port.to_string(), "x"], "");
+    assert_eq!((result.code, result.out.as_str()), (Some(0), "Ok.\n"), "{}", result.err);
+
+    for wrong in ["gpt", "openai:", "https://evil.example"] {
+        let result = piped(&setup, &["models", "--use", wrong], "");
+        assert_eq!(result.code, Some(64), "{wrong}");
+        assert!(result.err.contains("opencode-go"), "{}", result.err);
+    }
+    assert_eq!(piped(&setup, &["models", "--list", "nobody"], "").code, Some(1));
+    assert_eq!(chosen(), "openai:gpt-6.2-sol\n");
+    assert_eq!(piped(&setup, &["models", "--use", "local"], "").code, Some(0));
+    assert_eq!(chosen(), "local\n");
+}

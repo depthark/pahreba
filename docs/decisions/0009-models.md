@@ -15,4 +15,4 @@ is about quality. Safety does not depend on it, so a missing exam must not block
 Energy on macOS is "not measured". An estimate needs a wattage from the user and is called an
 estimate.
 
-**Rejected.** OpenAI needs a third protocol for tools with reasoning. Router: later.
+**Rejected then.** OpenAI needs a third protocol for tools with reasoning. Decision 0022 added it, with Google and OpenCode. Router: later.

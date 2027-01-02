@@ -7,7 +7,7 @@ use std::{
 
 use stayput_contracts::{
     Approver, Block, Completion, DenyReason, Effect, Exit, Failure, Grade, Integrity, Label, LimitKind, Message, Model,
-    ModelInfo, ModelRequest, Notice, Record, Role, Stop, StreamEvent, ToolOutput, ToolSpec, UiEvent,
+    ModelError, ModelInfo, ModelRequest, Notice, Record, Role, Stop, StreamEvent, ToolOutput, ToolSpec, UiEvent,
 };
 use stayput_guard::{StopFlag, model_may_receive};
 
@@ -80,6 +80,11 @@ pub struct Agent<'a> {
 }
 
 /// State of a task. Everything in it can be rebuilt from the journal.
+/// Seconds to wait when the provider does not say how long.
+const PAUSES: [u64; 5] = [10, 30, 60, 120, 300];
+/// A day may pass until the limit of a week is over; then a person should decide.
+const LONGEST_WAIT: Duration = Duration::from_secs(6 * 60 * 60);
+
 pub(crate) struct Task<'a> {
     pub journal: &'a mut Journal,
     pub approver: &'a mut dyn Approver,
@@ -390,7 +395,46 @@ impl Agent<'_> {
         }
     }
 
+    /// Asks, and waits when the provider has had enough requests for now. A subscription may say so for
+    /// hours; waiting costs nothing and does not count as work.
     async fn ask_model(&self, state: &mut Task<'_>, info: &ModelInfo, left: Duration) -> Result<Completion, Failure> {
+        let mut waited = Duration::ZERO;
+        for pause in PAUSES {
+            let (said, answer) = self.ask_once(state, info, left).await;
+            let Err(Failure::Model { error: ModelError::Busy { retry_after_s } }) = answer else { return answer };
+            let pause = Duration::from_secs(retry_after_s.unwrap_or(pause).max(1));
+            waited = waited.saturating_add(pause);
+            // What was said cannot be taken back, so a second answer would only confuse.
+            if said || waited > LONGEST_WAIT {
+                return Err(ModelError::Busy { retry_after_s }.into());
+            }
+            state.notice(Notice::WaitingForModel { seconds: pause.as_secs() });
+            tokio::time::sleep(pause).await;
+            state.waited(pause);
+            self.check_stop()?;
+        }
+        self.ask_once(state, info, left).await.1
+    }
+
+    /// Also says whether any text was shown.
+    async fn ask_once(
+        &self,
+        state: &mut Task<'_>,
+        info: &ModelInfo,
+        left: Duration,
+    ) -> (bool, Result<Completion, Failure>) {
+        let mut said = false;
+        let answer = self.answer(state, info, left, &mut said).await;
+        (said, answer)
+    }
+
+    async fn answer(
+        &self,
+        state: &mut Task<'_>,
+        info: &ModelInfo,
+        left: Duration,
+        said: &mut bool,
+    ) -> Result<Completion, Failure> {
         model_may_receive(state.label, info.locality).map_err(|_| Failure::SecretInContext)?;
         let (system, tools) = (self.system(), self.specs());
         let request = ModelRequest {
@@ -402,6 +446,7 @@ impl Agent<'_> {
         let ui = &mut *state.ui;
         let mut on_event = |event| {
             if let StreamEvent::Text(text) = event {
+                *said = true;
                 ui(UiEvent::Text { text });
             }
         };

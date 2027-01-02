@@ -16,7 +16,6 @@ use stayput_terminal::{Terminal, TerminalOptions};
 
 use crate::{
     App,
-    args::ModelChoice,
     keep_out::KeepOut,
     safe::safe,
     session_guest::{self, GuestBody},
@@ -241,7 +240,7 @@ pub fn session_process(id: &str, make: impl FnOnce(Option<u16>) -> App) -> Exit 
 fn body(app: App, order: &Order) -> (SessionKind, Result<Box<dyn Body>, String>) {
     match &order.what {
         Start::Task { text, model } => {
-            let choice = model.as_deref().map_or(Ok(ModelChoice::Local), str::parse);
+            let choice = model.as_deref().map_or_else(|| Ok(app.model()), str::parse);
             let first = Some(text.clone()).filter(|text| !text.is_empty());
             let body = choice.map(|choice| {
                 let (folder, task) = (order.folder.clone(), order.again.as_ref().and_then(|info| info.task.clone()));

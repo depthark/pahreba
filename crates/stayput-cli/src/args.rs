@@ -3,6 +3,7 @@
 use std::str::FromStr;
 
 use clap::{Parser, Subcommand};
+use stayput_models::Provider;
 
 /// An agent that works in the current folder and asks before anything leaves it.
 #[derive(Debug, Parser)]
@@ -169,9 +170,15 @@ pub enum Command {
     /// List models, run the exam, save or remove a key.
     Models {
         /// Test the model and give it a grade.
-        #[arg(long, conflicts_with_all = ["key", "forget"])]
+        #[arg(long, conflicts_with_all = ["key", "forget", "list", "choose"])]
         exam: bool,
-        /// Save the key of a provider (anthropic). It is asked for and not shown.
+        /// List the models of a provider.
+        #[arg(long, value_name = "PROVIDER", conflicts_with_all = ["key", "forget", "choose"])]
+        list: Option<String>,
+        /// The model of new tasks.
+        #[arg(long = "use", value_name = "MODEL", conflicts_with_all = ["key", "forget"])]
+        choose: Option<ModelChoice>,
+        /// Save the key of a provider. It is asked for and not shown.
         #[arg(long, value_name = "PROVIDER", conflicts_with = "forget")]
         key: Option<String>,
         /// Remove the saved key of a provider.
@@ -247,15 +254,16 @@ pub enum JournalCommand {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ModelChoice {
     Local,
-    Anthropic(Option<String>),
+    /// A provider, and one of its models or the default one.
+    Cloud(Provider, Option<String>),
 }
 
 impl std::fmt::Display for ModelChoice {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Local => out.write_str("local"),
-            Self::Anthropic(None) => out.write_str("anthropic"),
-            Self::Anthropic(Some(id)) => write!(out, "anthropic:{id}"),
+            Self::Cloud(provider, None) => out.write_str(provider.name()),
+            Self::Cloud(provider, Some(id)) => write!(out, "{provider}:{id}"),
         }
     }
 }
@@ -264,11 +272,15 @@ impl FromStr for ModelChoice {
     type Err = String;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        match text.split_once(':') {
-            None if text == "local" => Ok(Self::Local),
-            None if text == "anthropic" => Ok(Self::Anthropic(None)),
-            Some(("anthropic", id)) if !id.is_empty() => Ok(Self::Anthropic(Some(id.to_owned()))),
-            _ => Err("use local, anthropic or anthropic:<id>".to_owned()),
+        let wrong = || "use local, a provider or provider:<id>".to_owned();
+        if text == "local" {
+            return Ok(Self::Local);
+        }
+        let (provider, id) = text.split_once(':').map_or((text, None), |(provider, id)| (provider, Some(id)));
+        let provider = provider.parse().map_err(|()| wrong())?;
+        match id {
+            Some("") => Err(wrong()),
+            id => Ok(Self::Cloud(provider, id.map(str::to_owned))),
         }
     }
 }
@@ -290,9 +302,18 @@ mod tests {
         assert!(matches!(parse("stayput approve").command, Some(Command::Approve { id: None })));
         assert_eq!(
             parse("stayput --model anthropic:x hi").options.model,
-            Some(ModelChoice::Anthropic(Some("x".into())))
+            Some(ModelChoice::Cloud(Provider::Anthropic, Some("x".into())))
         );
-        for bad in ["stayput -q -v x", "stayput --model gpt x", "stayput models --exam --forget anthropic"] {
+        for name in ["local", "openai", "google:gemini-helium", "opencode-go:glm-5.3", "opencode"] {
+            assert_eq!(name.parse::<ModelChoice>().unwrap().to_string(), name);
+        }
+        for bad in [
+            "stayput -q -v x",
+            "stayput --model gpt x",
+            "stayput --model openai: x",
+            "stayput models --use gpt",
+            "stayput models --exam --forget anthropic",
+        ] {
             assert!(Args::try_parse_from(bad.split(' ')).is_err(), "{bad}");
         }
     }

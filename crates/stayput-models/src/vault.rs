@@ -19,7 +19,12 @@ pub enum VaultError {
 }
 
 /// The providers a key can be saved for, each with the only host its key may go to.
-const PROVIDERS: [(&str, &str); 1] = [("anthropic", "api.anthropic.com")];
+const PROVIDERS: [(&str, &str); 4] = [
+    ("anthropic", "api.anthropic.com"),
+    ("openai", "api.openai.com"),
+    ("google", "generativelanguage.googleapis.com"),
+    ("opencode", "opencode.ai"),
+];
 const SERVICE: &str = "stayput";
 const MAX_KEY: usize = 512;
 

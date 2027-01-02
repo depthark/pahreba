@@ -1,18 +1,20 @@
-//! Chat completions as spoken by llama-server.
+//! Chat completions as spoken by llama-server, and by OpenCode for most open models.
 //!
-//! The engine is on this computer, but any local program can listen on its port, so everything it
+//! The local engine is on this computer, but any local program can listen on its port, so everything it
 //! says is untrusted: texts in errors are fixed, and every part of an answer has a size limit.
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use stayput_contracts::{
     Block, Completion, Figure, Locality, Message, Model, ModelError, ModelFuture, ModelInfo, ModelRequest, Role, Stop,
     StreamEvent, Timing, Usage,
 };
 
 use crate::{
+    cloud::{Endpoint, mid_stream as cloud_error, room},
+    marks::{self, Kept},
     metering,
     stream::{self, Events, Limits, Open, Tail, protocol, unreachable},
 };
@@ -25,11 +27,19 @@ const MAX_CALLS: usize = 32;
 const MAX_NAME: usize = 256;
 
 #[derive(Debug)]
+enum Place {
+    Here { client: reqwest::Client, base: String },
+    Cloud { endpoint: Endpoint, model: String },
+}
+
+#[derive(Debug)]
 pub struct OpenAiChat {
-    client: reqwest::Client,
-    base: String,
+    place: Place,
     pub(crate) limits: Limits,
 }
+
+/// Where an open model puts its thinking, and where it wants it back.
+const THINKING: &str = "reasoning_content";
 
 /// Looks for a running llama-server on this computer.
 pub async fn find_local() -> Option<OpenAiChat> {
@@ -59,16 +69,39 @@ impl OpenAiChat {
             .connect_timeout(Duration::from_millis(500))
             .build()
             .map_err(unreachable)?;
-        Ok(Self { client, base: format!("http://127.0.0.1:{port}"), limits: Limits::default() })
+        let base = format!("http://127.0.0.1:{port}");
+        Ok(Self { place: Place::Here { client, base }, limits: Limits::default() })
     }
 
-    fn post(&self, path: &str, body: &Value) -> reqwest::RequestBuilder {
-        let url = format!("{}{path}", self.base);
-        self.client.post(url).header("content-type", "application/json").body(body.to_string())
+    pub(crate) fn cloud(endpoint: Endpoint, model: &str) -> Self {
+        let limits = endpoint.limits;
+        Self { place: Place::Cloud { endpoint, model: model.to_owned() }, limits }
+    }
+
+    /// The name on opaque blocks. The local engine has none.
+    fn provider(&self) -> Option<&'static str> {
+        match &self.place {
+            Place::Here { .. } => None,
+            Place::Cloud { endpoint, .. } => Some(endpoint.provider),
+        }
+    }
+
+    fn post(&self, path: &str, body: &Value) -> Result<reqwest::RequestBuilder, ModelError> {
+        match &self.place {
+            Place::Here { client, base } => Ok(client
+                .post(format!("{base}{path}"))
+                .header("content-type", "application/json")
+                .body(body.to_string())),
+            Place::Cloud { endpoint, .. } => endpoint.post(path, body),
+        }
     }
 
     async fn load_info(&self) -> Result<ModelInfo, ModelError> {
-        let request = self.client.get(format!("{}/v1/models", self.base)).timeout(Duration::from_secs(5));
+        let (client, base) = match &self.place {
+            Place::Here { client, base } => (client, base),
+            Place::Cloud { endpoint, model } => return Ok(endpoint.info(model, None)),
+        };
+        let request = client.get(format!("{base}/v1/models")).timeout(Duration::from_secs(5));
         let mut open = stream::send(request, self.limits).await?;
         check(&mut open).await?;
         let list = read_json(open).await?;
@@ -83,7 +116,10 @@ impl OpenAiChat {
     }
 
     async fn count(&self, request: ModelRequest<'_>) -> Result<Option<u64>, ModelError> {
-        let request = self.post("/v1/chat/completions/input_tokens", &to_body(&request));
+        if self.provider().is_some() {
+            return Ok(None);
+        }
+        let request = self.post("/v1/chat/completions/input_tokens", &to_body(&request, None)?)?;
         let open = stream::send(request.timeout(Duration::from_secs(30)), self.limits).await?;
         if !open.response.status().is_success() {
             return Ok(None);
@@ -97,14 +133,24 @@ impl OpenAiChat {
         on_event: &mut dyn FnMut(StreamEvent),
     ) -> Result<Completion, ModelError> {
         let started = Instant::now();
-        let mut body = to_body(&request);
+        let mut body = to_body(&request, self.provider())?;
         body["stream"] = json!(true);
         body["stream_options"] = json!({ "include_usage": true });
-        let mut open = stream::send(self.post("/v1/chat/completions", &body), self.limits).await?;
-        check(&mut open).await?;
+        let open = match &self.place {
+            Place::Here { .. } => {
+                let mut open = stream::send(self.post("/v1/chat/completions", &body)?, self.limits).await?;
+                check(&mut open).await?;
+                open
+            }
+            Place::Cloud { endpoint, model } => {
+                body["model"] = json!(model);
+                body["max_tokens"] = json!(room(request.max_output));
+                endpoint.open(self.post("/v1/chat/completions", &body)?).await?
+            }
+        };
 
         let mut events = Events::new(open);
-        let mut answer = Answer::default();
+        let mut answer = Answer { provider: self.provider(), ..Answer::default() };
         loop {
             for data in events.next().await? {
                 if data == "[DONE]" {
@@ -156,9 +202,11 @@ async fn read_json(open: Open) -> Result<Value, ModelError> {
     serde_json::from_str(&text).map_err(|_| protocol("the engine sent data that is not valid"))
 }
 
-fn to_body(request: &ModelRequest<'_>) -> Value {
+fn to_body(request: &ModelRequest<'_>, own: Option<&str>) -> Result<Value, ModelError> {
     let mut messages = vec![json!({ "role": "system", "content": request.system })];
-    request.messages.iter().for_each(|message| add_message(&mut messages, message));
+    for message in request.messages {
+        add_message(&mut messages, message, own)?;
+    }
     let tools: Vec<Value> = request
         .tools
         .iter()
@@ -171,10 +219,11 @@ fn to_body(request: &ModelRequest<'_>) -> Value {
     if !tools.is_empty() {
         body["tools"] = json!(tools);
     }
-    body
+    Ok(body)
 }
 
-fn add_message(out: &mut Vec<Value>, message: &Message) {
+fn add_message(out: &mut Vec<Value>, message: &Message, own: Option<&str>) -> Result<(), ModelError> {
+    let mut thinking = Map::new();
     let mut text = String::new();
     let mut calls = Vec::new();
     for block in &message.blocks {
@@ -185,18 +234,25 @@ fn add_message(out: &mut Vec<Value>, message: &Message) {
             Block::ToolResult { call_id, content, .. } => {
                 out.push(json!({ "role": "tool", "tool_call_id": call_id, "content": content }));
             }
+            Block::Opaque { provider, raw_json } if Some(provider.as_str()) == own => {
+                if let Kept::Next(fields) = marks::read(raw_json)? {
+                    thinking = fields;
+                }
+            }
             Block::Opaque { .. } => {}
         }
     }
     if text.is_empty() && calls.is_empty() {
-        return;
+        return Ok(());
     }
     let role = if message.role == Role::User { "user" } else { "assistant" };
     let mut value = json!({ "role": role, "content": text });
     if !calls.is_empty() {
         value["tool_calls"] = json!(calls);
     }
+    marks::join(&mut value, &mut thinking);
     out.push(value);
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -245,6 +301,9 @@ struct Call {
 
 #[derive(Default)]
 struct Answer {
+    /// Set for the cloud, where the thinking has to go back with the calls it led to.
+    provider: Option<&'static str>,
+    thinking: String,
     text: String,
     calls: Vec<Call>,
     stop: Option<Stop>,
@@ -266,7 +325,7 @@ fn mid_stream(error: &Value) -> ModelError {
 impl Answer {
     fn add(&mut self, part: Part, started: Instant, on_event: &mut dyn FnMut(StreamEvent)) -> Result<(), ModelError> {
         if let Some(error) = part.error {
-            return Err(mid_stream(&error));
+            return Err(if self.provider.is_some() { cloud_error(&error) } else { mid_stream(&error) });
         }
         if let Some(usage) = part.usage.filter(Value::is_object) {
             let cached = usage["prompt_tokens_details"]["cached_tokens"].as_u64().unwrap_or(0);
@@ -297,6 +356,9 @@ impl Answer {
         }
         if let Some(text) = choice.delta.reasoning_content.filter(|text| !text.is_empty()) {
             self.tail.push(&text)?;
+            if self.provider.is_some() {
+                self.thinking.push_str(&text);
+            }
             on_event(StreamEvent::Thinking(text));
         }
         if let Some(text) = choice.delta.content.filter(|text| !text.is_empty()) {
@@ -347,6 +409,10 @@ impl Answer {
     fn finish(self, started: Instant) -> Result<Completion, ModelError> {
         let stop = self.stop.ok_or(ModelError::Interrupted)?;
         let mut blocks = Vec::new();
+        if let Some(provider) = self.provider.filter(|_| stop == Stop::ToolUse && !self.thinking.is_empty()) {
+            let field = Map::from_iter([(THINKING.to_owned(), json!(self.thinking))]);
+            blocks.extend(marks::for_next(provider, field));
+        }
         if !self.text.is_empty() {
             blocks.push(Block::Text { text: self.text });
         }

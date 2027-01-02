@@ -21,6 +21,8 @@ pub enum LimitKind {
 pub enum Notice {
     #[error("the model is in the cloud: what Stayput reads is sent to {provider}")]
     CloudModel { provider: String },
+    #[error("the provider has had too many requests; Stayput goes on by itself in {seconds} s")]
+    WaitingForModel { seconds: u64 },
     #[error("80 percent of a limit is used: {limit:?}")]
     LimitNear { limit: LimitKind },
     #[error("Stayput stopped during an edit before; nothing was written now: {file}")]

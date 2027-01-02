@@ -209,6 +209,12 @@ impl Lang {
     pub fn notice(&self, notice: &Notice) -> String {
         match notice {
             Notice::CloudModel { provider } => self.about("cloud-notice", "provider", provider),
+            Notice::WaitingForModel { seconds } => {
+                let minutes = seconds.div_ceil(60);
+                let (key, n) =
+                    if *seconds < 120 { ("notice-waiting-seconds", *seconds) } else { ("notice-waiting", minutes) };
+                self.with(key, &[("n", Arg::Number(n))])
+            }
             Notice::LimitNear { limit } => self.with("notice-limit", &[("limit", Arg::Text(&self.limit(*limit)))]),
             Notice::InterruptedEdit { file } => self.about("notice-interrupted-edit", "file", file),
             Notice::UnknownResult => self.t("notice-unknown-result"),

@@ -480,3 +480,22 @@ fn a_message_during_the_last_answer_is_not_lost() {
     assert_eq!(setup.run("go", &mut journal).exit, Exit::Done);
     assert_eq!(conversation(&model).last().unwrap(), "wait");
 }
+
+#[test]
+fn a_busy_provider_is_asked_again_after_the_time_it_gives() {
+    let (_dir, ws) = folder(&[]);
+    let tools = no_commands(&ws);
+    let model = FakeModel::turns(vec![say("done")]);
+    model.busy.borrow_mut().extend([Some(1), Some(0)]);
+    let mut setup = Setup::new(&model, &tools, &ws);
+    // Waiting is not work: two seconds of it do not use up one second of work.
+    setup.limits = Limits { wall: Duration::from_secs(1), ..Limits::default() };
+    let got = setup.run("go", &mut Journal::in_memory());
+    assert_eq!(got.exit, Exit::Done, "{:?}", got.events);
+    assert_eq!(got.notices().matches("goes on by itself in 1 s").count(), 2);
+
+    // Nobody expects an answer after a day.
+    model.busy.borrow_mut().push(Some(24 * 60 * 60));
+    let got = setup.run("go", &mut Journal::in_memory());
+    assert_eq!((got.exit, got.notices().as_str()), (Exit::Error, ""));
+}

@@ -53,6 +53,21 @@ stayput journal verify
 `stayput undo` takes the last change back, also what you changed yourself in the same files while a command
 was running. `stayput --help` lists the rest. If the shell does not find `stayput`, add `~/.cargo/bin` to `PATH`.
 
+### Models in the cloud
+
+Stayput also works with Claude, GPT and Gemini through your own API key, and with the
+[OpenCode Go](https://opencode.ai/docs/go/) subscription:
+
+```bash
+stayput models --key openai
+stayput models --list openai
+stayput models --use openai
+```
+
+The first line asks for the key and does not show it, the last one chooses the model for all new tasks; `--model` takes
+one for a single task. The other names are `anthropic`, `google`, `opencode-go` and `opencode`. The provider then sees everything Stayput reads. When it says that a limit is reached, Stayput waits and goes on by
+itself. These paths follow the documentation of the providers and have not been tried with a real key yet.
+
 ### Your own prompts
 
 Write a text you use often into `~/.stayput/prompts/review.md` and start it with `stayput "/review a.rs"`. In the

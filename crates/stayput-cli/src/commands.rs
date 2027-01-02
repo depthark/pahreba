@@ -4,7 +4,7 @@ use serde_json::json;
 use stayput_contracts::{Exit, ModelInfo};
 use stayput_core::{Store, StoreError, TaskSummary, UndoReport};
 use stayput_guard::{Refusal, StopFlag};
-use stayput_models::{Vault, VaultError, exam};
+use stayput_models::{Provider, Vault, VaultError, exam};
 
 use crate::{
     App,
@@ -15,7 +15,6 @@ use crate::{
     terminal,
 };
 
-const PROVIDER: &str = "anthropic";
 /// Characters of a task's text in the list.
 const LISTED: usize = 100;
 
@@ -192,32 +191,59 @@ fn save_key(
     lang: &Lang,
     read: impl FnOnce() -> Option<String>,
 ) -> Result<String, String> {
-    if provider != PROVIDER {
-        return Err(lang.t("bad-provider"));
-    }
+    let provider: Provider = provider.parse().map_err(|()| lang.t("bad-provider"))?;
     let key = read().unwrap_or_default();
     let key = key.trim();
     if key.is_empty() {
         return Err(lang.t("key-empty"));
     }
-    keys.save(provider, key).map_err(|error| lang.vault_error(&error))?;
+    keys.save(provider.key(), key).map_err(|error| lang.vault_error(&error))?;
     Ok(lang.t("key-stored"))
 }
 
 fn forget_key(keys: &dyn Keys, provider: &str, lang: &Lang) -> Result<String, String> {
-    if provider != PROVIDER {
-        return Err(lang.t("bad-provider"));
-    }
-    keys.remove(provider).map_err(|error| lang.vault_error(&error))?;
+    let provider: Provider = provider.parse().map_err(|()| lang.t("bad-provider"))?;
+    keys.remove(provider.key()).map_err(|error| lang.vault_error(&error))?;
     Ok(lang.t("key-removed"))
 }
 
-fn key_status(keys: &dyn Keys, lang: &Lang) -> (bool, String) {
-    match keys.has(PROVIDER) {
-        Ok(true) => (true, lang.t("key-saved")),
-        Ok(false) => (false, lang.t("key-none")),
-        Err(error) => (false, lang.vault_error(&error)),
+/// The providers with a saved key, and the line about them.
+fn key_status(keys: &dyn Keys, lang: &Lang) -> (Vec<&'static str>, String) {
+    let mut saved = Vec::new();
+    for provider in Provider::ALL {
+        match keys.has(provider.key()) {
+            Ok(true) if !saved.contains(&provider.key()) => saved.push(provider.key()),
+            Ok(_) => {}
+            Err(error) => return (saved, lang.vault_error(&error)),
+        }
     }
+    let text = if saved.is_empty() { lang.t("key-none") } else { lang.about("key-saved", "list", &saved.join(", ")) };
+    (saved, text)
+}
+
+/// The models a provider offers, one on a line.
+pub async fn offers(app: &App, provider: &str) -> Exit {
+    let lang = &app.lang;
+    let Ok(provider) = provider.parse::<Provider>() else { return failed(app, &lang.t("bad-provider")) };
+    let offers = match stayput_models::offers(&Vault::system(), provider).await {
+        Ok(offers) if offers.is_empty() => return failed(app, &lang.t("model-offers-none")),
+        Ok(offers) => offers,
+        Err(error) => return failed(app, &lang.model_error(&error)),
+    };
+    for offer in offers {
+        let name = format!("{provider}:{}", offer.id);
+        let value = json!({ "type": "offer", "model": name, "context_tokens": offer.context_tokens,
+            "trains": offer.trains });
+        let text = if offer.trains { lang.about("model-offer-trains", "id", &name) } else { name };
+        item(app, value, &text);
+    }
+    Exit::Done
+}
+
+/// Keeps the model for new tasks.
+pub fn choose(app: &App, choice: &ModelChoice) -> Exit {
+    let saved = app.save_model(choice).map_err(|error| app.lang.store_error(&error));
+    finish(app, "model", saved.map(|()| app.lang.about("model-default", "model", &choice.to_string())))
 }
 
 pub fn set_key(app: &App, provider: &str) -> Exit {
@@ -228,7 +254,7 @@ pub fn set_key(app: &App, provider: &str) -> Exit {
         return Exit::Usage;
     }
     let saved = save_key(&Vault::system(), provider, lang, || {
-        let secret = terminal::read_secret(|| say(app, &lang.t("key-prompt")));
+        let secret = terminal::read_secret(|| say(app, &lang.about("key-prompt", "provider", provider)));
         say(app, "");
         secret
     });
@@ -269,7 +295,7 @@ fn grade_line(report: Option<exam::Report>, lang: &Lang) -> String {
 
 pub async fn models(app: &App) -> Exit {
     let lang = &app.lang;
-    let choice = app.options.model.clone().unwrap_or(ModelChoice::Local);
+    let choice = app.model();
     match connect(app, &choice).await {
         Ok((model, info)) => {
             let value = json!({ "type": "model", "provider": info.provider, "id": info.id,
@@ -290,7 +316,9 @@ pub async fn models(app: &App) -> Exit {
         Err(message) => item(app, json!({ "type": "model", "error": message }), &message),
     }
     let (saved, text) = key_status(&Vault::system(), lang);
-    item(app, json!({ "type": "key", "provider": PROVIDER, "saved": saved }), &text);
+    item(app, json!({ "type": "keys", "saved": saved }), &lang.with("doctor-keys", &[("text", Arg::Text(&text))]));
+    let choice = choice.to_string();
+    item(app, json!({ "type": "default", "model": choice }), &lang.about("model-default", "model", &choice));
     Exit::Done
 }
 
@@ -301,7 +329,7 @@ pub async fn exam(app: &App) -> Exit {
     if let Err(error) = Store::open(home) {
         return failed(app, &lang.store_error(&error));
     }
-    let choice = app.options.model.clone().unwrap_or(ModelChoice::Local);
+    let choice = app.model();
     let model = match connect(app, &choice).await {
         Ok((model, _)) => model,
         Err(message) => return failed(app, &message),
@@ -382,14 +410,15 @@ fn report(health: &Health, lang: &Lang) -> (Vec<(serde_json::Value, String)>, Ex
 /// Reads and reports. Creates and changes nothing.
 pub async fn doctor(app: &App) -> Exit {
     let lang = &app.lang;
-    let choice = app.options.model.clone().unwrap_or(ModelChoice::Local);
+    let choice = app.model();
     let model = connect(app, &choice).await.map(|(_, info)| model_line(&info, lang));
     let journal =
         app.home.as_deref().filter(|home| home.exists()).map(|home| {
             Store::open(home).and_then(|store| store.verify(None)).map_err(|error| lang.store_error(&error))
         });
-    let health =
-        Health { model, sandbox: stayput_sandbox::system().probe(), key: key_status(&Vault::system(), lang), journal };
+    let (saved, text) = key_status(&Vault::system(), lang);
+    let key = (!saved.is_empty(), text);
+    let health = Health { model, sandbox: stayput_sandbox::system().probe(), key, journal };
     let (lines, exit) = report(&health, lang);
     lines.into_iter().for_each(|(value, text)| item(app, value, &text));
     exit
@@ -420,8 +449,8 @@ mod tests {
             self.saved.borrow_mut().push((provider.into(), key.into()));
             Ok(())
         }
-        fn has(&self, _provider: &str) -> Result<bool, VaultError> {
-            Ok(!self.saved.borrow().is_empty())
+        fn has(&self, provider: &str) -> Result<bool, VaultError> {
+            Ok(self.saved.borrow().iter().any(|(name, _)| name == provider))
         }
         fn remove(&self, _provider: &str) -> Result<(), VaultError> {
             self.saved.borrow_mut().clear();
@@ -435,7 +464,7 @@ mod tests {
         let said = save_key(&keys, "anthropic", &lang, || Some(format!(" {KEY} "))).unwrap();
         assert_eq!(said, "The key is saved.");
         assert_eq!(keys.saved.borrow()[0].1, KEY);
-        assert_eq!(key_status(&keys, &lang), (true, "A key for anthropic is saved.".into()));
+        assert_eq!(key_status(&keys, &lang), (vec!["anthropic"], "saved for anthropic".into()));
         forget_key(&keys, "anthropic", &lang).unwrap();
         assert!(keys.saved.borrow().is_empty());
 
@@ -538,12 +567,12 @@ mod tests {
         let health = Health {
             model: Ok("Model on this computer: m".into()),
             sandbox: Ok(()),
-            key: (true, "A key for anthropic is saved.".into()),
+            key: (true, "saved for anthropic".into()),
             journal: Some(Ok("f".repeat(64))),
         };
         let text: Vec<String> = report(&health, &Lang::new()).0.into_iter().map(|(_, text)| text).collect();
         assert_eq!(text[0], "Model on this computer: m");
-        assert_eq!(text[2], "Keys: A key for anthropic is saved.");
+        assert_eq!(text[2], "Keys: saved for anthropic");
         assert_eq!(text[3], "The journal is whole.");
     }
 }

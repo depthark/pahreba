@@ -23,7 +23,7 @@ mod sys_windows;
 pub use client::{Connection, Sender, Watcher, connect, detach, find, remove, start, start_again, watch};
 pub use history::{Saved, saved};
 pub use server::{Options, create_over, serve, serve_again};
-pub use store::{default_folder, list, new_id, private_folder};
+pub use store::{default_folder, list, new_id, private_folder, write_private};
 
 /// Longest line a client may send to a session.
 pub const MAX_CLIENT_LINE: usize = 1024 * 1024;

@@ -39,7 +39,7 @@ export const s = {
     ["Goes on without you", "Every task is a program of its own. Close the app or the terminal and it keeps working. A question waits for you, however long it takes.", ""],
     ["Several tasks at once", "Each can have its own Git branch and its own folder, so that they do not get in each other's way.", ""],
     ["A way back", "<code>stayput undo</code> takes back the newest change, also one that a command made.", "Not for files that Git ignores."],
-    ["Your choice of model", "One on your own computer through llama.cpp, or a model by Anthropic in the cloud.", "The cloud has not been tried for real yet."],
+    ["Your choice of model", "One on your own computer through llama.cpp, Claude, GPT or Gemini with your key, or the OpenCode subscription.", "The cloud has not been tried with a real key yet."],
     ["Other agents, same list", "Claude Code, Codex, Pi, OpenCode and Gemini run next to your tasks in a sandbox. MCP servers work too.", "Agents were tried only with a stand-in so far."],
     ["Answer from your phone", "Connect it through your own encrypted network and decide what it may do: read, work or approve.", "No real phone has been tried yet."],
   ],

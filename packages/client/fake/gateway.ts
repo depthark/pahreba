@@ -159,7 +159,7 @@ export function startFake(options: FakeOptions = {}) {
         : ({ kind: what.kind } as const);
     const text = what.kind === "terminal" ? null : what.text;
     const name = message.name ?? text?.slice(0, 40) ?? "Shell";
-    add({ info: info(id, name, kind, { folder: message.folder, branch: message.worktree ? `stayput/${id}` : null }), events: [] });
+    add({ info: info(id, name, kind, { folder: message.folder, branch: message.worktree ? `stayput/${id}` : null, model: what.kind === "task" ? what.model : null }), events: [] });
     list();
     if (text) {
       emit(id, { type: "said", text });

@@ -16,7 +16,7 @@ use stayput_core::{
 };
 use stayput_guard::StopFlag;
 use stayput_mcp::Toolbox;
-use stayput_models::{Anthropic, OpenAiChat, Vault, exam, find_local};
+use stayput_models::{OpenAiChat, Vault, exam, find_local};
 
 use crate::{
     App,
@@ -41,11 +41,10 @@ pub async fn connect(app: &App, choice: &ModelChoice) -> Result<(Box<dyn Model>,
     let lang = &app.lang;
     let port = app.options.port;
     let model: Box<dyn Model> = match choice {
-        ModelChoice::Anthropic(_) if port.is_some() => return Err(lang.t("usage-port-cloud")),
-        ModelChoice::Anthropic(id) => {
-            let id = id.as_deref().unwrap_or(Anthropic::DEFAULT_MODEL);
-            Box::new(Anthropic::new(&Vault::system(), id).map_err(|error| lang.model_error(&error))?)
-        }
+        ModelChoice::Cloud(..) if port.is_some() => return Err(lang.t("usage-port-cloud")),
+        ModelChoice::Cloud(provider, id) => stayput_models::connect(&Vault::system(), *provider, id.as_deref())
+            .await
+            .map_err(|error| lang.model_error(&error))?,
         ModelChoice::Local => match port {
             Some(port) => Box::new(OpenAiChat::local(port).map_err(|error| lang.model_error(&error))?),
             None => Box::new(find_local().await.ok_or_else(|| lang.t("no-model"))?),
@@ -235,7 +234,7 @@ fn fail(app: &App, message: &str) -> Exit {
 /// A new task in the current folder.
 pub async fn run(app: &App, task: &str) -> Exit {
     terminal::reset_interrupt();
-    let choice = app.options.model.clone().unwrap_or(ModelChoice::Local);
+    let choice = app.model();
     let folder = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     crate::sessions::name_holder(app, folder.clone(), None);
     let mut ready = match prepare(app, &choice, &folder).await {
@@ -269,7 +268,7 @@ pub fn started(journal: &Journal) -> Option<(&str, ModelChoice)> {
 }
 
 fn recorded_model(provider: &str, id: &str) -> ModelChoice {
-    if provider == "anthropic" { ModelChoice::Anthropic(Some(id.to_owned())) } else { ModelChoice::Local }
+    provider.parse().map_or(ModelChoice::Local, |provider| ModelChoice::Cloud(provider, Some(id.to_owned())))
 }
 
 /// Continues a task that waits for a person, asking again at this terminal.
@@ -329,7 +328,7 @@ mod tests {
     fn a_continued_task_keeps_its_model() {
         assert_eq!(
             recorded_model("anthropic", "claude-sonnet-5-6"),
-            ModelChoice::Anthropic(Some("claude-sonnet-5-6".into()))
+            ModelChoice::Cloud(stayput_models::Provider::Anthropic, Some("claude-sonnet-5-6".into()))
         );
         assert_eq!(recorded_model("llama-server", "claude-like"), ModelChoice::Local);
     }

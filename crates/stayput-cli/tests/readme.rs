@@ -28,6 +28,8 @@ fn the_commands_in_the_readme_work() {
         .filter_map(|rest| rest.split("```").next())
         .flat_map(str::lines)
         .filter(|line| line.starts_with("stayput "))
+        // These use the key store of this computer and a real provider, which no test may.
+        .filter(|line| !["--key", "--list"].iter().any(|part| line.starts_with(&format!("stayput models {part} "))))
         .collect();
     assert!(commands.iter().any(|line| line.contains("summarize")), "{commands:?}");
     assert!(root.join("crates/stayput-cli/Cargo.toml").exists() && readme.contains("--path crates/stayput-cli"));

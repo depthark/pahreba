@@ -2,7 +2,7 @@
 
 Read this first when you continue the work in a new session. Update it after every step.
 
-Updated: 2027-01-02, 10:06
+Updated: 2027-01-02, 16:51
 
 ## Where we are
 
@@ -10,7 +10,7 @@ Updated: 2027-01-02, 10:06
 |---|---|
 | Wave 1: research (6 reports in `research/`) | done |
 | Brief with measurable criteria (`1-brief.md`) | done |
-| Decisions 0001 to 0020 (`docs/decisions/`) | done |
+| Decisions 0001 to 0022 (`docs/decisions/`) | done |
 | Contracts (`stayput-contracts`, files marked `CONTRACT`) | done |
 | Thin slice: `stayput "summarize notes.md"` with a blocked injection | done, tests in `stayput-cli/tests/slice.rs` and `stayput-evals/tests/slice.rs` |
 | Wave 2: core, guard, sandbox, models, cli, evals | done, merged and connected; see "Measured" |
@@ -43,7 +43,7 @@ the same results.
 run, edit and run, `undo`, a planted instruction ignored, `.env` refused, exam grade B with 21 of 24.
 That is one small model on one evening, not a measurement.
 
-**Unverified:** a real cloud call, real key stores, Windows
+**Unverified:** a real cloud call to any of the five providers (decision 0022), real key stores, Windows
 (CI compiles and tests it; `run` is refused there and nobody has used it), Landlock, every screen reader,
 every real guest agent, a real phone, and the look of the window.
 

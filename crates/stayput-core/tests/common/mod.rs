@@ -10,8 +10,8 @@ use std::{
 };
 
 use stayput_contracts::{
-    Answer, ApprovalRequest, Approver, Block, Completion, Exit, Figure, Grade, Locality, Message, Model, ModelFuture,
-    ModelInfo, ModelRequest, Role, Stop, StreamEvent, Timing, UiEvent,
+    Answer, ApprovalRequest, Approver, Block, Completion, Exit, Figure, Grade, Locality, Message, Model, ModelError,
+    ModelFuture, ModelInfo, ModelRequest, Role, Stop, StreamEvent, Timing, UiEvent,
 };
 use stayput_core::{
     Agent, Journal, Limits, Tool, Workspace,
@@ -26,11 +26,19 @@ pub struct FakeModel {
     pub seen: RefCell<Vec<Vec<Message>>>,
     pub system: RefCell<String>,
     pub context_tokens: Option<u64>,
+    /// So many times "too many requests" comes first, with this wait.
+    pub busy: RefCell<Vec<Option<u64>>>,
 }
 
 impl FakeModel {
     pub fn new(script: impl Fn(&[Message]) -> Vec<Block> + 'static) -> Self {
-        Self { script: Box::new(script), seen: RefCell::default(), system: RefCell::default(), context_tokens: None }
+        Self {
+            script: Box::new(script),
+            seen: RefCell::default(),
+            system: RefCell::default(),
+            context_tokens: None,
+            busy: RefCell::default(),
+        }
     }
 
     /// Answers by how many answers the conversation already holds, so that a continued task goes on.
@@ -79,6 +87,9 @@ impl Model for FakeModel {
         request: ModelRequest<'a>,
         _on_event: &'a mut dyn FnMut(StreamEvent),
     ) -> ModelFuture<'a, Completion> {
+        if let Some(retry_after_s) = self.busy.borrow_mut().pop() {
+            return Box::pin(async move { Err(ModelError::Busy { retry_after_s }) });
+        }
         self.seen.borrow_mut().push(request.messages.to_vec());
         request.system.clone_into(&mut self.system.borrow_mut());
         let blocks = (self.script)(request.messages);

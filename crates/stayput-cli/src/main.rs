@@ -35,11 +35,11 @@ use std::{
 
 use clap::Parser;
 use stayput_contracts::Exit;
-use stayput_core::Store;
+use stayput_core::{Store, StoreError};
 
 use crate::{
     approval::Keyboard,
-    args::{Args, Command, JournalCommand, McpCommand, Options},
+    args::{Args, Command, JournalCommand, McpCommand, ModelChoice, Options},
     follow::Until,
     lang::Lang,
     render::{Level, Screen, Streams},
@@ -53,6 +53,9 @@ pub struct App {
     /// Stayput's data folder, `~/.stayput`.
     pub home: Option<PathBuf>,
 }
+
+/// The file with the model chosen for new tasks.
+const MODEL: &str = "model";
 
 impl App {
     fn new(options: Options) -> Self {
@@ -76,6 +79,24 @@ impl App {
         let user = env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
         let home = user.filter(|user| !user.is_empty()).map(|user| PathBuf::from(user).join(".stayput"));
         Self { options, lang, screen, home }
+    }
+
+    /// The model of a new task: the one on the command line, the chosen one, or the local one.
+    pub fn model(&self) -> ModelChoice {
+        let saved = || {
+            let text = std::fs::read_to_string(self.home.as_deref()?.join(MODEL)).ok()?;
+            text.trim().parse().ok()
+        };
+        // A port belongs to a local engine.
+        let local = || self.options.port.map(|_| ModelChoice::Local);
+        self.options.model.clone().or_else(local).or_else(saved).unwrap_or(ModelChoice::Local)
+    }
+
+    pub fn save_model(&self, choice: &ModelChoice) -> Result<(), StoreError> {
+        // The store makes the folder for this user only.
+        let home = self.home.as_deref().ok_or_else(|| std::io::Error::other("no home folder"))?;
+        Store::open(home)?;
+        Ok(stayput_host::write_private(&home.join(MODEL), format!("{choice}\n").as_bytes())?)
     }
 
     /// The data folder, opened. The error is a sentence for the person.
@@ -192,6 +213,8 @@ async fn dispatch(app: &App, task: Option<String>, command: Option<Command>) -> 
             Command::Prompts => prompts::show(app),
             Command::Stop => commands::stop(app),
             Command::Models { exam: true, .. } => commands::exam(app).await,
+            Command::Models { list: Some(provider), .. } => commands::offers(app, &provider).await,
+            Command::Models { choose: Some(choice), .. } => commands::choose(app, &choice),
             Command::Models { key: Some(provider), .. } => commands::set_key(app, &provider),
             Command::Models { forget: Some(provider), .. } => commands::forget(app, &provider),
             Command::Models { .. } => commands::models(app).await,

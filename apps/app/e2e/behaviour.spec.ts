@@ -121,3 +121,20 @@ test("theme and own shortcuts are remembered", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
+
+test("a new task says which model gets it and where the data goes", async ({ page }) => {
+  await enter(page);
+  await page.getByRole("button", { name: "New session" }).first().click();
+  await expect(page.getByLabel("Exact model (optional)")).toHaveCount(0);
+  await page.getByLabel("Model", { exact: true }).selectOption("opencode-go");
+  await expect(page.getByText("is sent to OpenCode Go (subscription)")).toBeVisible();
+  await page.getByLabel("Exact model (optional)").fill("glm-5.3");
+  await page.getByLabel("What should be done").fill("Count the files");
+  await page.getByLabel("Folder", { exact: true }).fill("/home/demo/shop");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.getByText("opencode-go:glm-5.3").first()).toBeVisible();
+  // Another agent has its own model.
+  await page.getByRole("button", { name: "New session" }).first().click();
+  await page.getByLabel("What to start").selectOption("pi");
+  await expect(page.getByLabel("Model", { exact: true })).toHaveCount(0);
+});

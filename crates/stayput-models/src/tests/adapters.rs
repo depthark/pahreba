@@ -6,39 +6,42 @@ use stayput_contracts::{
 };
 
 use super::fake::{Fake, Step, data, head, named, reply, stream};
-use crate::{Anthropic, OpenAiChat, Vault, openai_chat::find_on, stream::Limits};
+use crate::{OpenAiChat, Provider, Vault, anthropic::Anthropic, cloud::Endpoint, openai_chat::find_on, stream::Limits};
 
 /// Invented. Upper case and digits, so that it cannot hide inside an ordinary word.
-const KEY: &str = "sk-ant-TEST-0000-SECRETKEY-42";
+pub const KEY: &str = "sk-ant-TEST-0000-SECRETKEY-42";
 
-fn tools() -> Vec<ToolSpec> {
+pub fn tools() -> Vec<ToolSpec> {
     let schema = json!({ "type": "object", "properties": { "path": { "type": "string" } } });
     vec![ToolSpec { name: "read".into(), description: "Reads a file.".into(), schema }]
 }
 
-fn message(role: Role, blocks: Vec<Block>) -> Message {
+pub fn message(role: Role, blocks: Vec<Block>) -> Message {
     Message { role, blocks }
 }
 
-fn question() -> Vec<Message> {
+pub fn question() -> Vec<Message> {
     vec![message(Role::User, vec![Block::Text { text: "What is in a.txt?".to_owned() }])]
 }
 
-fn vault() -> Vault {
+pub fn vault() -> Vault {
     let vault = Vault::memory();
-    vault.save("anthropic", KEY).unwrap();
+    for provider in Provider::ALL {
+        vault.save(provider.key(), KEY).unwrap();
+    }
     vault
 }
 
 fn anthropic(fake: &Fake) -> Anthropic {
-    Anthropic::for_test(&vault(), Anthropic::DEFAULT_MODEL, fake.port).unwrap()
+    let endpoint = Endpoint::for_test(&vault(), Provider::Anthropic, fake.port).unwrap();
+    Anthropic::new(endpoint, Provider::Anthropic.default_model())
 }
 
 fn openai(fake: &Fake) -> OpenAiChat {
     OpenAiChat::local(fake.port).unwrap()
 }
 
-async fn ask(model: &dyn Model, messages: &[Message]) -> (Result<Completion, ModelError>, Vec<StreamEvent>) {
+pub async fn ask(model: &dyn Model, messages: &[Message]) -> (Result<Completion, ModelError>, Vec<StreamEvent>) {
     let tools = tools();
     let request = ModelRequest { system: "Be brief.", tools: &tools, messages, max_output: 100 };
     let mut events = Vec::new();
@@ -46,7 +49,7 @@ async fn ask(model: &dyn Model, messages: &[Message]) -> (Result<Completion, Mod
     (result, events)
 }
 
-fn blocks_json(blocks: &[Block]) -> Value {
+pub fn blocks_json(blocks: &[Block]) -> Value {
     serde_json::to_value(blocks).unwrap()
 }
 
@@ -277,7 +280,7 @@ async fn thinking_is_shown_and_never_becomes_part_of_the_answer() {
     assert_eq!(events[0], StreamEvent::Thinking("Let me think.".to_owned()));
 }
 
-fn kind(result: Result<Completion, ModelError>) -> String {
+pub fn kind(result: Result<Completion, ModelError>) -> String {
     match result {
         Ok(completion) => format!("completion {:?}", completion.blocks),
         Err(error) => format!("{error:?}"),
@@ -389,7 +392,7 @@ async fn a_stuck_model_is_stopped_and_the_connection_dropped() {
     }
     let fake = Fake::start(vec![vec![Step::Send(head()), Step::Hold]]);
     let mut model = anthropic(&fake);
-    model.limits = short();
+    model.endpoint.limits = short();
     assert_eq!(kind(ask(&model, &question()).await.0), "Stuck");
     assert!(fake.saw_disconnect().await);
 }
@@ -453,7 +456,7 @@ async fn vault_key_appears_in_no_error_or_debug_output() {
     }
     let vault = vault();
     assert!(!format!("{vault:?} {:?}", vault.key_for("anthropic", "api.anthropic.com")).contains(KEY));
-    let unreachable = Anthropic::for_test(&vault, "m", 1).unwrap();
+    let unreachable = Anthropic::new(Endpoint::for_test(&vault, Provider::Anthropic, 1).unwrap(), "m");
     let (result, _) = ask(&unreachable, &question()).await;
     assert!(!format!("{result:?}").contains(KEY));
 }
@@ -470,10 +473,14 @@ async fn vault_key_does_not_follow_a_redirect_to_another_host() {
     assert!(other.requests().is_empty());
 }
 
-#[test]
-fn a_model_name_cannot_change_the_address() {
-    for name in ["", "a/b", "x?y=1", "../models", "a b"] {
-        assert!(Anthropic::for_test(&vault(), name, 1).is_err(), "{name}");
+#[tokio::test]
+async fn a_model_name_cannot_change_the_address() {
+    for provider in Provider::ALL {
+        for name in ["", "a/b", "x?y=1", "../models", "..", "a b"] {
+            let got = crate::connect(&vault(), provider, Some(name)).await;
+            assert!(matches!(got.err(), Some(ModelError::Protocol(_))), "{provider} {name}");
+        }
+        let got = crate::connect(&Vault::memory(), provider, None).await;
+        assert!(matches!(got.err(), Some(ModelError::Unauthorized)), "{provider}");
     }
-    assert!(matches!(Anthropic::new(&Vault::memory(), "m"), Err(ModelError::Unauthorized)));
 }

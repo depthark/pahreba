@@ -39,7 +39,10 @@ const COMMANDS: [(&str, &[&str]); 23] = [
     ("tasks", &["help-tasks"]),
     ("prompts", &["help-prompts"]),
     ("stop", &["help-stop"]),
-    ("models", &["help-models", "help-exam", "help-key", "help-forget"]),
+    (
+        "models",
+        &["help-models", "help-list", "help-use-model", "help-key", "help-forget", "help-exam", "help-providers"],
+    ),
     ("doctor", &["help-doctor"]),
     ("journal", &["help-journal", "help-head"]),
     // History.
@@ -129,7 +132,7 @@ pub fn answer(lang: &Lang, error: &clap::Error, args: &[String]) -> (String, Exi
         ErrorKind::UnknownArgument | ErrorKind::InvalidSubcommand => "usage-unknown",
         ErrorKind::ArgumentConflict => "usage-conflict",
         ErrorKind::InvalidValue if value.is_empty() => "usage-missing-value",
-        ErrorKind::ValueValidation if arg == "--model" => "usage-model",
+        ErrorKind::ValueValidation if arg == "--model" || arg == "--use" => "usage-model",
         ErrorKind::InvalidValue | ErrorKind::ValueValidation => "usage-bad-value",
         _ => "usage-other",
     };

@@ -11,7 +11,16 @@ export const d = {
   statesNote: "A state is always a word:",
   models: "Models",
   modelsBody: `<p>A model on your own computer is the default. Stayput looks for a llama.cpp server on ports 8080 and 9931 of this computer; <code>--port</code> names another one. The model has to be able to call tools.</p>
-<p>A cloud model is chosen with <code>--model anthropic</code>. Save its key with <code>stayput models --key anthropic</code>: it is asked for and not shown. <strong>A cloud provider sees everything the agent reads.</strong> The cloud path has not yet been tried against the real service.</p>
+<p>In the cloud Stayput works with your own key for:</p>
+<table><thead><tr><th scope="col">Provider</th><th scope="col">Name</th><th scope="col">Model if you name none</th></tr></thead><tbody>
+<tr><td>Claude by Anthropic</td><td><code>anthropic</code></td><td><code>claude-sonnet-5-6</code></td></tr>
+<tr><td>GPT by OpenAI</td><td><code>openai</code></td><td><code>gpt-6.2-sol</code></td></tr>
+<tr><td>Gemini by Google</td><td><code>google</code></td><td><code>gemini-helium</code></td></tr>
+<tr><td>OpenCode Go, a subscription to many models</td><td><code>opencode-go</code></td><td><code>glm-5.3</code></td></tr>
+<tr><td>OpenCode with prepaid credit</td><td><code>opencode</code></td><td><code>glm-5.3</code></td></tr></tbody></table>
+<p>Save the key once with <code>stayput models --key openai</code>: it is asked for, not shown, and kept in the key store of your system. <code>stayput models --list openai</code> shows the models, <code>--model openai:gpt-6.2-sol</code> takes one for a task and <code>stayput models --use openai</code> for all new ones. When a provider says that a limit is reached, Stayput waits and goes on by itself.</p>
+<p><strong>A cloud provider sees everything the agent reads.</strong> These paths follow the documentation of the providers and have not yet been tried with a real key.</p>
+<p>A subscription to Claude, ChatGPT or Gemini works through their own agent: <code>stayput guest claude</code>, <code>codex</code> or <code>gemini</code>.</p>
 <p><code>stayput models --exam</code> tests a model and gives it a grade. A model without an exam works with grade B: one tool at a time, and only actions that can be undone. The grade is about quality. Safety does not depend on it.</p>`,
   undo: "Undo",
   undoBody: `<p><code>stayput undo</code> takes back the newest change. A file that changed since is not overwritten; <code>stayput undo --force</code> saves it first and then restores.</p>

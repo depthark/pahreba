@@ -1,4 +1,4 @@
-//! What both adapters share: time limits, reading a streamed answer and noticing a stuck model.
+//! What all adapters share: time limits, reading a streamed answer and noticing a stuck model.
 //! A stuck request is ended by returning an error, which drops the response and the connection.
 
 use std::time::Duration;
@@ -27,8 +27,17 @@ impl Default for Limits {
     }
 }
 
+impl Limits {
+    /// Models in the cloud think for minutes, and some providers say nothing meanwhile.
+    pub fn cloud() -> Self {
+        Self { first_byte: Duration::from_secs(300), between_chunks: Duration::from_secs(300), ..Self::default() }
+    }
+}
+
 /// An answer larger than this is not real, and keeping it would fill the memory.
 const MAX_ANSWER_BYTES: usize = 32 * 1024 * 1024;
+/// The list of OpenCode has 190 kB.
+const MAX_REPLY_BYTES: usize = 8 * 1024 * 1024;
 const MAX_ERROR_BYTES: usize = 64 * 1024;
 
 /// A request that has been answered with headers.
@@ -72,6 +81,22 @@ impl Events {
         }
         self.lines.push(&chunk).map_err(|_| protocol("a line is too long"))
     }
+}
+
+/// The whole text of a reply such as a list of models, which may be long.
+pub(crate) async fn long_text(open: &mut Open) -> Result<String, ModelError> {
+    let mut body = Vec::new();
+    while let Some(chunk) = timeout_at(open.turn, open.response.chunk())
+        .await
+        .map_err(|_| ModelError::Stuck)?
+        .map_err(|_| ModelError::Interrupted)?
+    {
+        body.extend_from_slice(&chunk);
+        if body.len() > MAX_REPLY_BYTES {
+            return Err(protocol("the reply is too large"));
+        }
+    }
+    Ok(String::from_utf8_lossy(&body).into_owned())
 }
 
 /// The text of a short reply, cut to a sane size. It is foreign text: match on it, never repeat it.

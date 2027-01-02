@@ -5,10 +5,13 @@ import { flushSync } from "react-dom";
 import { useApp, useSnapshot } from "../state/context.ts";
 
 const AGENTS = { claude: "Claude Code", codex: "Codex", pi: "Pi", opencode: "opencode", gemini: "Gemini CLI" } as const;
+/** As `stayput --model` takes them. */
+const CLOUDS = { anthropic: "Claude (Anthropic)", openai: "GPT (OpenAI)", google: "Gemini (Google)", "opencode-go": "OpenCode Go (subscription)", opencode: "OpenCode (credit)" } as const;
+type Model = "" | "local" | keyof typeof CLOUDS;
 type What = "task" | "terminal" | keyof typeof AGENTS;
 
-function what(choice: What, text: string): Start {
-  if (choice === "task") return { kind: "task", text, model: null };
+function what(choice: What, text: string, model: string | null): Start {
+  if (choice === "task") return { kind: "task", text, model };
   if (choice === "terminal") return { kind: "terminal", cols: 80, rows: 24 };
   return { kind: "guest", agent: choice, text: text || null };
 }
@@ -18,6 +21,8 @@ export function NewSession() {
   const { status } = useSnapshot(client);
   const [choice, setChoice] = useState<What>("task");
   const [text, setText] = useState("");
+  const [model, setModel] = useState<Model>("");
+  const [modelId, setModelId] = useState("");
   const [folder, setFolder] = useState("");
   const [name, setName] = useState("");
   const [worktree, setWorktree] = useState(false);
@@ -43,11 +48,12 @@ export function NewSession() {
     );
   }, [client, open]);
 
+  const cloud = choice === "task" && model !== "" && model !== "local" ? model : null;
   const start = async () => {
     setBusy(true);
     setError("");
     try {
-      const reply = await client.start({ what: what(choice, text.trim()), folder, name: name.trim() || null, worktree });
+      const reply = await client.start({ what: what(choice, text.trim(), cloud && modelId.trim() ? `${cloud}:${modelId.trim()}` : model || null), folder, name: name.trim() || null, worktree });
       if (reply.result === "started") show({ kind: "session", session: reply.session });
       else setError(t("new.failed", { why: reply.result !== "failed" ? "" : reply.detail && reply.code === "failed" ? oneLine(reply.detail) : t(`error.${reply.code}` as "error.failed") }));
     } catch {
@@ -86,6 +92,22 @@ export function NewSession() {
           {(id) => <textarea id={id} data-message rows={4} required={choice === "task"} value={text} onChange={(e) => setText(e.target.value)} />}
         </Field>
       )}
+      {choice === "task" && (
+        <Field label={t("new.model")} hint={cloud ? t("new.modelHint", { provider: CLOUDS[cloud], key: cloud }) : undefined}>
+          {(id, hint) => (
+            <select id={id} aria-describedby={hint} value={model} onChange={(e) => setModel(e.target.value as Model)}>
+              <option value="">{t("new.model.default")}</option>
+              <option value="local">{t("new.model.local")}</option>
+              {Object.entries(CLOUDS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
+      {cloud && <Field label={t("new.modelId")}>{(id) => <input id={id} autoCapitalize="none" spellCheck={false} value={modelId} onChange={(e) => setModelId(e.target.value)} />}</Field>}
       <Field label={t("new.folder")} hint={t("new.folderHint")}>
         {(id, hint) => (
           <input ref={folderField} id={id} aria-describedby={hint} required list={list} value={folder} onChange={(e) => setFolder(e.target.value)} />
