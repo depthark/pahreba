@@ -1,21 +1,29 @@
-/* All colours and sizes. `notice` is the lamp: a field behind dark text where something waits for a person. Sizes are in rem so that the reader's text size is followed. */
+/* All colours and sizes: green and white in the light, green and grey in the dark. `notice` is a field behind dark text
+   where something waits for a person. `frost`, `shine`, `edge`, `shadow` and `backdrop` make the panels; whatever holds
+   text on glass is dense enough to read on its own. Sizes are in rem so that the reader's text size is followed. */
 :root {
   color-scheme: light;
-  --bg: #ffffff;
-  --surface: #eef6fc;
+  --bg: #f6fbf8;
+  --surface: #eaf5ee;
   --raised: #ffffff;
-  --text: #10203a;
-  --dim: #4a5a75;
-  --line: #cddcea;
-  --line-strong: #71839d;
-  --accent: #1747c9;
+  --text: #10231a;
+  --dim: #465a50;
+  --line: #cfe1d7;
+  --line-strong: #6a8577;
+  --accent: #0a7442;
   --on-accent: #ffffff;
-  --notice: #ffc933;
-  --on-notice: #10203a;
+  --notice: #ffd15c;
+  --on-notice: #10231a;
   --danger: #b3172a;
-  --added: #dcf5e3;
+  --added: #d6f3e0;
   --removed: #fde3e3;
-  --ok: #16703a;
+  --ok: #12703f;
+  --frost: rgb(255 255 255 / 0.66);
+  --frost-strong: rgb(255 255 255 / 0.86);
+  --shine: rgb(255 255 255 / 0.9);
+  --edge: rgb(16 60 38 / 0.14);
+  --shadow: 0 1px 2px rgb(12 50 30 / 0.07), 0 10px 32px rgb(12 50 30 / 0.1);
+  --backdrop: radial-gradient(60rem 40rem at 8% -8%, #b9ecd0 0%, transparent 62%), radial-gradient(52rem 42rem at 104% 18%, #d5f2e2 0%, transparent 60%), radial-gradient(60rem 44rem at 48% 118%, #c3ecd5 0%, transparent 62%), #f4faf6;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
@@ -23,39 +31,56 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #0d1628;
-    --surface: #131f36;
-    --raised: #1b2a45;
-    --text: #eaf1fb;
-    --dim: #aebbd0;
-    --line: #2b3c59;
-    --line-strong: #7387a6;
-    --accent: #93c2ff;
-    --on-accent: #0a1730;
-    --notice: #ffd257;
-    --on-notice: #10203a;
-    --danger: #ff979b;
-    --added: #12352a;
-    --removed: #43202e;
-    --ok: #7fdca0;
+    --bg: #141b18;
+    --surface: #1c2521;
+    --raised: #26312c;
+    --text: #eaf3ee;
+    --dim: #acbdb4;
+    --line: #33423b;
+    --line-strong: #7d9489;
+    --accent: #74e0a6;
+    --on-accent: #06200f;
+    --notice: #ffd76a;
+    --on-notice: #10231a;
+    --danger: #ff9a9e;
+    --added: #16392a;
+    --removed: #47242a;
+    --ok: #7fdda6;
+    --frost: rgb(38 50 44 / 0.62);
+    --frost-strong: rgb(36 47 42 / 0.88);
+    --shine: rgb(255 255 255 / 0.1);
+    --edge: rgb(190 230 208 / 0.16);
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 36px rgb(0 0 0 / 0.32);
+    --backdrop: radial-gradient(60rem 40rem at 6% -8%, #2c5543 0%, transparent 62%), radial-gradient(52rem 42rem at 104% 16%, #26413a 0%, transparent 60%), radial-gradient(60rem 44rem at 50% 118%, #23443a 0%, transparent 62%), #131a17;
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0d1628;
-  --surface: #131f36;
-  --raised: #1b2a45;
-  --text: #eaf1fb;
-  --dim: #aebbd0;
-  --line: #2b3c59;
-  --line-strong: #7387a6;
-  --accent: #93c2ff;
-  --on-accent: #0a1730;
-  --notice: #ffd257;
-  --on-notice: #10203a;
-  --danger: #ff979b;
-  --added: #12352a;
-  --removed: #43202e;
-  --ok: #7fdca0;
+  --bg: #141b18;
+  --surface: #1c2521;
+  --raised: #26312c;
+  --text: #eaf3ee;
+  --dim: #acbdb4;
+  --line: #33423b;
+  --line-strong: #7d9489;
+  --accent: #74e0a6;
+  --on-accent: #06200f;
+  --notice: #ffd76a;
+  --on-notice: #10231a;
+  --danger: #ff9a9e;
+  --added: #16392a;
+  --removed: #47242a;
+  --ok: #7fdda6;
+  --frost: rgb(38 50 44 / 0.62);
+  --frost-strong: rgb(36 47 42 / 0.88);
+  --shine: rgb(255 255 255 / 0.1);
+  --edge: rgb(190 230 208 / 0.16);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 36px rgb(0 0 0 / 0.32);
+  --backdrop: radial-gradient(60rem 40rem at 6% -8%, #2c5543 0%, transparent 62%), radial-gradient(52rem 42rem at 104% 16%, #26413a 0%, transparent 60%), radial-gradient(60rem 44rem at 50% 118%, #23443a 0%, transparent 62%), #131a17;
+}
+
+/* Whoever asks for no transparency gets plain surfaces. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root, :root:not([data-theme="light"]), :root[data-theme="dark"] { --frost: var(--surface); --frost-strong: var(--raised); --backdrop: var(--bg); }
 }

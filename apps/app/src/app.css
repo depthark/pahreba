@@ -3,16 +3,18 @@
 @import "@stayput/ui/tokens.css";
 
 @layer base {
-  html { font-family: var(--font); background: var(--bg); color: var(--text); }
+  html { font-family: var(--font); background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+  /* The glass lies on this. Fixed, so that it does not move under the panels. */
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--backdrop); }
   body { line-height: 1.45; }
-  h1, h2, h3 { font-weight: 600; }
+  h1, h2, h3 { font-weight: 650; letter-spacing: -0.011em; }
   h1 { font-size: 1.05rem; }
   h2 { font-size: 0.95rem; }
   h3 { font-size: 0.9rem; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   input:not([type="checkbox"], [type="radio"]), textarea, select {
     font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line-strong);
-    border-radius: 0.5rem; padding: 0.4rem 0.65rem; max-width: 100%; min-width: 0;
+    border-radius: 0.75rem; padding: 0.45rem 0.8rem; max-width: 100%; min-width: 0;
   }
   input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width: 1rem; height: 1rem; }
   textarea { resize: vertical; }
@@ -25,16 +27,23 @@
 
 @layer components {
   .btn {
-    font: inherit; font-size: 0.875rem; color: var(--text); background: var(--raised); border: 1px solid var(--line-strong);
-    border-radius: 0.5rem; padding: 0.3rem 0.8rem; cursor: pointer; white-space: nowrap;
+    font: inherit; font-size: 0.875rem; font-weight: 500; color: var(--text); background: var(--frost-strong); border: 1px solid var(--edge);
+    border-radius: 99rem; padding: 0.35rem 0.95rem; cursor: pointer; white-space: nowrap;
+    box-shadow: inset 0 1px var(--shine), 0 1px 2px rgb(0 0 0 / 0.08); transition: background-color 0.15s, transform 0.15s;
   }
-  .btn:hover { border-color: var(--text); background: var(--surface); }
-  .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .btn:active { transform: scale(0.97); }
+  /* One sheet of glass. */
+  .glass, .desk > header, .desk > nav, .desk > main, .phone > header, .phone > nav, .enter, .dialog, .pane-floating {
+    background: var(--frost); border: 1px solid var(--edge); box-shadow: inset 0 1px var(--shine), var(--shadow);
+    -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6);
+  }
+  .btn:hover { background: var(--raised); border-color: var(--line-strong); }
+  .btn-primary { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 650; box-shadow: inset 0 1px rgb(255 255 255 / 0.28), 0 4px 14px color-mix(in srgb, var(--accent) 28%, transparent); }
   .btn-primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); border-color: transparent; }
   .btn-danger { color: var(--danger); border-color: var(--danger); }
-  .btn-quiet { background: transparent; border-color: transparent; }
-  .btn[aria-disabled="true"] { background: var(--surface); color: var(--dim); border-style: dashed; border-color: var(--line-strong); cursor: default; }
-  .btn[aria-pressed="true"], .btn[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
+  .btn-quiet { background: transparent; border-color: transparent; box-shadow: none; }
+  .btn[aria-disabled="true"] { background: var(--surface); color: var(--dim); border: 1px dashed var(--line-strong); box-shadow: none; cursor: default; }
+  .btn[aria-pressed="true"], .btn[aria-current="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--raised)); border-color: var(--accent); }
 
   .hint { color: var(--dim); font-size: 0.8125rem; }
   .warning { color: var(--danger); font-weight: 600; }
@@ -62,37 +71,38 @@
   .state-done .state-mark { border-color: var(--dim); background: var(--dim); }
   .state-error .state-mark, .state-lost .state-mark { border-color: var(--danger); border-radius: 0; transform: rotate(45deg); }
 
-  .enter { max-width: 24rem; margin: 10vh auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+  .enter { max-width: 25rem; margin: 12vh auto; padding: 1.75rem; border-radius: 1.75rem; display: flex; flex-direction: column; gap: 0.75rem; }
   .enter form { display: flex; flex-direction: column; gap: 0.75rem; align-items: stretch; }
 
-  .desk { display: grid; grid-template: auto minmax(0, 1fr) / minmax(14rem, 18rem) minmax(0, 1fr); height: 100dvh; }
-  .desk > header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.55rem 1rem; border-bottom: 1px solid var(--line); background: var(--surface); }
-  .desk > nav { overflow: auto; border-right: 1px solid var(--line); background: var(--surface); }
-  .desk > main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-  .statusline { font-size: 0.8125rem; color: var(--dim); padding: 0 0.75rem; min-height: 1.3rem; border-top: 1px solid var(--line); }
+  .desk { display: grid; grid-template: auto minmax(0, 1fr) / minmax(15rem, 19rem) minmax(0, 1fr); gap: 0.75rem; padding: 0.75rem; height: 100dvh; }
+  .desk > header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.5rem 0.65rem 0.5rem 1.1rem; border-radius: 1.4rem; }
+  .desk > nav { overflow: auto; border-radius: 1.4rem; }
+  .desk > main { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: 1.4rem; overflow: hidden; }
+  .statusline { font-size: 0.8125rem; color: var(--dim); padding: 0 1rem; }
+  .statusline:not(:empty) { padding-block: 0.3rem; border-top: 1px solid var(--line); }
 
   .list > input { width: calc(100% - 1.5rem); margin: 0.75rem 0.75rem 0.25rem; }
-  .list h2 { padding: 0.75rem 1rem 0.2rem; color: var(--dim); font-size: 0.8125rem; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; width: calc(100% - 1rem); margin-inline: 0.5rem; text-align: left; padding: 0.5rem 0.65rem; border: 1px solid transparent; border-radius: 0.6rem; cursor: pointer; }
-  .row:hover { background: var(--raised); }
-  .row[aria-current="true"] { border-color: var(--line-strong); background: var(--raised); }
+  .list h2 { padding: 0.9rem 1.15rem 0.25rem; color: var(--dim); font-size: 0.75rem; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; width: calc(100% - 1rem); margin-inline: 0.5rem; text-align: left; padding: 0.6rem 0.75rem; border: 1px solid transparent; border-radius: 1rem; cursor: pointer; }
+  .row:hover { background: color-mix(in srgb, var(--raised) 65%, transparent); }
+  .row[aria-current="true"] { border-color: var(--edge); background: var(--raised); box-shadow: inset 0 1px var(--shine), 0 2px 10px rgb(0 0 0 / 0.07); }
   /* Names and states wrap: at a large text size a cut name says nothing. */
   .row-name { flex: 1 1 8rem; min-width: 0; font-size: 0.875rem; font-weight: 500; overflow-wrap: anywhere; }
   .row .state { white-space: normal; }
   .row-detail { flex-basis: 100%; min-width: 0; color: var(--dim); font-size: 0.75rem; overflow-wrap: anywhere; }
 
-  .tabbar { display: flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0.5rem 0; border-bottom: 1px solid var(--line); background: var(--surface); }
-  .tabbar [role="tablist"] { display: flex; min-width: 0; overflow-x: auto; align-self: flex-end; }
-  .tabbar [role="tab"] { font-size: 0.875rem; padding: 0.25rem 0.75rem; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-bottom: 2px solid transparent; cursor: pointer; }
-  .tabbar [role="tab"][aria-selected="true"] { border-bottom-color: var(--accent); font-weight: 600; background: var(--bg); }
+  .tabbar { display: flex; align-items: center; gap: 0.25rem; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--line); }
+  .tabbar [role="tablist"] { display: flex; gap: 0.2rem; min-width: 0; overflow-x: auto; padding: 0.2rem; border-radius: 99rem; background: color-mix(in srgb, var(--text) 7%, transparent); }
+  .tabbar [role="tab"] { font-size: 0.875rem; padding: 0.25rem 0.9rem; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 99rem; cursor: pointer; }
+  .tabbar [role="tab"][aria-selected="true"] { font-weight: 650; background: var(--raised); box-shadow: inset 0 1px var(--shine), 0 1px 4px rgb(0 0 0 / 0.14); }
   .panes { position: relative; flex: 1; min-height: 0; }
-  .pane { position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .pane-floating { position: fixed; right: 1rem; bottom: 2rem; width: min(28rem, 90vw); height: min(30rem, 70vh); z-index: 5; border: 1px solid var(--line-strong); box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.35); }
-  .pane-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 1rem; border-bottom: 1px solid var(--line); }
+  .pane { position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--frost-strong); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .pane-floating { position: fixed; right: 1.5rem; bottom: 1.5rem; width: min(28rem, 90vw); height: min(30rem, 70vh); z-index: 5; border-radius: 1.4rem; background: var(--frost-strong); }
+  .pane-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem 0.5rem 1.15rem; border-bottom: 1px solid var(--line); }
   .pane-focused > .pane-head { box-shadow: inset 0 2px var(--accent); }
   .pane-head h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pane-head [role="toolbar"] { display: flex; }
-  .tool { padding: 0.25rem; line-height: 0; }
+  .tool { padding: 0.4rem; line-height: 0; }
   .tool svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.4; }
   .divider { position: absolute; z-index: 2; touch-action: none; }
   .divider-row { width: 9px; margin-left: -5px; cursor: col-resize; }
@@ -106,11 +116,11 @@
   .meta .state { color: var(--text); white-space: normal; }
   .meta .state-blocked { color: var(--on-notice); background: var(--notice); border-radius: 1rem; padding: 0.1rem 0.6rem; }
   .meta .state-blocked .state-mark { border-color: var(--on-notice); background: var(--on-notice); }
-  .banner { padding: 0.5rem 1rem; font-size: 0.8125rem; font-weight: 600; background: var(--notice); color: var(--on-notice); }
+  .banner { padding: 0.5rem 1.15rem; font-size: 0.8125rem; font-weight: 600; background: var(--notice); color: var(--on-notice); }
   .history { flex: 1 0 auto; height: 0; min-height: min(6rem, 45dvh); overflow: auto; padding: 1rem var(--column); display: flex; flex-direction: column; gap: 0.9rem; }
   .history > * { flex-shrink: 0; max-width: 46rem; }
   .who { font-size: 0.75rem; font-weight: 700; color: var(--dim); }
-  .said { align-self: flex-end; background: var(--surface); border-radius: 1rem 1rem 0.25rem; padding: 0.5rem 0.9rem; }
+  .said { align-self: flex-end; background: color-mix(in srgb, var(--accent) 15%, var(--raised)); border-radius: 1.25rem 1.25rem 0.35rem; padding: 0.55rem 1rem; }
   .said .foreign-block, .answer .foreign-block { font-family: var(--font); font-size: 0.9375rem; }
   .thought { color: var(--dim); }
   .steps { font-size: 0.8125rem; color: var(--dim); }
@@ -123,8 +133,8 @@
   .stack-empty { min-height: 0; }
   .stack.page { flex: 1; max-height: none; padding-bottom: 0.5rem; }
   .stack.page > p { padding: 0.75rem; }
-  .approval { margin: 0.25rem var(--column, 0.75rem) 0.75rem; border: 1px solid var(--line-strong); border-top: 0.5rem solid var(--notice); border-radius: 0.75rem; padding: 0.7rem 1rem 1rem; background: var(--raised); overflow-wrap: anywhere; }
-    .approval :is(h2, h3) { font-size: 0.95rem; }
+  .approval { margin: 0.25rem var(--column, 0.75rem) 0.75rem; border: 1px solid var(--edge); border-radius: 1.4rem; padding: 0.9rem 1.15rem 1.15rem; background: linear-gradient(var(--notice) 0.45rem, var(--raised) 0.45rem) border-box no-repeat; box-shadow: var(--shadow); overflow-wrap: anywhere; }
+  .approval :is(h2, h3) { font-size: 1rem; }
   /* Focus is put here when a question closes; it must be seen. */
   .approval :is(h2, h3):focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .approval > .btn-quiet { padding-inline: 0; color: var(--dim); text-decoration: underline; white-space: normal; text-align: left; }
@@ -135,13 +145,13 @@
     .facts { grid-template-columns: minmax(0, 1fr); }
     .facts dd { margin-bottom: 0.4rem; }
   }
-  .facts dd .foreign-block { background: var(--surface); border-radius: 0.5rem; padding: 0.5rem 0.75rem; }
+  .facts dd .foreign-block { background: var(--surface); border-radius: 0.8rem; padding: 0.55rem 0.8rem; }
   /* In its own session the question does not have to say which one it is from. */
   .session .approval > .btn-quiet { display: none; }
   .preview figcaption { font-size: 0.75rem; font-weight: 700; }
 
   .composer { flex-shrink: 0; display: flex; flex-direction: column; gap: 0.3rem; padding: 0.5rem var(--column, 1rem) 0.75rem; }
-  .composer textarea { width: 100%; }
+  .composer textarea { width: 100%; border-radius: 1.1rem; padding: 0.6rem 0.95rem; }
   .session:has(.approval) .composer textarea { height: 2.5rem; }
   .composer > p.warning:empty { display: none; }
   .new { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; overflow: auto; flex: 1; min-height: 0; max-width: 36rem; width: 100%; }
@@ -150,7 +160,7 @@
 
   .changes { flex: 1; min-height: 0; overflow: auto; padding: 0.75rem 1rem 1rem; }
   .changes .file { margin: 0.9rem 0 0.25rem; font-family: var(--mono); }
-  .diff { width: 100%; border-collapse: collapse; font-size: 0.8125rem; margin-bottom: 0.5rem; border: 1px solid var(--line); }
+  .diff { width: 100%; border-collapse: collapse; font-size: 0.8125rem; margin-bottom: 0.5rem; border: 1px solid var(--line); background: var(--raised); }
   .diff caption { text-align: left; color: var(--dim); font-size: 0.75rem; padding: 0.15rem 0; }
   .diff td { padding: 0 0.4rem; vertical-align: top; }
   .diff td.number { width: 2.75rem; text-align: right; color: var(--text); font-family: var(--mono); user-select: none; }
@@ -165,26 +175,26 @@
   .terminal { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 0.35rem 0.5rem; gap: 0.25rem; }
   .screen, .screen-text { flex: 1; min-height: 8rem; font-family: var(--mono); overflow: hidden; }
   .screen .xterm .xterm-viewport, .screen .xterm .xterm-scrollable-element { background-color: var(--bg) !important; }
-  .screen { border: 1px solid var(--line); padding-left: 0.35rem; }
+  .screen { border: 1px solid var(--line); border-radius: 0.9rem; background: var(--bg); padding: 0.35rem 0 0.35rem 0.6rem; }
   .screen-text { overflow: auto; font-size: 0.875rem; white-space: pre-wrap; }
 
-  .dialog { margin: 10vh auto auto; width: min(34rem, 94vw); max-height: 80vh; padding: 1.25rem; background: var(--raised); color: var(--text); border: 1px solid var(--line-strong); border-radius: 1rem; }
+  .dialog { margin: 10vh auto auto; width: min(34rem, 94vw); max-height: 80vh; padding: 1.35rem; color: var(--text); background: var(--frost-strong); border-radius: 1.6rem; }
   .dialog[open] { display: flex; flex-direction: column; gap: 0.6rem; }
-  .dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+  .dialog::backdrop { background: rgb(6 24 15 / 0.42); }
   .options { overflow: auto; min-height: 0; }
-  .options [role="option"] { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; overflow-wrap: anywhere; padding: 0.45rem 0.65rem; border-radius: 0.5rem; cursor: pointer; font-size: 0.875rem; }
-  .options [aria-selected="true"] { background: var(--surface); box-shadow: inset 3px 0 var(--accent); }
+  .options [role="option"] { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; overflow-wrap: anywhere; padding: 0.5rem 0.8rem; border-radius: 0.8rem; cursor: pointer; font-size: 0.875rem; }
+  .options [aria-selected="true"] { background: color-mix(in srgb, var(--accent) 18%, var(--raised)); box-shadow: inset 0 0 0 1px var(--accent); }
   .keys { overflow: auto; min-height: 0; font-size: 0.875rem; }
   .keys li { display: flex; flex-wrap: wrap; gap: 0 0.75rem; align-items: center; justify-content: flex-end; padding: 0.15rem 0; }
   .keys li > :first-child { flex: 1 1 12rem; min-width: 0; }
 
   /* Phone: one screen at a time and targets for a thumb. */
   .phone { display: flex; flex-direction: column; height: 100dvh; }
-  .phone > header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--line); background: var(--surface); }
+  .phone > header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.5rem 0.5rem 0; padding: 0.35rem 1rem; border-radius: 1.3rem; }
   .phone > header h1 { min-width: 0; overflow-wrap: anywhere; }
   .phone > .connection { padding: 0.15rem 0.75rem; }
   .phone > main { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
-  .phone > nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
+  .phone > nav { display: flex; flex-wrap: wrap; gap: 4px; margin: 0.25rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom)); padding: 4px; border-radius: 1.6rem; }
   .phone .btn, .phone .row, .phone input:not([type="checkbox"], [type="radio"]), .phone select, .phone summary, .phone .check { min-height: 2.75rem; }
   .phone .btn { max-width: 100%; white-space: normal; }
   /* Four in a row, or two rows when the words are large. Spacing in px, so that it is the words that grow. */
@@ -200,6 +210,11 @@
 
   /* Little height for the size of the text (large text, a phone on its side): the screen scrolls as a
      whole and only the bar stays, so that no part is squeezed into a strip. */
+  /* Little room for the size of the text: the words get it, not the edges. */
+  @media (max-width: 22rem) {
+    .dialog { padding: 0.75rem 0.6rem; border-radius: 1.1rem; }
+    .options [role="option"] { padding-inline: 0.35rem; }
+  }
   @media (max-height: 30rem) {
     html:has(.phone) { scroll-padding-bottom: 6rem; }
     .phone { height: auto; min-height: 100dvh; }

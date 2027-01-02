@@ -12,8 +12,8 @@ function dweller(x: number, y: number, dx: number, dy: number): string {
 <path class="p-ink" d="M17 58h9v6q-9 2-11-1ZM38 58h9l2 5q-5 3-11 1Z"/>
 <path class="p-one" d="M7 27 29.2 6.6Q32 4 34.8 6.6L57 27Q59 29 59 32V53Q59 59 53 59H11Q5 59 5 53V32Q5 29 7 27Z"/>
 <path class="p-one-shade" d="M48 32h11v21q0 6-6 6h-9q4-2 4-8Z"/>
-<path class="p-roof" d="M29.2 6.6Q32 4 34.8 6.6L57 27Q59 29 59 32H5Q5 29 7 27Z"/>
-<path class="p-roof-shade" d="M34.8 6.6 57 27Q59 29 59 32H48L32 5Q33.6 5.4 34.8 6.6Z"/>
+<path class="p-cap" d="M29.2 6.6Q32 4 34.8 6.6L57 27Q59 29 59 32H5Q5 29 7 27Z"/>
+<path class="p-cap-shade" d="M34.8 6.6 57 27Q59 29 59 32H48L32 5Q33.6 5.4 34.8 6.6Z"/>
 ${eye(23)}${eye(41)}</g>`;
 }
 
