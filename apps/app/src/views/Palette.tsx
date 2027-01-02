@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@pahreba/ui";
+import { Button, Dialog } from "@stayput/ui";
 import { useEffect, useId, useState } from "react";
 import { useApp } from "../state/context.ts";
 import { type Command, chord, commandFor, commands, defaults, type Shortcuts, show } from "../state/shortcuts.ts";

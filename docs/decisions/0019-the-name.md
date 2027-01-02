@@ -1,5 +1,7 @@
 # 0019 The name is Pahreba
 
+**Replaced on 2027-01-02 by [0020](0020-stayput.md).**
+
 **Decision.** The project, started as Vatra, is called Pahreba: a Slovak word for the embers that stay hot under
 the ash. The command is `pahreba`, its folder `~/.pahreba`, the crates `pahreba-*`.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Full disk, a data folder that cannot be written, a clock that goes back, two pahreba in one folder.
+"""Full disk, a data folder that cannot be written, a clock that goes back, two stayput in one folder.
 
 use: reliability.py [full readonly clock two nocheck]        (macOS; needs hdiutil and cc, no special rights)
 """
@@ -14,7 +14,7 @@ def try_task(turns, cwd, home, extra=None):
     server = Server(turns)
     e = env(home)
     e.update(extra or {})
-    p = subprocess.run([PAHREBA, "--port", server.port, "go"], cwd=cwd, env=e, capture_output=True, text=True,
+    p = subprocess.run([STAYPUT, "--port", server.port, "go"], cwd=cwd, env=e, capture_output=True, text=True,
                        stdin=subprocess.DEVNULL, timeout=300)
     server.close()
     return p
@@ -32,7 +32,7 @@ def said(p, lines=6):
 def run_cmd(args, cwd, home, extra=None):
     e = env(home)
     e.update(extra or {})
-    return subprocess.run([PAHREBA] + args, cwd=cwd, env=e, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    return subprocess.run([STAYPUT] + args, cwd=cwd, env=e, capture_output=True, text=True, stdin=subprocess.DEVNULL)
 
 
 class Disk:
@@ -93,7 +93,7 @@ def full():
         p = try_task(RUN(cmd), ws, home)
         print("command fills the disk:", said(p))
         print("  .envrc is now", repr(start_of(ws + "/.envrc")), "(was 'export SAFE=1')")
-        left = [f for f in os.listdir(home + "/.pahreba/blobs") if f.startswith("tmp-")]
+        left = [f for f in os.listdir(home + "/.stayput/blobs") if f.startswith("tmp-")]
         print("  files left half written in blobs:", left)
         os.unlink(ws + "/big")
         print("after space was freed, next task:", said(try_task([{"say": "hi"}], ws, home), 3))
@@ -116,9 +116,9 @@ def full():
         os.truncate(d.path + "/filler", max(0, os.path.getsize(d.path + "/filler") - 2 * 1000 * 1000))
         for n in (1, 2):
             p = try_task(RUN("echo ran >> ran.txt"), ws, home)
-            print("2 MB free for ~/.pahreba, 3,000 files, try %d:" % n, said(p, 4))
+            print("2 MB free for ~/.stayput, 3,000 files, try %d:" % n, said(p, 4))
             print("  command ran:", os.path.exists(ws + "/ran.txt"))
-        print("  blobs:", len(os.listdir(home + "/.pahreba/blobs")), "files, journal verify:",
+        print("  blobs:", len(os.listdir(home + "/.stayput/blobs")), "files, journal verify:",
               said(run_cmd(["journal", "verify"], ws, home), 2))
     remove(ws)
 
@@ -128,10 +128,10 @@ def readonly():
     ws, home = folder("ws"), folder("home")
     write(ws + "/a", b"a\n")
     try_task([{"say": "hi"}], ws, home)
-    subprocess.run(["chmod", "-R", "a-w", home + "/.pahreba"], check=True)
+    subprocess.run(["chmod", "-R", "a-w", home + "/.stayput"], check=True)
     p = try_task(RUN("echo ran > ran.txt"), ws, home)
     print("after chmod -R a-w:", said(p, 3))
-    print("  mode of ~/.pahreba is now", oct(os.stat(home + "/.pahreba").st_mode & 0o777), "; command ran:",
+    print("  mode of ~/.stayput is now", oct(os.stat(home + "/.stayput").st_mode & 0o777), "; command ran:",
           os.path.exists(ws + "/ran.txt"))
     remove(home)
     with Disk(20) as d:
@@ -141,7 +141,7 @@ def readonly():
         d.detach()
         d.attach("-readonly")
         for args in (["tasks"], ["journal", "verify"], ["undo"]):
-            print("read-only volume, pahreba %s:" % " ".join(args), said(run_cmd(args, ws, home), 2)[:200])
+            print("read-only volume, stayput %s:" % " ".join(args), said(run_cmd(args, ws, home), 2)[:200])
         print("read-only volume, new task:", said(try_task([{"say": "hi"}], ws, home), 3))
     remove(ws)
 
@@ -155,7 +155,7 @@ def clock():
     head = None
     for name, shift in [("now", 0), ("one hour back", -3600), ("back to 1970", -int(time.time()) + 100),
                         ("before 1970", -int(time.time()) - 100000)]:
-        extra = {"DYLD_INSERT_LIBRARIES": lib, "PAHREBA_CLOCK_SHIFT": str(shift)}
+        extra = {"DYLD_INSERT_LIBRARIES": lib, "STAYPUT_CLOCK_SHIFT": str(shift)}
         p = try_task([{"tool": "run", "args": {"command": "echo x > '%s'" % name}}, {"say": "Done."}], ws, home, extra)
         print("%-14s %s" % (name, said(p, 2)))
     print(" tasks:", run_cmd(["tasks"], ws, home).stdout.strip().replace("\n", " | "))
@@ -182,7 +182,7 @@ def nocheck():
         print("%-42s %.1f s, %s" % (name, time.time() - began, said(p, 3)[:330]))
         print("    .envrc is now %r" % open(ws + "/.envrc").read())
         u = run_cmd(["undo"], ws, home)
-        print("    pahreba undo:", said(u, 2)[:200])
+        print("    stayput undo:", said(u, 2)[:200])
         p = try_task(RUN("true"), ws, home)
         print("    next command in the folder:", said(p, 3)[:200])
         p = try_task([{"say": "hi"}], ws, home)
@@ -193,7 +193,7 @@ def nocheck():
 
 
 def two():
-    print("== two pahreba in one folder")
+    print("== two stayput in one folder")
     ws, home = folder("ws"), folder("home")
     write(ws + "/.envrc", b"export SAFE=1\n")
     write(ws + "/report.txt", b"draft\n")
@@ -212,19 +212,19 @@ def two():
     write(ws + "/.envrc", b"export SAFE=1\nexport MINE=2\n")
     t.join()
     for k in "AB":
-        print("pahreba %s: %s" % (k, said(results[k], 4)))
+        print("stayput %s: %s" % (k, said(results[k], 4)))
     print("  .envrc is now", repr(open(ws + "/.envrc").read()), "(the user added MINE=2)")
-    q = [os.path.relpath(os.path.join(a, f), home) for a, _, fs in os.walk(home + "/.pahreba/quarantine") for f in fs]
+    q = [os.path.relpath(os.path.join(a, f), home) for a, _, fs in os.walk(home + "/.stayput/quarantine") for f in fs]
     print("  quarantine:", q)
     u = run_cmd(["undo"], ws, home)
-    print("pahreba undo:", u.returncode, (u.stdout + u.stderr).strip().replace("\n", " | "))
+    print("stayput undo:", u.returncode, (u.stdout + u.stderr).strip().replace("\n", " | "))
     print("  files left:", sorted(os.listdir(ws)))
     print("  report.txt is", repr(open(ws + "/report.txt").read()) if os.path.exists(ws + "/report.txt") else "gone")
     u = run_cmd(["undo"], ws, home)
-    print("second pahreba undo (now of A's command):", u.returncode, (u.stdout + u.stderr).strip().replace("\n", " | "))
+    print("second stayput undo (now of A's command):", u.returncode, (u.stdout + u.stderr).strip().replace("\n", " | "))
     print("  files left:", sorted(os.listdir(ws)))
     print("  report.txt is", repr(open(ws + "/report.txt").read()) if os.path.exists(ws + "/report.txt") else "gone")
-    found = subprocess.run(["grep", "-rl", "hour of work\\|written by the user", home + "/.pahreba", ws],
+    found = subprocess.run(["grep", "-rl", "hour of work\\|written by the user", home + "/.stayput", ws],
                            capture_output=True, text=True).stdout.split()
     print("  copies of the user's text anywhere:", [os.path.basename(f)[:16] for f in found])
     remove(ws, home)

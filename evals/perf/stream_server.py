@@ -1,5 +1,5 @@
 """A llama-server that answers with as much text as asked, in pieces of a chosen size.
-The scripted server of pahreba-evals sends one event per answer, which cannot hold 50 MB."""
+The scripted server of stayput-evals sends one event per answer, which cannot hold 50 MB."""
 import http.server, json, threading
 
 

@@ -1,7 +1,7 @@
-diff --git a/crates/pahreba-core/src/act.rs b/crates/pahreba-core/src/act.rs
+diff --git a/crates/stayput-core/src/act.rs b/crates/stayput-core/src/act.rs
 index 4ea9f20..41c4f99 100644
---- a/crates/pahreba-core/src/act.rs
-+++ b/crates/pahreba-core/src/act.rs
+--- a/crates/stayput-core/src/act.rs
++++ b/crates/stayput-core/src/act.rs
 @@ -156,7 +156,9 @@ impl Agent<'_> {
                  let folder = state.journal.folder();
                  let tree = snapshot::take(root, folder.as_deref(), &mut state.journal.blobs, *undoable)
@@ -23,11 +23,11 @@ index 4ea9f20..41c4f99 100644
                  check(state, &snapshot, true)?;
              }
          }
-diff --git a/crates/pahreba-core/src/blobs.rs b/crates/pahreba-core/src/blobs.rs
+diff --git a/crates/stayput-core/src/blobs.rs b/crates/stayput-core/src/blobs.rs
 index 9fae111..2d0df13 100644
---- a/crates/pahreba-core/src/blobs.rs
-+++ b/crates/pahreba-core/src/blobs.rs
-@@ -11,29 +11,65 @@ use pahreba_contracts::Hash;
+--- a/crates/stayput-core/src/blobs.rs
++++ b/crates/stayput-core/src/blobs.rs
+@@ -11,29 +11,65 @@ use stayput_contracts::Hash;
  use crate::files::{hash, hash_file, hex, set_mode};
  
  #[derive(Debug)]
@@ -111,10 +111,10 @@ index 9fae111..2d0df13 100644
          };
          if hash(&bytes) == *name { Ok(bytes) } else { Err(io::Error::other("the saved copy is damaged")) }
      }
-diff --git a/crates/pahreba-core/src/journal.rs b/crates/pahreba-core/src/journal.rs
+diff --git a/crates/stayput-core/src/journal.rs b/crates/stayput-core/src/journal.rs
 index 444b09f..e8b15a4 100644
---- a/crates/pahreba-core/src/journal.rs
-+++ b/crates/pahreba-core/src/journal.rs
+--- a/crates/stayput-core/src/journal.rs
++++ b/crates/stayput-core/src/journal.rs
 @@ -86,7 +86,7 @@ impl Journal {
      }
  
@@ -124,10 +124,10 @@ index 444b09f..e8b15a4 100644
          Self { entries, disk: Some(disk), blobs, ..Self::default() }
      }
  
-diff --git a/crates/pahreba-core/src/snapshot.rs b/crates/pahreba-core/src/snapshot.rs
+diff --git a/crates/stayput-core/src/snapshot.rs b/crates/stayput-core/src/snapshot.rs
 index e38cc52..3f36ad3 100644
---- a/crates/pahreba-core/src/snapshot.rs
-+++ b/crates/pahreba-core/src/snapshot.rs
+--- a/crates/stayput-core/src/snapshot.rs
++++ b/crates/stayput-core/src/snapshot.rs
 @@ -91,7 +91,17 @@ pub(crate) struct ChangeSet {
  pub(crate) struct Snapshot {
      pub intent_seq: u64,
@@ -179,10 +179,10 @@ index e38cc52..3f36ad3 100644
              }
          }
      }
-diff --git a/crates/pahreba-core/src/store.rs b/crates/pahreba-core/src/store.rs
+diff --git a/crates/stayput-core/src/store.rs b/crates/stayput-core/src/store.rs
 index 945b09f..b37aa8b 100644
---- a/crates/pahreba-core/src/store.rs
-+++ b/crates/pahreba-core/src/store.rs
+--- a/crates/stayput-core/src/store.rs
++++ b/crates/stayput-core/src/store.rs
 @@ -192,11 +192,12 @@ impl Store {
                  _ => None,
              })

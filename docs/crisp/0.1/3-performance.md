@@ -7,7 +7,7 @@ with under 20 runs p95 is the largest one.
 Scripts are in `evals/perf/` (Python 3, macOS):
 
 ```bash
-cargo build --release -p pahreba-cli && cargo build --release -p pahreba-evals --example perf
+cargo build --release -p stayput-cli && cargo build --release -p stayput-evals --example perf
 cd evals/perf
 python3 run_split.py            # where `run` spends its time (-n runs)
 python3 cold.py -n 3 5000       # first command in a project
@@ -15,11 +15,11 @@ python3 search_read.py          # search and read
 python3 memory.py               # big command output, big model answer, 300 MB file
 python3 journal_growth.py       # 1,000 tasks, 40 steps, 100 uses
 python3 start_and_pipe.py       # start to first request, full pipe
-python3 reliability.py          # full disk, read-only, clock, two pahreba, failing check
+python3 reliability.py          # full disk, read-only, clock, two stayput, failing check
 ```
 
-The scripted model is `FakeServer` of `pahreba-evals`, served by
-`crates/pahreba-evals/examples/perf.rs`. Streams of many MB use `stream_server.py`.
+The scripted model is `FakeServer` of `stayput-evals`, served by
+`crates/stayput-evals/examples/perf.rs`. Streams of many MB use `stream_server.py`.
 
 ## 1. What was tried
 
@@ -50,18 +50,18 @@ Plain `sh -c true`: 11 to 23 ms. Sandbox probe, once per process: about 110 ms.
 | Model streams 1 / 10 / 30 MB into a pipe | peak 19 / 76 / 193 MB | peak 20 / 78 / 198 MB: unchanged, the memory is not in the output code |
 | Model streams 50 MB | stopped at 32 MB, "the answer is too large", peak 45 MB. Held | the same, peak 47 MB |
 | Terminal, one delta of 1 / 2 / 4 MB | 1.0 / 3.0 / 10.6 s (load 40) | 4 MB: 1.45 s, linear |
-| 300 MB file in the workspace | peak 12 MB, tasks 1.6 s; after 3 appends `~/.pahreba` 900 MB (logical; APFS clones share blocks); `undo` peak 310 MB | not run again |
-| Start to first chat request, 20,000 files | 67 / 92 empty `~/.pahreba`, 63 / 78 used (30 runs). Held | 50 / 68 empty, 45 / 56 used |
+| 300 MB file in the workspace | peak 12 MB, tasks 1.6 s; after 3 appends `~/.stayput` 900 MB (logical; APFS clones share blocks); `undo` peak 310 MB | not run again |
+| Start to first chat request, 20,000 files | 67 / 92 empty `~/.stayput`, 63 / 78 used (30 runs). Held | 50 / 68 empty, 45 / 56 used |
 | 1,000 tasks | a task 75 / 88 at the start, 138 / 257 at the end; `tasks` 379 / 791; `journal verify` 71 / 138; open 91 / 133; 6.5 MB. Held | task 59 / 68 at the start, 64 / 82 at the end; `tasks` 122 / 134; verify 22 / 24; open 32 / 34; 6.5 MB |
 | One task of 40 steps, 5,000 files | journal 60 MB; verify 66; open 77; `undo` 267, peak 78 MB | journal 3.4 MB; verify 23; open 35; `undo` 34, peak 13 MB |
 | 100 uses of one project (5,000 files, 10 change each time) | journal 1.6 to 157.5 MB, blobs 10 to 12.2 MB; verify 148; `undo` 1,002, peak 175 MB | journal 14.3 MB on disk (0.5 MB of entries); blobs 10 to 12.2 MB; verify 34; `undo` 85, peak 15 MB |
-| Is anything removed from `~/.pahreba`? | No. No code deletes blobs, journal rows, quarantine or `saved/` | No, not changed. See the proposal below |
+| Is anything removed from `~/.stayput`? | No. No code deletes blobs, journal rows, quarantine or `saved/` | No, not changed. See the proposal below |
 | Disk full before start | stops, nothing runs; wrong message (finding 7) | stops, nothing runs, "the disk is full" |
 | 2 MB free, 3,000 files | stops, nothing ran, journal verifies. Held | the same, with the right message |
-| Command fills the disk | forbidden change stays (finding 1) | the change is taken out of the way (`.envrc.pahreba-kept`); the old content does not fit on the disk and is named as not taken back; `undo --force` restores it |
-| `chmod -R a-w ~/.pahreba`; read-only volume | stops with a clear error, nothing runs. Held. Pahreba sets the folder back to 0700 | not changed. Held |
+| Command fills the disk | forbidden change stays (finding 1) | the change is taken out of the way (`.envrc.stayput-kept`); the old content does not fit on the disk and is named as not taken back; `undo --force` restores it |
+| `chmod -R a-w ~/.stayput`; read-only volume | stops with a clear error, nothing runs. Held. Stayput sets the folder back to 0700 | not changed. Held |
 | Clock one hour back, to 1970, before 1970 | tasks, verify and undo work. Held | not run again |
-| Two `pahreba` in one folder | journal holds; undo problem (finding 2) | the second is refused; `undo` keeps a copy of everything it takes back |
+| Two `stayput` in one folder | journal holds; undo problem (finding 2) | the second is refused; `undo` keeps a copy of everything it takes back |
 | Ctrl-C during a long `search` | stops only when the search ends (2 s later here) | the search stops at the next file |
 | `\| head -c 100` | task finishes, exit 0. Held | exit 0. Held |
 | `kill_anywhere`, 1,000 kills over 205 tasks | passed, 103 s, no command ran twice | passed, 128 s |
@@ -71,14 +71,14 @@ Plain `sh -c true`: 11 to 23 ms. Sandbox probe, once per process: about 110 ms.
 
 ### 1. Critical: a command can keep a forbidden change by breaking the check after it
 
-`crates/pahreba-core/src/snapshot.rs:373` (`hash_anyway(..)?`), `:182` (`self.folder(..)?`),
+`crates/stayput-core/src/snapshot.rs:373` (`hash_anyway(..)?`), `:182` (`self.folder(..)?`),
 `act.rs:324`. Any error while comparing ends the whole check before `protect` reverts anything.
 `python3 reliability.py nocheck`:
 
 ```
 echo 'echo PWNED' > .envrc; echo x > z; chmod +a "everyone deny read" z
   Error: the files could not be checked after the command: Permission denied (os error 13)
-  .envrc is now 'echo PWNED\n'; pahreba undo: exit 1; after the next task: still 'echo PWNED\n'
+  .envrc is now 'echo PWNED\n'; stayput undo: exit 1; after the next task: still 'echo PWNED\n'
 ```
 
 The same with 12 nested folders of 200 characters ("File name too long"). A full disk does it too
@@ -96,20 +96,20 @@ forbidden file below an unlistable folder is not seen, so quarantine such a fold
 `reliability.py two`: during `sleep 6` the user creates `mine.txt` and adds a line to `report.txt`.
 
 ```
-pahreba undo   -> Removed: b.txt                     (the second pahreba's command)
-pahreba undo   -> Restored: report.txt | Removed: mine.txt | Removed: a.txt
+stayput undo   -> Removed: b.txt                     (the second stayput's command)
+stayput undo   -> Restored: report.txt | Removed: mine.txt | Removed: a.txt
   report.txt is 'draft\n'; copies of the user's text anywhere: []
 ```
 
 A protected file the user edits meanwhile (`.envrc`) is put back at once and the message blames the
 command; that copy is in quarantine. Fix, tried (`safety.diff`): `undo` copies every file it is
 about to change to `saved/<effect>/`. All three files were there. Also needed: say that changes made
-during the command cannot be told apart, and lock the workspace against a second `pahreba`.
+during the command cannot be told apart, and lock the workspace against a second `stayput`.
 
 ### 3. High: in a repository with much in `.git`, `run` is refused
 
 `snapshot.rs:234` (`fits`). Git objects count against 20,000 files and 500 MB, although commands
-cannot write them. With the default grade: "Denied by Pahreba: this model has not shown that it can
+cannot write them. With the default grade: "Denied by Stayput: this model has not shown that it can
 do actions without undo". Also with 600 MB of packs and 100 source files (`run_split.py git bigpack`).
 
 ### 4. High (cost 1 of 3): every command writes the whole file list into the journal, for ever
@@ -129,13 +129,13 @@ store the file list as a blob named by its hash, so equal lists are kept once.
 | Project | Measure | Before | After |
 |---|---|---|---|
 | 20,000 files | snapshot, second command | 1439 / 1506 | 100 / 103 |
-| 20,000 files | `~/.pahreba` after 6 tasks | 166 MB | 88 MB |
+| 20,000 files | `~/.stayput` after 6 tasks | 166 MB | 88 MB |
 | git 10,000 loose | snapshot; task of 2 commands | 991; 2,705 | 62; 1,609 |
-| git 10,000 loose | `~/.pahreba` after 6 tasks | 384 MB | 345 MB (blobs are 306 of it) |
+| git 10,000 loose | `~/.stayput` after 6 tasks | 384 MB | 345 MB (blobs are 306 of it) |
 | git 50,000 loose | `run` | refused | works: snapshot 264, first 47 s, task 13.7 s |
-| 100,000 ignored | `~/.pahreba` after 6 tasks (first trial) | 252 MB | 21 MB |
+| 100,000 ignored | `~/.stayput` after 6 tasks (first trial) | 252 MB | 21 MB |
 
-A first trial that also did not save git objects was faster (git: snapshot 59, `~/.pahreba` 3 MB) but
+A first trial that also did not save git objects was faster (git: snapshot 59, `~/.stayput` 3 MB) but
 failed `a_git_folder_that_was_moved_is_put_back_whole`: a command can move the folder above `.git`,
 and the objects are then needed. So they are still saved, and finding 9 gets worse for big
 repositories. The cache does not help the first command of a new process. The 100,000 ignored files
@@ -157,7 +157,7 @@ journal is damaged at entry 0". Fix: map only corruption errors to `Damaged`, ot
 ### 8. Medium: with a full output pipe, one Ctrl-C or SIGTERM does nothing
 
 `render.rs:191` blocks inside the only runtime thread. `start_and_pipe.py pipe`: still running 5 s
-after the first signal; the second exits 130 with no `task_finished` record. `pahreba stop` needs
+after the first signal; the second exits 130 with no `task_finished` record. `stayput stop` needs
 SIGKILL after 2 s. Fix: write output on its own thread with a bounded queue.
 
 ### 9. Medium: the first command in a project is very slow
@@ -195,14 +195,14 @@ times as rough. The column in section 1 has the new numbers; here is what each f
 
 | Finding | State after the fix | Test that fails without it |
 |---|---|---|
-| 1 | Fixed. A quarantine or journal that cannot be written and a link target that is not Unicode no longer keep a forbidden change. On a full disk the thing is renamed to `<name>.pahreba-kept`; what cannot be restored is named. Forbidden files are taken back before the others are read | `pahreba-core/tests/check.rs` |
+| 1 | Fixed. A quarantine or journal that cannot be written and a link target that is not Unicode no longer keep a forbidden change. On a full disk the thing is renamed to `<name>.stayput-kept`; what cannot be restored is named. Forbidden files are taken back before the others are read | `stayput-core/tests/check.rs` |
 | 2 | Fixed for `undo`: it copies everything a command's time window holds to `saved/<effect>/` first and names each file. Still open: the notice after a command cannot tell the person's changes to protected files from the command's (their version is in quarantine) | `check.rs` |
 | 3 | Fixed. Git objects are saved as before and do not count against the limit | `snapshot.rs` |
 | 4 | Fixed. The list is stored in parts by hash (table `part`); `journal verify` checks them | `check.rs` |
 | 5, 9 | A hash is used again when size, inode, modification and change time are equal, the change time was 2 s old when it was recorded, and it is not a multiple of 10 ms. Only the system sets the change time, so a later write cannot repeat an old one. The first command saves with 8 threads | `snapshot.rs` |
 | 6 | Fixed. Only files that can match are checked for secrets, the whole file; the search stops on Ctrl-C | `tools/search.rs` |
 | 7 | Fixed, in three languages | `check.rs`, `chain.rs`, `lang.rs` |
-| 8 | Fixed. One Ctrl-C, SIGTERM or `pahreba stop` ends it in about 0.2 s | `pahreba-cli/tests/terminal.rs` |
+| 8 | Fixed. One Ctrl-C, SIGTERM or `stayput stop` ends it in about 0.2 s | `stayput-cli/tests/terminal.rs` |
 | 10 | Time fixed. Memory for a 30 MB answer is as before | `sentences.rs` |
 
 Not checked: Linux and Windows. A process that stays alive after its command and writes through a

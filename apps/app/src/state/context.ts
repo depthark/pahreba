@@ -1,4 +1,4 @@
-import type { Client, Snapshot } from "@pahreba/client";
+import type { Client, Snapshot } from "@stayput/client";
 import { createContext, type Dispatch, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import type { Language, Translate } from "../i18n/index.ts";
 import type { Action, Content } from "./layout.ts";

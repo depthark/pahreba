@@ -1,13 +1,13 @@
 # 0013 Sessions in the background, each in its own process
 
 **Decision.** From 0.2 work runs in **sessions** that go on when the client is closed. Every session is one
-process (`pahreba`, the same binary) that owns its work, its history and a local socket in `~/.pahreba`. Clients
+process (`stayput`, the same binary) that owns its work, its history and a local socket in `~/.stayput`. Clients
 find sessions by looking into that folder. There is no central service that has to run.
 
 The window, the phone and the browser need one address. For them there is a **gateway** (0.4): it only
 passes messages on, holds no work and may crash, be updated or be off without touching a session.
 
-The messages are in `pahreba-contracts/src/session.rs`. A session knows only the trait `Session`, so a task, a
+The messages are in `stayput-contracts/src/session.rs`. A session knows only the trait `Session`, so a task, a
 guest agent and a terminal are three implementations of `Body`. This ends decision 0007 with 0.2.
 
 **Why.** The owner wants sessions that keep running after the app is closed. One central process would be a

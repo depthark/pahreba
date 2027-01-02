@@ -1,0 +1,23 @@
+[package]
+name = "stayput-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+stayput-contracts.workspace = true
+stayput-guard.workspace = true
+stayput-core.workspace = true
+stayput-guests.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+tokio.workspace = true

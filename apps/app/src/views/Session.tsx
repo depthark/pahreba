@@ -1,6 +1,6 @@
-import type { SessionData } from "@pahreba/client";
-import type { SessionInfo, When } from "@pahreba/protocol";
-import { Button, Dialog, Foreign, oneLine, State } from "@pahreba/ui";
+import type { SessionData } from "@stayput/client";
+import type { SessionInfo, When } from "@stayput/protocol";
+import { Button, Dialog, Foreign, oneLine, State } from "@stayput/ui";
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { asked, failure, notice, sentence } from "../lib/describe.ts";
 import { type Item, type Step, timeline } from "../lib/timeline.ts";
@@ -69,7 +69,7 @@ function Entry({ item, agent }: { item: Item; agent: string }) {
       );
     case "steps":
       return <Steps steps={item.steps} />;
-    case "pahreba":
+    case "stayput":
       return <p className={item.error ? "note warning" : "note"}>{item.text}</p>;
     case "notice":
       return <p className="note">{notice(item.notice, t)}</p>;
@@ -87,7 +87,7 @@ function History({ info, data }: { info: SessionInfo; data: SessionData | undefi
   const ref = useRef<HTMLElement>(null);
   const follow = useRef(true);
   const items = useMemo(() => timeline(data?.events ?? []), [data]);
-  const agent = info.kind === "guest" ? oneLine(info.agent) : t("who.pahreba");
+  const agent = info.kind === "guest" ? oneLine(info.agent) : t("who.stayput");
   useEffect(() => {
     if (items && follow.current && ref.current) ref.current.scrollTop = ref.current.scrollHeight;
   }, [items]);
@@ -139,7 +139,7 @@ function Composer({ session }: { session: string }) {
       <textarea
         id={id}
         data-message
-        rows={3}
+        rows={2}
         value={text}
         aria-describedby={`${id}-hint`}
         onChange={(e) => write(e.target.value)}

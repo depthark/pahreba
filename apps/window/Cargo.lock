@@ -2257,50 +2257,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pahreba-contracts"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 2.0.28",
- "url",
-]
-
-[[package]]
-name = "pahreba-host"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "interprocess",
- "libc",
- "pahreba-contracts",
- "serde",
- "serde_json",
- "thiserror 2.0.28",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "pahreba-window"
-version = "0.1.0"
-dependencies = [
- "mac-notification-sys",
- "notify-rust",
- "objc2-foundation",
- "objc2-web-kit",
- "pahreba-contracts",
- "pahreba-host",
- "rfd",
- "serde_json",
- "sys-locale",
- "tauri",
- "tauri-build",
- "tauri-plugin-single-instance",
- "tauri-plugin-window-state",
- "tempfile",
-]
-
-[[package]]
 name = "pango"
 version = "0.22.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3041,6 +2997,50 @@ name = "static_vcruntime"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
+
+[[package]]
+name = "stayput-contracts"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.28",
+ "url",
+]
+
+[[package]]
+name = "stayput-host"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "interprocess",
+ "libc",
+ "serde",
+ "serde_json",
+ "stayput-contracts",
+ "thiserror 2.0.28",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "stayput-window"
+version = "0.1.0"
+dependencies = [
+ "mac-notification-sys",
+ "notify-rust",
+ "objc2-foundation",
+ "objc2-web-kit",
+ "rfd",
+ "serde_json",
+ "stayput-contracts",
+ "stayput-host",
+ "sys-locale",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-window-state",
+ "tempfile",
+]
 
 [[package]]
 name = "string_cache"

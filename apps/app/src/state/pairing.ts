@@ -1,6 +1,6 @@
 // A code works once and becomes a token of this device.
 
-export const TOKEN = "pahreba.token";
+export const TOKEN = "stayput.token";
 
 /** On the computer itself a token lives as long as the tab. A phone keeps it until it is removed. */
 const here = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);

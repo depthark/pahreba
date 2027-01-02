@@ -1,4 +1,4 @@
-import { expect, type Page, test as base } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
 
 /** Every test starts with the same sessions and fails on any error or blocked resource in the page. */
 export const test = base.extend<{ problems: string[] }>({

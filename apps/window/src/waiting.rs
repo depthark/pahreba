@@ -2,11 +2,11 @@
 
 use std::collections::BTreeSet;
 
-use pahreba_contracts::session::{SessionInfo, SessionState};
+use stayput_contracts::session::{SessionInfo, SessionState};
 
 const NAME_CHARS: usize = 60;
 
-/// Characters that hide or reorder what a person reads, as in `pahreba-cli`'s `safe`.
+/// Characters that hide or reorder what a person reads, as in `stayput-cli`'s `safe`.
 fn hidden(ch: char) -> bool {
     ch.is_control()
         || matches!(ch,

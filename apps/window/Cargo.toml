@@ -1,8 +1,8 @@
-# Its own workspace, so that building and testing Pahreba never needs the window's dependencies.
+# Its own workspace, so that building and testing Stayput never needs the window's dependencies.
 [workspace]
 
 [package]
-name = "pahreba-window"
+name = "stayput-window"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
@@ -10,8 +10,8 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]
-pahreba-contracts = { path = "../../crates/pahreba-contracts" }
-pahreba-host = { path = "../../crates/pahreba-host" }
+stayput-contracts = { path = "../../crates/stayput-contracts" }
+stayput-host = { path = "../../crates/stayput-host" }
 tauri = { version = "2.13", features = ["tray-icon", "image-png"] }
 tauri-plugin-single-instance = "2.5"
 tauri-plugin-window-state = "2.5"

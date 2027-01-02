@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const port = Number(process.env.PAHREBA_SITE_PORT ?? 4621);
+const port = Number(process.env.STAYPUT_SITE_PORT ?? 4621);
 const chrome = { ...devices["Desktop Chrome"], channel: "chrome", locale: "en-US" };
 const widths = { phone: 320, middle: 768, wide: 1280 };
 

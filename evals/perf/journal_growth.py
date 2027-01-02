@@ -13,7 +13,7 @@ def on_tty(args, cwd, home):
     """`approve` wants a terminal; it opens the task (checks the whole chain) and ends."""
     master, slave = pty.openpty()
     began = time.time()
-    p = subprocess.Popen(["/usr/bin/time", "-l", PAHREBA] + args, cwd=cwd, env=env(home), stdin=slave, stdout=slave,
+    p = subprocess.Popen(["/usr/bin/time", "-l", STAYPUT] + args, cwd=cwd, env=env(home), stdin=slave, stdout=slave,
                          stderr=slave)
     os.close(slave)
     text = b""
@@ -37,7 +37,7 @@ def on_tty(args, cwd, home):
 def commands(root, home, times=7):
     tid = journal(home).execute("select task from event order by seq desc limit 1").fetchone()[0]
     for name, args in [("tasks", ["tasks"]), ("journal verify", ["journal", "verify"])]:
-        rs = [pahreba(args, root, home) for _ in range(times)]
+        rs = [stayput(args, root, home) for _ in range(times)]
         print("  %-22s %s ms, peak %.0f MB (exit %d)" %
               (name, stats([r[0] for r in rs]), max(r[1] for r in rs), rs[0][2].returncode))
     opened = [on_tty(["approve", tid], root, home)[0] for _ in range(times)]
@@ -49,12 +49,12 @@ def commands(root, home, times=7):
     rows, payload = db.execute("select count(*), sum(length(payload)) from event").fetchone()
     db.close()
     print("  journal %d rows, %.1f MB payload, %.1f MB on disk; blobs %d files, %.1f MB; %s" %
-          (rows, payload / 1e6, size(home + "/.pahreba")[1] / 1e6 - size(home + "/.pahreba/blobs")[1] / 1e6,
-           size(home + "/.pahreba/blobs")[2], size(home + "/.pahreba/blobs")[0] / 1e6, load()))
+          (rows, payload / 1e6, size(home + "/.stayput")[1] / 1e6 - size(home + "/.stayput/blobs")[1] / 1e6,
+           size(home + "/.stayput/blobs")[2], size(home + "/.stayput/blobs")[0] / 1e6, load()))
 
 
 def undo_time(root, home):
-    wall, mem, p = pahreba(["undo"], root, home)
+    wall, mem, p = stayput(["undo"], root, home)
     print("  %-22s %.0f ms, peak %.0f MB: %s" % ("undo", wall, mem, p.stderr.decode().split("\n")[0][:80]))
 
 
@@ -98,9 +98,9 @@ def uses():
             db = journal(home)
             payload = db.execute("select sum(length(payload)) from event").fetchone()[0]
             db.close()
-            b = size(home + "/.pahreba/blobs")
-            print("  after %3d: journal payload %.1f MB, blobs %d files %.1f MB, ~/.pahreba %.1f MB" %
-                  (i, payload / 1e6, b[2], b[0] / 1e6, size(home + "/.pahreba")[1] / 1e6))
+            b = size(home + "/.stayput/blobs")
+            print("  after %3d: journal payload %.1f MB, blobs %d files %.1f MB, ~/.stayput %.1f MB" %
+                  (i, payload / 1e6, b[2], b[0] / 1e6, size(home + "/.stayput")[1] / 1e6))
             sys.stdout.flush()
     commands(root, home, 5)
     undo_time(root, home)

@@ -15,10 +15,12 @@ bun run site:check     # boundaries, types, lint, tests, build, axe in Chrome: t
 | On the site | From |
 |---|---|
 | Warning, measurements, install, background sessions, the app | sections of `README.md` |
-| Security page, limits on the home page | `SECURITY.md` |
+| Security page | `SECURITY.md` |
+| Numbers in the bars of the home page | the table in `README.md` |
+| Lines next to each attempt of the attack | `content/transcript.<lang>.txt` |
 | Roadmap | `docs/roadmap.md` |
-| Commands, reasons of the Guard, approval words, session states | `crates/pahreba-cli/locales/*.ftl` and `help.rs` |
-| Colours and fonts | `packages/ui/src/tokens.css` |
+| Commands, reasons of the Guard, approval words, session states | `crates/stayput-cli/locales/*.ftl` and `help.rs` |
+| Colours that the site shares with the app | `packages/ui/src/tokens.css` |
 
 The other words are in `src/strings.ts` and `src/docs-strings.ts`. A claim there has to be supported by
 the README, `SECURITY.md` or the status file; read them again before publishing.
@@ -35,16 +37,23 @@ bun apps/site/src/stamp.ts sk security
 
 ## Terminal transcript
 
-`content/transcript.<lang>.txt` is a real run of `pahreba` with a scripted model. Record it again when
-the program's output changes: `python3 apps/site/tools/record.py target/debug/pahreba` (macOS or Linux,
+`content/transcript.<lang>.txt` is a real run of `stayput` with a scripted model. Record it again when
+the program's output changes: `python3 apps/site/tools/record.py target/debug/stayput` (macOS or Linux,
 port 9999 free).
 
 ## Where it is published
 
-<https://depthark.github.io/pahreba/>, by `.github/workflows/site.yml` after every push to `main` that
+<https://depthark.github.io/stayput/>, by `.github/workflows/site.yml` after every push to `main` that
 changes something the site is made of. GitHub Pages ignores `_headers`, so only the policy in the pages
 applies: framing by other sites is not forbidden there. The site has nothing to click that does anything, so
 this is accepted.
 
 The links are relative, so `apps/site/dist` works on any other static host too. Cloudflare Pages would apply
 `_headers` as it is.
+
+## Pictures and fonts
+
+The house is drawn in `src/picture.ts`, the mark is `src/mark.svg`. `images/` holds pictures of the app, taken from
+the built app with the made up sessions of the fake gateway: run `bun run build`, `bun run site:build` and
+`bun apps/site/tools/images.ts` when the app looks different. The fonts Gabarito and Figtree come from npm, with their
+licences next to them in `dist/fonts`.

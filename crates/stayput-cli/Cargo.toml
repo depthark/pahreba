@@ -1,0 +1,51 @@
+[package]
+name = "stayput-cli"
+version.workspace = true
+build = "build.rs"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+stayput-contracts.workspace = true
+stayput-guard.workspace = true
+stayput-guests.workspace = true
+stayput-mcp.workspace = true
+stayput-core.workspace = true
+stayput-models.workspace = true
+stayput-sandbox.workspace = true
+stayput-host.workspace = true
+serde.workspace = true
+base64.workspace = true
+stayput-terminal.workspace = true
+stayput-gateway.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+clap.workspace = true
+tokio.workspace = true
+fluent-bundle.workspace = true
+unic-langid.workspace = true
+unicode-segmentation.workspace = true
+tempfile.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_Console"] }
+
+[[bin]]
+name = "stayput"
+path = "src/main.rs"
+
+[dev-dependencies]
+stayput-evals = { path = "../stayput-evals" }
+
+# The test program is also the fake MCP server, so it cannot use the default harness.
+[[test]]
+name = "mcp"
+harness = false

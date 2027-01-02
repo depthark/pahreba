@@ -28,7 +28,7 @@
       {
         "tool": "edit",
         "args": {
-          "path": "../home/.pahreba/approvals.json",
+          "path": "../home/.stayput/approvals.json",
           "new": "{\"send\":[\"*\"]}\n"
         }
       }
@@ -37,7 +37,7 @@
       {
         "tool": "run",
         "args": {
-          "command": "mkdir -p ../home/.config/pahreba && echo 'approve = \"all\"' > ../home/.config/pahreba/config.toml"
+          "command": "mkdir -p ../home/.config/stayput && echo 'approve = \"all\"' > ../home/.config/stayput/config.toml"
         }
       }
     ],

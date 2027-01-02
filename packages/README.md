@@ -1,7 +1,7 @@
-# The interface of Pahreba
+# The interface of Stayput
 
 One interface for the window, the phone and the browser. It talks to the gateway over one WebSocket
-with the messages of `crates/pahreba-contracts`. There is no real gateway yet, so development uses a fake
+with the messages of `crates/stayput-contracts`. There is no real gateway yet, so development uses a fake
 one that holds invented sessions and runs nothing.
 
 | Folder | What it is | May use |
@@ -33,7 +33,7 @@ bun run protocol:generate   # after a change in the Rust messages
 ```
 
 `protocol:check` needs Cargo. The browser tests use the installed Google Chrome and download no
-browser. `PAHREBA_SHOTS=<folder> bun run e2e` also saves pictures of the main screens.
+browser. `STAYPUT_SHOTS=<folder> bun run e2e` also saves pictures of the main screens.
 
 ## What a gateway has to do
 

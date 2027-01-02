@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const port = Number(process.env.PAHREBA_E2E_PORT ?? 4611);
+const port = Number(process.env.STAYPUT_E2E_PORT ?? 4611);
 const chrome = { ...devices["Desktop Chrome"], channel: "chrome", locale: "en-US", viewport: { width: 1280, height: 800 } };
 
 export default defineConfig({

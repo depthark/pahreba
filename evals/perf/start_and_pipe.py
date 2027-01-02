@@ -13,11 +13,11 @@ which = sys.argv[1:] or ["start", "pipe"]
 def start():
     root, home = folder("start"), folder("home")
     files(root, 20000, 100)
-    for title in ("empty ~/.pahreba", "used ~/.pahreba"):
+    for title in ("empty ~/.stayput", "used ~/.stayput"):
         ms = []
         for i in range(30):
             if title.startswith("empty"):
-                remove(home + "/.pahreba")
+                remove(home + "/.stayput")
             r = task([{"say": "Hi."}], root, home)
             ms.append((r["requests"][0] - r["start"]) * 1000)
         print("start -> first chat request, %s, 20,000 files: %s ms (30 runs); %s" % (title, stats(ms), load()))
@@ -25,12 +25,12 @@ def start():
 
 
 def pipe():
-    """Nobody reads. Does one Ctrl-C, a second one, SIGTERM or `pahreba stop` end it?"""
+    """Nobody reads. Does one Ctrl-C, a second one, SIGTERM or `stayput stop` end it?"""
     for stream_name in ("stdout", "stderr"):
         for how in ("SIGINT", "SIGTERM", "stop", "reader"):
             root, home = folder("pipe"), folder("home")
             port, close = stream(3000000, 100)
-            args = [PAHREBA, "--port", str(port), "go"]
+            args = [STAYPUT, "--port", str(port), "go"]
             if stream_name == "stderr":
                 args.insert(1, "--json")
             full = stream_name == "stdout"
@@ -48,7 +48,7 @@ def pipe():
             if how == "reader":
                 p.stdout.read()
             elif how == "stop":
-                said = pahreba(["stop"], root, home)[2]
+                said = stayput(["stop"], root, home)[2]
             else:
                 p.send_signal(getattr(signal, how))
             try:
@@ -72,7 +72,7 @@ def pipe():
             remove(root, home)
     root, home = folder("closed"), folder("home")
     port, close = stream(3000000, 100)
-    p = subprocess.run("%s --port %d go | head -c 100 >/dev/null; echo ${PIPESTATUS[0]}" % (PAHREBA, port), shell=True,
+    p = subprocess.run("%s --port %d go | head -c 100 >/dev/null; echo ${PIPESTATUS[0]}" % (STAYPUT, port), shell=True,
                        executable="/bin/bash", cwd=root, env=env(home), capture_output=True, text=True, timeout=120)
     print("closed pipe (| head -c 100): exit", p.stdout.strip(), p.stderr.strip()[-60:])
     close()

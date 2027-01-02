@@ -1,9 +1,10 @@
 // A fake gateway for development and tests. It holds no real work and runs nothing.
-import type { Answer, FromGateway, Query, Reply, Right, SessionEvent, SessionInfo, SessionState, ToGateway, ToSession } from "@pahreba/protocol";
-import { GATEWAY, PROTOCOL } from "@pahreba/protocol";
-import type { ServerWebSocket } from "bun";
+
 import { existsSync, statSync } from "node:fs";
 import { join, normalize } from "node:path";
+import type { Answer, FromGateway, Query, Reply, Right, SessionEvent, SessionInfo, SessionState, ToGateway, ToSession } from "@stayput/protocol";
+import { GATEWAY, PROTOCOL } from "@stayput/protocol";
+import type { ServerWebSocket } from "bun";
 import { diff, info, runQuestion, type Seed, seeds, sendQuestion, target } from "./seed.ts";
 
 export type FakeOptions = {
@@ -158,7 +159,7 @@ export function startFake(options: FakeOptions = {}) {
         : ({ kind: what.kind } as const);
     const text = what.kind === "terminal" ? null : what.text;
     const name = message.name ?? text?.slice(0, 40) ?? "Shell";
-    add({ info: info(id, name, kind, { folder: message.folder, branch: message.worktree ? `pahreba/${id}` : null }), events: [] });
+    add({ info: info(id, name, kind, { folder: message.folder, branch: message.worktree ? `stayput/${id}` : null }), events: [] });
     list();
     if (text) {
       emit(id, { type: "said", text });

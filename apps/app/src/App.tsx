@@ -1,5 +1,5 @@
-import { Client } from "@pahreba/client";
-import { Button, oneLine } from "@pahreba/ui";
+import { Client } from "@stayput/client";
+import { Button, oneLine } from "@stayput/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { type Language, languageNames, languages, translator } from "./i18n/index.ts";
 import { asked, sentence } from "./lib/describe.ts";
@@ -12,6 +12,7 @@ import { Announcer, useSaid } from "./views/Announcer.tsx";
 import { answeredHere, pendingKey, usePending } from "./views/Approvals.tsx";
 import { ContentView, title } from "./views/Content.tsx";
 import { Enter } from "./views/Enter.tsx";
+import { Mark } from "./views/Mark.tsx";
 import { type Action, Palette, ShortcutsDialog } from "./views/Palette.tsx";
 import { StopDialog } from "./views/Session.tsx";
 import { SessionList } from "./views/SessionList.tsx";
@@ -22,8 +23,8 @@ const gateway = () => `${location.protocol === "https:" ? "wss" : "ws"}://${loca
 
 export function App() {
   const [client] = useState(() => new Client({ url: gateway() }));
-  const [settings, setSettings] = useStored("pahreba.settings", readSettings);
-  const [layout, dispatch] = useReducer(reduce, null, () => restore(localStorage.getItem("pahreba.layout")));
+  const [settings, setSettings] = useStored("stayput.settings", readSettings);
+  const [layout, dispatch] = useReducer(reduce, null, () => restore(localStorage.getItem("stayput.layout")));
   const phone = useMedia("(max-width: 47.99rem)");
   // `null` is the list, which only the phone shows as a screen of its own.
   const [screen, setScreen] = useState<Content | null>(null);
@@ -46,7 +47,7 @@ export function App() {
     setScreenReaderTerminal: (on) => setSettings((old) => ({ ...old, screenReaderTerminal: on })),
   };
 
-  useLayoutEffect(() => localStorage.setItem("pahreba.layout", JSON.stringify(layout)), [layout]);
+  useLayoutEffect(() => localStorage.setItem("stayput.layout", JSON.stringify(layout)), [layout]);
   useEffect(() => {
     document.documentElement.lang = settings.language;
     if (settings.theme === "system") delete document.documentElement.dataset.theme;
@@ -319,7 +320,10 @@ function Shell({ layout, dispatch, screen, setScreen, settings, setSettings, ala
       ) : (
         <div className="desk">
           <header>
-            <h1>{t("app.name")}</h1>
+            <h1 className="brand">
+<Mark />
+{t("app.name")}
+</h1>
             {connection}
             <span className="spacer" />
             {nav}

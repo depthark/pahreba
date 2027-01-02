@@ -1,0 +1,33 @@
+[package]
+name = "stayput-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+stayput-contracts.workspace = true
+stayput-guard.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+rusqlite.workspace = true
+reflink-copy.workspace = true
+ignore.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# Safe calls for the number of hard links. `ignore` brings it anyway.
+winapi-util.workspace = true
+
+[dev-dependencies]
+rusqlite.workspace = true

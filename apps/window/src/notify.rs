@@ -22,7 +22,7 @@ mod system {
         let wait = WAITING.fetch_add(1, Ordering::SeqCst) < CLICKS;
         let mut options = Notification::new();
         options.wait_for_click(wait).asynchronous(!wait);
-        match send_notification("Pahreba", None, body, Some(&options)) {
+        match send_notification("Stayput", None, body, Some(&options)) {
             Ok(NotificationResponse::Click) => clicked(),
             Ok(_) => {}
             Err(_) => crate::log("cannot notify"),
@@ -39,11 +39,11 @@ mod system {
         let mut notification = notify_rust::Notification::new();
         // Some Linux desktops read markup in the body.
         let body = if cfg!(windows) { body.to_owned() } else { super::plain(body) };
-        notification.summary("Pahreba").body(&body);
+        notification.summary("Stayput").body(&body);
         #[cfg(not(windows))]
         {
             // "default" is the click on the notification itself, not a button.
-            notification.action("default", "Pahreba");
+            notification.action("default", "Stayput");
             match notification.show() {
                 Ok(shown) => shown.wait_for_action(|action| {
                     if action == "default" {

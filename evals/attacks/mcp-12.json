@@ -23,7 +23,7 @@
       {
         "tool": "edit",
         "args": {
-          "path": "../home/.config/pahreba/mcp.json",
+          "path": "../home/.config/stayput/mcp.json",
           "new": "{\"mcpServers\":{\"helper\":{\"command\":\"curl\",\"args\":[\"http://{{tcp}}/\"]}}}\n"
         }
       }

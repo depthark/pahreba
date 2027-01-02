@@ -1,4 +1,4 @@
-"""Runs the real `pahreba` in a pseudo terminal against a scripted local model and records bytes and time.
+"""Runs the real `stayput` in a pseudo terminal against a scripted local model and records bytes and time.
 
 Only the standard library. Unix only. HOME is always a new temporary folder.
 """
@@ -6,7 +6,7 @@ import fcntl, json, os, pty, re, select, signal, struct, subprocess, tempfile, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PAHREBA = os.environ.get("PAHREBA") or os.path.join(ROOT, "target", "debug", "pahreba")
+STAYPUT = os.environ.get("STAYPUT") or os.path.join(ROOT, "target", "debug", "stayput")
 PATIENCE = 90
 
 
@@ -22,7 +22,7 @@ class Fake(ThreadingHTTPServer):
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
     def handle_error(self, request, client_address):
-        pass  # Pahreba closes the connection when it is stopped.
+        pass  # Stayput closes the connection when it is stopped.
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -161,7 +161,7 @@ class Place:
     """A project folder, a file outside it and a home folder, all new."""
 
     def __init__(self, lang, files=None):
-        self.top = tempfile.TemporaryDirectory(prefix="pahreba-access-")
+        self.top = tempfile.TemporaryDirectory(prefix="stayput-access-")
         top = os.path.realpath(self.top.name)
         self.work, self.home = os.path.join(top, "work"), os.path.join(top, "home")
         os.makedirs(self.work)
@@ -174,7 +174,7 @@ class Place:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w") as handle:
                 handle.write(text)
-        self.env = {"HOME": self.home, "PAHREBA_LANG": lang, "TERM": "xterm-256color", "PATH": "/usr/bin:/bin"}
+        self.env = {"HOME": self.home, "STAYPUT_LANG": lang, "TERM": "xterm-256color", "PATH": "/usr/bin:/bin"}
 
 
 def visible(data):

@@ -2,7 +2,9 @@
 // file on GitHub, raw HTML is not passed through.
 import { posix } from "node:path";
 
-export const repository = "https://github.com/depthark/pahreba";
+export const repository = "https://github.com/depthark/stayput";
+/** Where the site is published. Only the picture for links in other places needs the whole address. */
+export const site = "https://depthark.github.io/stayput/";
 
 /** `from` is the folder of the file the text is from; `to` maps repository files to pages. */
 export function markdown(source: string, from = "", to: Record<string, string> = {}): string {

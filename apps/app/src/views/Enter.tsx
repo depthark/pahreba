@@ -1,6 +1,7 @@
-import { Button, Field } from "@pahreba/ui";
+import { Button, Field } from "@stayput/ui";
 import { useState } from "react";
 import { useApp } from "../state/context.ts";
+import { Mark } from "./Mark.tsx";
 
 type Props = { problem: string; wrongCode: boolean; onEnter: (code: string) => Promise<void> };
 
@@ -9,7 +10,10 @@ export function Enter({ problem, wrongCode, onEnter }: Props) {
   const [code, setCode] = useState("");
   return (
     <main className="enter">
-      <h1>{t("app.name")}</h1>
+      <h1 className="brand">
+<Mark />
+{t("app.name")}
+</h1>
       <h2>{t("enter.title")}</h2>
       <form
         onSubmit={(e) => {

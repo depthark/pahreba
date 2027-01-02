@@ -1,4 +1,4 @@
-//! The window of Pahreba: shows the app that `pahreba app` serves, and says when a session waits.
+//! The window of Stayput: shows the app that `stayput app` serves, and says when a session waits.
 //!
 //! The page shows foreign text, so it gets nothing of this program: no capability, no command.
 
@@ -15,18 +15,18 @@ mod watch;
 
 use std::io::Write;
 
-use pahreba_window::text::Lang;
+use stayput_window::text::Lang;
 use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 
 /// Lines for whoever started the program in a terminal. Never a link, a token or a session's text.
 fn log(line: &str) {
-    let _ = writeln!(std::io::stderr(), "pahreba-window: {line}");
+    let _ = writeln!(std::io::stderr(), "stayput-window: {line}");
 }
 
-/// The language of the system; `PAHREBA_LANG` wins, as in the `pahreba` program.
+/// The language of the system; `STAYPUT_LANG` wins, as in the `stayput` program.
 fn language() -> Lang {
-    let tag = std::env::var("PAHREBA_LANG").ok().or_else(sys_locale::get_locale);
+    let tag = std::env::var("STAYPUT_LANG").ok().or_else(sys_locale::get_locale);
     Lang::from_tag(&tag.unwrap_or_default())
 }
 
@@ -41,7 +41,7 @@ fn main() {
         // First, so that a second start does nothing but show the window that exists.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| shell::show(app)))
         .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(state).build())
-        .register_uri_scheme_protocol(pahreba_window::address::OWN_SCHEME, |context, request| {
+        .register_uri_scheme_protocol(stayput_window::address::OWN_SCHEME, |context, request| {
             shell::own_page(context.app_handle(), request.uri().path())
         })
         .setup(|app| {

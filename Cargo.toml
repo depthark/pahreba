@@ -10,16 +10,16 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [workspace.dependencies]
-pahreba-contracts = { path = "crates/pahreba-contracts" }
-pahreba-guard = { path = "crates/pahreba-guard" }
-pahreba-core = { path = "crates/pahreba-core" }
-pahreba-sandbox = { path = "crates/pahreba-sandbox" }
-pahreba-models = { path = "crates/pahreba-models" }
-pahreba-host = { path = "crates/pahreba-host" }
-pahreba-terminal = { path = "crates/pahreba-terminal" }
-pahreba-guests = { path = "crates/pahreba-guests" }
-pahreba-gateway = { path = "crates/pahreba-gateway" }
-pahreba-mcp = { path = "crates/pahreba-mcp" }
+stayput-contracts = { path = "crates/stayput-contracts" }
+stayput-guard = { path = "crates/stayput-guard" }
+stayput-core = { path = "crates/stayput-core" }
+stayput-sandbox = { path = "crates/stayput-sandbox" }
+stayput-models = { path = "crates/stayput-models" }
+stayput-host = { path = "crates/stayput-host" }
+stayput-terminal = { path = "crates/stayput-terminal" }
+stayput-guests = { path = "crates/stayput-guests" }
+stayput-gateway = { path = "crates/stayput-gateway" }
+stayput-mcp = { path = "crates/stayput-mcp" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

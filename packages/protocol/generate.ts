@@ -1,16 +1,17 @@
 // Writes src/generated from the Rust contracts. `--check` writes elsewhere and compares.
-import { $ } from "bun";
+
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { $ } from "bun";
 
 const root = resolve(import.meta.dir, "../..");
 const committed = join(import.meta.dir, "src/generated");
 const check = process.argv.includes("--check");
-const out = check ? mkdtempSync(join(tmpdir(), "pahreba-protocol-")) : committed;
+const out = check ? mkdtempSync(join(tmpdir(), "stayput-protocol-")) : committed;
 
 function version(file: string, name: string): string {
-  const source = readFileSync(join(root, "crates/pahreba-contracts/src", file), "utf8");
+  const source = readFileSync(join(root, "crates/stayput-contracts/src", file), "utf8");
   const found = new RegExp(`pub const ${name}: u32 = (\\d+);`).exec(source)?.[1];
   if (!found) throw new Error(`${name} not found in ${file}`);
   return found;
@@ -22,7 +23,7 @@ function read(folder: string): Map<string, string> {
 }
 
 rmSync(out, { recursive: true, force: true });
-await $`cargo test --quiet -p pahreba-contracts --features ts --test typescript`
+await $`cargo test --quiet -p stayput-contracts --features ts --test typescript`
   .cwd(root)
   .env({ ...process.env, TS_RS_EXPORT_DIR: out, TS_RS_LARGE_INT: "number" })
   .quiet();

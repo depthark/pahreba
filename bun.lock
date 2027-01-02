@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "pahreba-web",
+      "name": "stayput-web",
       "devDependencies": {
         "@axe-core/playwright": "4.14.1",
         "@biomejs/biome": "2.6.12",
@@ -13,12 +13,12 @@
       },
     },
     "apps/app": {
-      "name": "@pahreba/app",
+      "name": "@stayput/app",
       "version": "0.0.0",
       "dependencies": {
-        "@pahreba/client": "workspace:*",
-        "@pahreba/protocol": "workspace:*",
-        "@pahreba/ui": "workspace:*",
+        "@stayput/client": "workspace:*",
+        "@stayput/protocol": "workspace:*",
+        "@stayput/ui": "workspace:*",
         "@xterm/addon-fit": "0.11.0",
         "@xterm/addon-search": "0.16.0",
         "@xterm/xterm": "6.0.0",
@@ -35,29 +35,31 @@
       },
     },
     "apps/site": {
-      "name": "@pahreba/site",
+      "name": "@stayput/site",
       "version": "0.0.0",
       "dependencies": {
-        "@pahreba/ui": "workspace:*",
+        "@fontsource-variable/figtree": "6.0.1",
+        "@fontsource-variable/gabarito": "6.0.1",
+        "@stayput/ui": "workspace:*",
       },
     },
     "packages/client": {
-      "name": "@pahreba/client",
+      "name": "@stayput/client",
       "version": "0.0.0",
       "dependencies": {
-        "@pahreba/protocol": "workspace:*",
+        "@stayput/protocol": "workspace:*",
       },
     },
     "packages/protocol": {
-      "name": "@pahreba/protocol",
+      "name": "@stayput/protocol",
       "version": "0.0.0",
     },
     "packages/tools": {
-      "name": "@pahreba/tools",
+      "name": "@stayput/tools",
       "version": "0.0.0",
     },
     "packages/ui": {
-      "name": "@pahreba/ui",
+      "name": "@stayput/ui",
       "version": "0.0.0",
       "dependencies": {
         "react": "19.3.1",
@@ -93,6 +95,10 @@
     "@biomejs/cli-win32-arm64": ["@biomejs/cli-win32-arm64@2.6.12", "", { "os": "win32", "cpu": "arm64" }, "sha512-1vENcqyuHk6T7BhHofv5WwEjqJe4l2GFYEsSuWdLPqeliWMuS4/DLJ7tE759KlVukKcX9W1+u22Wngfr/7w5lQ=="],
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.12", "", { "os": "win32", "cpu": "x64" }, "sha512-qhKrlRlhBo0gnkcWEgewBMBnq9Czv79vZvywR6PtVPO72KLdLF5pjsL+tOSSxXeCtHCCjObsEg+RLjF3L33sNw=="],
+
+    "@fontsource-variable/figtree": ["@fontsource-variable/figtree@6.0.1", "", {}, "sha512-F85BdAajd8zdEcFGm+98Po8N64bls9ME7SfFD+YJzi983zN0Kzps5r8oiQTqpq5hmOHMVIet4wKMUwpPVtzUiw=="],
+
+    "@fontsource-variable/gabarito": ["@fontsource-variable/gabarito@6.0.1", "", {}, "sha512-BICBIMTAUBBizikKwTy1xgTFnP96Mqk+zgAoXbum4yQh3jdReq4G0aU/r0xJWCaLB0J7MhL71LyQxdL8VtZ1hA=="],
 
     "@jridgewell/gen-mapping": ["@jridgewell/gen-mapping@0.3.13", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.0", "@jridgewell/trace-mapping": "^0.3.24" } }, "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA=="],
 
@@ -141,6 +147,18 @@
     "@rolldown/binding-win32-x64-msvc": ["@rolldown/binding-win32-x64-msvc@1.6.0", "", { "os": "win32", "cpu": "x64" }, "sha512-LQWydeQypYkdXkFeOVqhzvqajAsiVGaUdwOSa4lojwYv17SNCpelIPhLeTiZt3suqe8SEk1toilbAw77g3pRAw=="],
 
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.1.2", "", {}, "sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA=="],
+
+    "@stayput/app": ["@stayput/app@workspace:apps/app"],
+
+    "@stayput/client": ["@stayput/client@workspace:packages/client"],
+
+    "@stayput/protocol": ["@stayput/protocol@workspace:packages/protocol"],
+
+    "@stayput/site": ["@stayput/site@workspace:apps/site"],
+
+    "@stayput/tools": ["@stayput/tools@workspace:packages/tools"],
+
+    "@stayput/ui": ["@stayput/ui@workspace:packages/ui"],
 
     "@tailwindcss/node": ["@tailwindcss/node@4.3.5", "", { "dependencies": { "@jridgewell/remapping": "^2.3.5", "enhanced-resolve": "^5.24.5", "jiti": "^2.7.0", "lightningcss": "1.33.0", "magic-string": "^1.1.0", "source-map-js": "^1.2.1", "tailwindcss": "4.3.5" } }, "sha512-yT53FzV4ke0cr/BguDxhWMpm5MJu1O2muzk+tKw6lKHjODAsYArBbWwFbJiaksfzFv1tpkO9QHGzmfs1hJT66g=="],
 
@@ -221,18 +239,6 @@
     "@typescript/typescript-win32-arm64": ["@typescript/typescript-win32-arm64@7.1.2", "", { "os": "win32", "cpu": "arm64" }, "sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA=="],
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.1.2", "", { "os": "win32", "cpu": "x64" }, "sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ=="],
-
-    "@pahreba/app": ["@pahreba/app@workspace:apps/app"],
-
-    "@pahreba/client": ["@pahreba/client@workspace:packages/client"],
-
-    "@pahreba/protocol": ["@pahreba/protocol@workspace:packages/protocol"],
-
-    "@pahreba/site": ["@pahreba/site@workspace:apps/site"],
-
-    "@pahreba/tools": ["@pahreba/tools@workspace:packages/tools"],
-
-    "@pahreba/ui": ["@pahreba/ui@workspace:packages/ui"],
 
     "@vitejs/plugin-react": ["@vitejs/plugin-react@6.4.0", "", { "dependencies": { "@rolldown/pluginutils": "^1.1.2" }, "peerDependencies": { "@rolldown/plugin-babel": "^0.1.7 || ^0.2.0 || ^0.3.0", "babel-plugin-react-compiler": "^1.0.0", "oxc-transform-react": ">=0.152.0 <0.165.0", "vite": "^8.0.0" }, "optionalPeers": ["@rolldown/plugin-babel", "babel-plugin-react-compiler", "oxc-transform-react"] }, "sha512-U2On1kEbvl6L9okr8m5FMTwYmw/FWRStnoiDDJ0LrQFX7MlwliwaauD8xlBwCRGc+GcqqNdymcKd0fdDpAnbfw=="],
 

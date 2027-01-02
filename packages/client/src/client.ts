@@ -1,5 +1,5 @@
-import type { FromGateway, FromSession, Query, Reply, Right, SessionEvent, SessionInfo, Start, ToGateway, ToSession } from "@pahreba/protocol";
-import { GATEWAY } from "@pahreba/protocol";
+import type { FromGateway, FromSession, Query, Reply, Right, SessionEvent, SessionInfo, Start, ToGateway, ToSession } from "@stayput/protocol";
+import { GATEWAY } from "@stayput/protocol";
 import { parse } from "./parse.ts";
 import { apply, dropStaleAsks, emptySession, type SessionData, welcomed } from "./store.ts";
 import { fromBase64, TerminalFeed } from "./terminal.ts";

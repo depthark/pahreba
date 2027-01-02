@@ -1,5 +1,5 @@
-import type { Effect, Failure, Notice, Question } from "@pahreba/protocol";
-import { oneLine } from "@pahreba/ui";
+import type { Effect, Failure, Notice, Question } from "@stayput/protocol";
+import { oneLine } from "@stayput/ui";
 import type { Key, Translate } from "../i18n/index.ts";
 
 /** What the effect touches, as written by the Guard. Foreign bytes are made visible. */

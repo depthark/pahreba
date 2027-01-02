@@ -1,5 +1,5 @@
-import type { Start } from "@pahreba/protocol";
-import { Button, Field, oneLine, visible } from "@pahreba/ui";
+import type { Start } from "@stayput/protocol";
+import { Button, Field, oneLine, visible } from "@stayput/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useApp, useSnapshot } from "../state/context.ts";

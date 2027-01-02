@@ -66,5 +66,5 @@ jobs:
           cd packages
           cat ./*.sha256 > SHA256SUMS && rm ./*.sha256
           sha256sum --check SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Pahreba ${GITHUB_REF_NAME#v}" \
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Stayput ${GITHUB_REF_NAME#v}" \
             --notes "Draft. Write what changed before publishing." ./*

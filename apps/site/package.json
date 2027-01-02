@@ -1,1 +1,14 @@
-{ "name": "@pahreba/site", "version": "0.0.0", "private": true, "type": "module", "scripts": { "build": "bun src/build.ts" }, "dependencies": { "@pahreba/ui": "workspace:*" } }
+{
+  "name": "@stayput/site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun src/build.ts"
+  },
+  "dependencies": {
+    "@stayput/ui": "workspace:*",
+    "@fontsource-variable/figtree": "6.0.1",
+    "@fontsource-variable/gabarito": "6.0.1"
+  }
+}

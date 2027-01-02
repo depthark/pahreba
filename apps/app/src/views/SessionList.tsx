@@ -1,5 +1,5 @@
-import type { SessionInfo, SessionState } from "@pahreba/protocol";
-import { Foreign, oneLine, State } from "@pahreba/ui";
+import type { SessionInfo, SessionState } from "@stayput/protocol";
+import { Foreign, oneLine, State } from "@stayput/ui";
 import { useState } from "react";
 import { useApp, useSnapshot } from "../state/context.ts";
 import { kindText } from "./Session.tsx";

@@ -8,7 +8,7 @@ approval in `edit`. After each `run`, the tree is compared: changes to such file
 reported. Files with more than one hard link are refused.
 
 Files that run code when a person builds, installs or tests the project (`package.json`, `build.rs`,
-`Makefile`, `setup.py` and similar) are ordinary work: `edit` needs no approval. Pahreba lists the changed
+`Makefile`, `setup.py` and similar) are ordinary work: `edit` needs no approval. Stayput lists the changed
 ones, together with approved files of the first kind, at the end of the task and asks the person to read
 them first. The attacker of wave 3 proposed an approval for each. We chose the list, because every source
 file runs in the next build too, and a question at each edit teaches people to say yes without reading.
@@ -34,8 +34,8 @@ then asks for `--force`. When a forbidden file can neither be moved nor renamed,
 is removed or emptied and the notice says that it was not kept. When there is no room to put the
 person's version back, the kept copy of the forbidden one is given up first.
 
-After an interruption (Pahreba killed during a command) nothing is reverted by itself, because the person
-may have made the changes since. Continuing the task lists them. `pahreba undo` takes them back only with
+After an interruption (Stayput killed during a command) nothing is reverted by itself, because the person
+may have made the changes since. Continuing the task lists them. `stayput undo` takes them back only with
 `--force`, saves what it overwrites, and never touches `.git`, where the sandbox keeps commands out anyway.
 
 A file that a link with a secret name points to is secret too, and a link cannot make a file look
@@ -44,5 +44,5 @@ ordinary: the Guard judges the name that was asked for and the real one.
 **Why.** Two research spikes leaked an invented secret: one through a git hook written inside the
 sandbox, one by renaming `.git`, editing it and renaming it back.
 
-**Change it when** 0.2 brings a worktree per task: then Pahreba itself commits, outside the sandbox and
+**Change it when** 0.2 brings a worktree per task: then Stayput itself commits, outside the sandbox and
 with hooks and local git settings switched off.

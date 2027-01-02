@@ -1,4 +1,4 @@
-# Pahreba in scripts
+# Stayput in scripts
 
 This page is for macOS and Linux shells. A test runs every example on it against a scripted model.
 
@@ -7,12 +7,12 @@ This page is for macOS and Linux shells. A test runs every example on it against
 `--wait` prints the answer on standard output. Everything else goes to standard error.
 
 ```sh
-pahreba start "summarize notes.md" --name notes --wait > answer.txt
+stayput start "summarize notes.md" --name notes --wait > answer.txt
 cat answer.txt
-pahreba say notes "make it shorter" --wait
+stayput say notes "make it shorter" --wait
 ```
 
-The session stays in the list and `pahreba say` wakes it up again. A name that is taken gets a number,
+The session stays in the list and `stayput say` wakes it up again. A name that is taken gets a number,
 for example `notes 2`. The first line on standard error says the name.
 
 Several scripts may wait in one session at the same time, also with the same words: each gets the answer to
@@ -24,22 +24,22 @@ its own message.
 |---|---|
 | 0 | Done |
 | 1 | Error |
-| 2 | A person has to decide. The session waits: `pahreba attach NAME` |
+| 2 | A person has to decide. The session waits: `stayput attach NAME` |
 | 3 | Done, but the person refused one action |
 | 64 | The command line is wrong |
 | 130 | Stopped with Ctrl-C |
 
 ```sh
 code=0
-pahreba say notes "check it once more" --wait || code=$?
-echo "pahreba ended with $code"
+stayput say notes "check it once more" --wait || code=$?
+echo "stayput ended with $code"
 ```
 
 ## A script cannot approve anything
 
 `--wait` never asks a question and reads nothing from standard input. Piping `yes` into it does
 nothing. When a task needs a decision, the command ends with code 2 and the question stays open until a
-person answers it at a terminal with `pahreba attach NAME`. No option changes this.
+person answers it at a terminal with `stayput attach NAME`. No option changes this.
 
 ## JSON lines
 
@@ -47,7 +47,7 @@ With `--json` each line of standard output is one object. The first names the se
 same form as in a task without a session: `v`, `seq`, `task`, `type` and the fields of that type.
 
 ```sh
-pahreba start "count the files" --name count --wait --json
+stayput start "count the files" --name count --wait --json
 ```
 
 ```json
@@ -63,9 +63,9 @@ One folder holds one working task at a time. With `--worktree` each task gets it
 own folder next to the project, so they can run side by side.
 
 ```sh
-pahreba start "fix the tests" --name tests --worktree --wait > tests.txt &
+stayput start "fix the tests" --name tests --worktree --wait > tests.txt &
 first=$!
-pahreba start "update the docs" --name docs --worktree --wait > docs.txt &
+stayput start "update the docs" --name docs --worktree --wait > docs.txt &
 second=$!
 wait "$first"
 wait "$second"
@@ -75,17 +75,17 @@ cat tests.txt docs.txt
 ## History
 
 ```sh
-pahreba sessions --json
-pahreba search "notes"
-pahreba search "shorter" --name notes
-pahreba export notes > notes.md
-pahreba export notes --json > notes.jsonl
-pahreba branch notes --back 1 --name notes-again
-pahreba end notes-again --remove
+stayput sessions --json
+stayput search "notes"
+stayput search "shorter" --name notes
+stayput export notes > notes.md
+stayput export notes --json > notes.jsonl
+stayput branch notes --back 1 --name notes-again
+stayput end notes-again --remove
 ```
 
-`pahreba search` looks at what was said and done, in sessions that run and in those that are over. It does
+`stayput search` looks at what was said and done, in sessions that run and in those that are over. It does
 not mind capitals or accents and shows at most 50 lines. It starts nothing.
 
-`pahreba branch` copies a conversation of Pahreba's own agent into a new session, without your last
-messages when you give `--back`. Files are not taken back. `pahreba undo` works by folder as before.
+`stayput branch` copies a conversation of Stayput's own agent into a new session, without your last
+messages when you give `--back`. Files are not taken back. `stayput undo` works by folder as before.

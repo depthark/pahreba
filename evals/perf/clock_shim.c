@@ -1,10 +1,10 @@
-/* Moves the wall clock of one program by PAHREBA_CLOCK_SHIFT seconds (macOS, DYLD_INSERT_LIBRARIES).
+/* Moves the wall clock of one program by STAYPUT_CLOCK_SHIFT seconds (macOS, DYLD_INSERT_LIBRARIES).
    Monotonic clocks stay as they are, like after a correction by NTP or by hand. */
 #include <stdlib.h>
 #include <sys/time.h>
 #include <time.h>
 
-static long shift(void) { const char *s = getenv("PAHREBA_CLOCK_SHIFT"); return s ? atol(s) : 0; }
+static long shift(void) { const char *s = getenv("STAYPUT_CLOCK_SHIFT"); return s ? atol(s) : 0; }
 
 static int my_clock_gettime(clockid_t id, struct timespec *t) {
     int r = clock_gettime(id, t);

@@ -1,6 +1,6 @@
 //! The menu of the program and of the tray icon: Open, New session, sessions that wait, Quit.
 
-use pahreba_window::{
+use stayput_window::{
     text::{Texts, texts},
     waiting::Waiter,
 };
@@ -61,7 +61,7 @@ fn bar(app: &AppHandle, t: &Texts, list: &[Waiter]) -> tauri::Result<Menu<tauri:
         sessions.pop();
         let first = Submenu::with_items(
             app,
-            "Pahreba",
+            "Stayput",
             true,
             &[
                 &PredefinedMenuItem::about(app, Some(t.about), None)?,
@@ -122,7 +122,7 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
     // A missing tray, as on some Linux desktops, is not a reason not to start.
     let built = TrayIconBuilder::with_id(TRAY)
         .icon_templated(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
-        .tooltip("Pahreba")
+        .tooltip("Stayput")
         .menu(&tray)
         .build(app);
     if built.is_err() {

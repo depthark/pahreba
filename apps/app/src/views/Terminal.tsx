@@ -1,5 +1,5 @@
-import { toBase64 } from "@pahreba/client";
-import { Button, visible } from "@pahreba/ui";
+import { toBase64 } from "@stayput/client";
+import { Button, visible } from "@stayput/ui";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import { type ITheme, Terminal } from "@xterm/xterm";

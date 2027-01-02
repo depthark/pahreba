@@ -3,7 +3,7 @@
 use tauri::Url;
 
 /// Scheme of our own page, used while starting and when something is missing.
-pub const OWN_SCHEME: &str = "pahreba-page";
+pub const OWN_SCHEME: &str = "stayput-page";
 const MAX_LINK: usize = 2000;
 const SHOWN: usize = 300;
 
@@ -18,7 +18,7 @@ pub enum Decision {
 /// Our own page. Windows shows a custom scheme as `http://<scheme>.localhost`.
 #[must_use]
 pub fn is_own_page(url: &Url) -> bool {
-    let windows = cfg!(windows) && url.scheme() == "http" && url.host_str() == Some("pahreba-page.localhost");
+    let windows = cfg!(windows) && url.scheme() == "http" && url.host_str() == Some("stayput-page.localhost");
     windows || (url.scheme() == OWN_SCHEME && url.host_str() == Some("localhost"))
 }
 
@@ -26,7 +26,7 @@ fn plain(url: &Url) -> bool {
     url.username().is_empty() && url.password().is_none()
 }
 
-/// The link that `pahreba app` prints: the gateway on this computer with a one-time code.
+/// The link that `stayput app` prints: the gateway on this computer with a one-time code.
 #[must_use]
 pub fn gateway_link(text: &str) -> Option<Url> {
     let url = Url::parse(text).ok()?;
@@ -80,7 +80,7 @@ mod tests {
 
     #[test]
     fn only_the_gateway_and_our_page_load() {
-        for url in ["http://127.0.0.1:4600/", "http://127.0.0.1:4600/#pair=x", "pahreba-page://localhost/starting"] {
+        for url in ["http://127.0.0.1:4600/", "http://127.0.0.1:4600/#pair=x", "stayput-page://localhost/starting"] {
             assert_eq!(decided(url), Decision::Load, "{url}");
         }
     }
@@ -108,7 +108,7 @@ mod tests {
             "about:blank",
             "tauri://localhost/",
             "ipc://localhost/x",
-            "pahreba-page://elsewhere/",
+            "stayput-page://elsewhere/",
             "mailto:a@b.c",
             "ssh://host",
             "blob:http://127.0.0.1:4600/1",

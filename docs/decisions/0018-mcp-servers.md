@@ -1,6 +1,6 @@
 # 0018 MCP servers are guests, and every call is a send
 
-**Decision.** Pahreba uses only MCP servers that the person added (`pahreba mcp add`), kept in `~/.pahreba/mcp.json`.
+**Decision.** Stayput uses only MCP servers that the person added (`stayput mcp add`), kept in `~/.stayput/mcp.json`.
 A project's `.mcp.json` is not read. A server runs only for a task that names it (`--mcp NAME`).
 
 - It starts through `StartGuest` with the agent `mcp:NAME`: the person is asked once per session, and the
@@ -21,8 +21,8 @@ is decided by the sandbox and the person, not by what it says about itself.
 from the first step: commands get no network and new web addresses need approval. A model without grade A may
 not call these tools at all, as for everything that cannot be undone.
 
-**Keys (added on 2027-01-01).** `pahreba mcp add NAME --key VARIABLE` keeps only the name of the variable in
-`mcp.json`. `pahreba mcp key NAME` asks for the key without showing it and puts it into the key store of the
+**Keys (added on 2027-01-01).** `stayput mcp add NAME --key VARIABLE` keeps only the name of the variable in
+`mcp.json`. `stayput mcp key NAME` asks for the key without showing it and puts it into the key store of the
 system, as decision 0011 says for cloud models.
 
 - The question before the start names every key the server gets. A missing key ends the task before any question.

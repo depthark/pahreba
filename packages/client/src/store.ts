@@ -1,5 +1,5 @@
-import type { FromSession, Question, Refusal, SessionEvent, SessionInfo } from "@pahreba/protocol";
-import { PROTOCOL } from "@pahreba/protocol";
+import type { FromSession, Question, Refusal, SessionEvent, SessionInfo } from "@stayput/protocol";
+import { PROTOCOL } from "@stayput/protocol";
 
 export type Stored = { seq: number; at_ms: number; event: SessionEvent };
 

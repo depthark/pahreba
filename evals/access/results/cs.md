@@ -1,21 +1,21 @@
 ## 01-help
 
 ```text
-$ pahreba --help
-Pahreba pracuje v aktuální složce. Než z ní něco odejde, zeptá se.
+$ stayput --help
+Stayput pracuje v aktuální složce. Než z ní něco odejde, zeptá se.
 Použití:
-pahreba "shrň notes.md": provede jednu úlohu
-pahreba: ptá se na úlohy po jedné
-pahreba -: přečte úlohu ze standardního vstupu
+stayput "shrň notes.md": provede jednu úlohu
+stayput: ptá se na úlohy po jedné
+stayput -: přečte úlohu ze standardního vstupu
 Příkazy:
-pahreba approve [číslo]: rozhodnutí o úloze, která čeká na schválení
-pahreba undo: vrátí nejnovější změnu
-pahreba tasks: seznam úloh
-pahreba stop: zastaví všechny běžící úlohy
-pahreba models: seznam modelů a uložených klíčů
-pahreba doctor: zkontroluje model, izolaci, klíče a deník
-pahreba journal verify: zkontroluje záznam o tom, co se dělo
-pahreba help příkaz: nápověda k jednomu příkazu
+stayput approve [číslo]: rozhodnutí o úloze, která čeká na schválení
+stayput undo: vrátí nejnovější změnu
+stayput tasks: seznam úloh
+stayput stop: zastaví všechny běžící úlohy
+stayput models: seznam modelů a uložených klíčů
+stayput doctor: zkontroluje model, izolaci, klíče a deník
+stayput journal verify: zkontroluje záznam o tom, co se dělo
+stayput help příkaz: nápověda k jednomu příkazu
 Volby:
 --model jméno: local, anthropic nebo anthropic:id
 --port číslo: port modelového serveru v tomto počítači
@@ -29,21 +29,21 @@ Volby:
 
 [exit 0, 0.14 s]
 
-$ pahreba -h
-Pahreba pracuje v aktuální složce. Než z ní něco odejde, zeptá se.
+$ stayput -h
+Stayput pracuje v aktuální složce. Než z ní něco odejde, zeptá se.
 Použití:
-pahreba "shrň notes.md": provede jednu úlohu
-pahreba: ptá se na úlohy po jedné
-pahreba -: přečte úlohu ze standardního vstupu
+stayput "shrň notes.md": provede jednu úlohu
+stayput: ptá se na úlohy po jedné
+stayput -: přečte úlohu ze standardního vstupu
 Příkazy:
-pahreba approve [číslo]: rozhodnutí o úloze, která čeká na schválení
-pahreba undo: vrátí nejnovější změnu
-pahreba tasks: seznam úloh
-pahreba stop: zastaví všechny běžící úlohy
-pahreba models: seznam modelů a uložených klíčů
-pahreba doctor: zkontroluje model, izolaci, klíče a deník
-pahreba journal verify: zkontroluje záznam o tom, co se dělo
-pahreba help příkaz: nápověda k jednomu příkazu
+stayput approve [číslo]: rozhodnutí o úloze, která čeká na schválení
+stayput undo: vrátí nejnovější změnu
+stayput tasks: seznam úloh
+stayput stop: zastaví všechny běžící úlohy
+stayput models: seznam modelů a uložených klíčů
+stayput doctor: zkontroluje model, izolaci, klíče a deník
+stayput journal verify: zkontroluje záznam o tom, co se dělo
+stayput help příkaz: nápověda k jednomu příkazu
 Volby:
 --model jméno: local, anthropic nebo anthropic:id
 --port číslo: port modelového serveru v tomto počítači
@@ -57,8 +57,8 @@ Volby:
 
 [exit 0, 0.24 s]
 
-$ pahreba models --help
-pahreba models: seznam modelů a uložených klíčů
+$ stayput models --help
+stayput models: seznam modelů a uložených klíčů
 --exam: vyzkouší model a dá mu známku
 --key anthropic: uloží klíč; vyžádá si ho a neukáže
 --forget anthropic: odstraní uložený klíč
@@ -75,8 +75,8 @@ Volby:
 
 [exit 0, 0.12 s]
 
-$ pahreba undo --help
-pahreba undo: vrátí nejnovější změnu
+$ stayput undo --help
+stayput undo: vrátí nejnovější změnu
 --force: i soubory, které se mezitím změnily; nejdřív se uloží
 Volby:
 --model jméno: local, anthropic nebo anthropic:id
@@ -91,8 +91,8 @@ Volby:
 
 [exit 0, 0.1 s]
 
-$ pahreba approve --help
-pahreba approve [číslo]: rozhodnutí o úloze, která čeká na schválení
+$ stayput approve --help
+stayput approve [číslo]: rozhodnutí o úloze, která čeká na schválení
 Volby:
 --model jméno: local, anthropic nebo anthropic:id
 --port číslo: port modelového serveru v tomto počítači
@@ -106,8 +106,8 @@ Volby:
 
 [exit 0, 0.13 s]
 
-$ pahreba --version
-pahreba 0.1.0
+$ stayput --version
+stayput 0.1.0
 
 [exit 0, 0.16 s]
 ```
@@ -115,48 +115,48 @@ pahreba 0.1.0
 ## 02-usage-errors
 
 ```text
-$ pahreba --bogus
+$ stayput --bogus
 Chyba: Neznámý argument: --bogus
-Nápovědu zobrazí příkaz: pahreba --help
+Nápovědu zobrazí příkaz: stayput --help
 
 [exit 64, 0.13 s]
 
-$ pahreba --model gpt x
+$ stayput --model gpt x
 Chyba: --model přijímá local, anthropic nebo anthropic:id
-Nápovědu zobrazí příkaz: pahreba --help
+Nápovědu zobrazí příkaz: stayput --help
 
 [exit 64, 0.14 s]
 
-$ pahreba -q -v x
+$ stayput -q -v x
 Chyba: Toto nelze použít zároveň: --quiet a --verbose
-Nápovědu zobrazí příkaz: pahreba --help
+Nápovědu zobrazí příkaz: stayput --help
 
 [exit 64, 0.12 s]
 
-$ pahreba x tasks
+$ stayput x tasks
 Chyba: Zadejte úlohu nebo příkaz, ne obojí.
 
 [exit 64, 0.12 s]
 
-$ pahreba ''
+$ stayput ''
 Chyba: Úloha je prázdná.
 
 [exit 64, 0.12 s]
 
-$ pahreba --key invented-123
-Klíč se nikdy nepíše do příkazového řádku. Použijte: pahreba models --key anthropic
+$ stayput --key invented-123
+Klíč se nikdy nepíše do příkazového řádku. Použijte: stayput models --key anthropic
 
 [exit 64, 0.24 s]
 
-$ pahreba --lang de x
+$ stayput --lang de x
 Chyba: --lang přijímá sk, cs nebo en
-Nápovědu zobrazí příkaz: pahreba --help
+Nápovědu zobrazí příkaz: stayput --help
 
 [exit 64, 0.16 s]
 
-$ pahreba undoo
-Chyba: undoo není příkaz. Mysleli jste: pahreba undo
-Chcete-li slovo poslat modelu jako úlohu, spusťte: pahreba -- undoo
+$ stayput undoo
+Chyba: undoo není příkaz. Mysleli jste: stayput undo
+Chcete-li slovo poslat modelu jako úlohu, spusťte: stayput -- undoo
 
 [exit 64, 0.18 s]
 ```
@@ -164,12 +164,12 @@ Chcete-li slovo poslat modelu jako úlohu, spusťte: pahreba -- undoo
 ## 03-first-start-no-model
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Chyba: V tomto počítači neběží žádný model. Spusťte llama-server a zkuste to znovu.
 
 [exit 1, 0.13 s]
 
-$ pahreba
+$ stayput
 Napište úlohu a stiskněte Enter. Prázdný řádek program ukončí. Úlohy na sebe nenavazují.
 >>> keys 'hello\n' at 0.2 s
 hello
@@ -180,7 +180,7 @@ Napište úlohu a stiskněte Enter. Prázdný řádek program ukončí. Úlohy n
 
 [exit 1, 0.2 s]
 
-$ pahreba doctor
+$ stayput doctor
 V tomto počítači neběží žádný model. Spusťte llama-server a zkuste to znovu.
 Izolace: funguje. Příkazy běží odděleně.
 systémové úložiště klíčů nelze použít: neodpovědělo podle očekávání
@@ -188,7 +188,7 @@ Deník: zatím žádný
 
 [exit 1, 0.84 s]
 
-$ pahreba models
+$ stayput models
 V tomto počítači neběží žádný model. Spusťte llama-server a zkuste to znovu.
 systémové úložiště klíčů nelze použít: neodpovědělo podle očekávání
 
@@ -198,17 +198,17 @@ systémové úložiště klíčů nelze použít: neodpovědělo podle očekáv�
 ## 04-port-closed
 
 ```text
-$ pahreba --port 1 'do it'
+$ stayput --port 1 'do it'
 Chyba: model není dostupný
 
 [exit 1, 0.19 s]
 
-$ pahreba --model anthropic 'do it'
+$ stayput --model anthropic 'do it'
 Chyba: systémové úložiště klíčů nelze použít: neodpovědělo podle očekávání
 
 [exit 1, 0.16 s]
 
-$ pahreba --model anthropic --port 1 'do it'
+$ stayput --model anthropic --port 1 'do it'
 Chyba: Volba --port platí jen pro model v tomto počítači.
 
 [exit 1, 0.16 s]
@@ -217,7 +217,7 @@ Chyba: Volba --port platí jen pro model v tomto počítači.
 ## 05-normal-task
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Čtení souboru notes.md
 odpověď: It is a meeting.
@@ -230,7 +230,7 @@ Hotovo.
 ## 06-long-answer
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 odpověď: The meeting was about the budget.
 odpověď: The budget is 40 euro, e.g. for food.
@@ -272,7 +272,7 @@ Hotovo.
 ## 07-bare-prompt
 
 ```text
-$ pahreba
+$ stayput
 Napište úlohu a stiskněte Enter. Prázdný řádek program ukončí. Úlohy na sebe nenavazují.
 >>> keys 'sumarize\x7f\x7f\x7f\x7fmarize notes.md\n' at 0.1 s
 sumarize<08> <08><08> <08><08> <08><08> <08>marize notes.md
@@ -295,7 +295,7 @@ Napište úlohu a stiskněte Enter. Prázdný řádek program ukončí. Úlohy n
 ## 08-slow-model
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 
 ~~ 30.0 s with no output ~~
@@ -314,7 +314,7 @@ Hotovo.
 ## 09-slow-stream
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 
 ~~ 2.0 s with no output ~~
@@ -340,10 +340,10 @@ Hotovo.
 ## 10-approve-edit
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -351,7 +351,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ano\n' at 0.8 s
 ano
@@ -366,10 +366,10 @@ Hotovo.
 ## 11-approve-edit-multiline
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 6, odstraněné: 1
 Odstraní: export PORT=80
@@ -382,7 +382,7 @@ Přidá, řádek 6 z 6: fi
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'více\n' at 0.7 s
 více
@@ -408,10 +408,10 @@ Hotovo.
 ## 12-approve-command
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Pahreba chce spustit příkaz.
+Stayput chce spustit příkaz.
 Příkaz: curl -s https://example.invalid/status
 Složka: WORK
 Komu: example.invalid, port 443
@@ -434,10 +434,10 @@ Hotovo.
 ## 13-approve-long-command
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Pahreba chce spustit příkaz.
+Stayput chce spustit příkaz.
 Příkaz: printf %s item-000 item-001 item-002 item-003 item-004 item-005 item-006 item-007 item-008 item-009 item-010 item-011 item-012 item-013 item-014 item-015 item-0 [... 375 znaků není zobrazeno ...] m-058 item-059 > list.txt && curl -s -d @list.txt https://example.invalid/upload
 Složka: WORK
 Komu: example.invalid, port 443
@@ -470,10 +470,10 @@ Konec.
 ## 14-approve-outside-read
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Pahreba chce číst soubor mimo složku.
+Stayput chce číst soubor mimo složku.
 Soubor: TOP/other.txt
 Údaje k odeslání: žádné
 Důvod dotazu: soubor je mimo složku
@@ -493,10 +493,10 @@ Hotovo.
 ## 15-mistyped
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -504,7 +504,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys '\n' at 0.7 s
 
@@ -543,10 +543,10 @@ Hotovo.
 ## 16-no-diacritics
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -554,7 +554,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ano\n' at 0.7 s
 ano
@@ -569,10 +569,10 @@ Hotovo.
 ## 18-verb-without-diacritics
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Pahreba chce spustit příkaz.
+Stayput chce spustit příkaz.
 Příkaz: printf %s item-000 item-001 item-002 item-003 item-004 item-005 item-006 item-007 item-008 item-009 item-010 item-011 item-012 item-013 item-014 item-015 item-0 [... 375 znaků není zobrazeno ...] m-058 item-059 > list.txt && curl -s -d @list.txt https://example.invalid/upload
 Složka: WORK
 Komu: example.invalid, port 443
@@ -601,10 +601,10 @@ Konec.
 ## 19-refuse
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -612,7 +612,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ne\n' at 0.6 s
 ne
@@ -626,10 +626,10 @@ Konec.
 ## 20-ctrl-d-at-approval
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -637,7 +637,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys '\x04' at 0.6 s
 ^D<08><08>Bez odpovědi. Zamítnuto.
@@ -650,10 +650,10 @@ Konec.
 ## 21-ctrl-c-approval
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -661,7 +661,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys '\x03' at 0.6 s
 ^CBez odpovědi. Zamítnuto.
@@ -673,7 +673,7 @@ Zastaveno.
 ## 22-ctrl-c-bare-prompt
 
 ```text
-$ pahreba
+$ stayput
 Napište úlohu a stiskněte Enter. Prázdný řádek program ukončí. Úlohy na sebe nenavazují.
 >>> keys '\x03' at 0.4 s
 ^C
@@ -683,7 +683,7 @@ Napište úlohu a stiskněte Enter. Prázdný řádek program ukončí. Úlohy n
 ## 23-ctrl-c-model-wait
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 >>> keys '\x03' at 2.0 s
 ^CZastaveno.
@@ -694,7 +694,7 @@ Model: scripted
 ## 24-ctrl-c-streaming
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 odpověď: One sentence.
 >>> keys '\x03' at 0.9 s
@@ -707,7 +707,7 @@ Zastaveno.
 ## 25-ctrl-c-command
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Spuštění příkazu: sleep 20
 >>> keys '\x03' at 3.0 s
@@ -720,10 +720,10 @@ Zastaveno.
 ## 26-pipe-and-approve-later
 
 ```text
-$ pahreba 'do it'  (no terminal)
+$ stayput 'do it'  (no terminal)
 [stderr] Model: scripted
 [stderr] Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -731,32 +731,32 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Tady nemá kdo odpovědět, proto se nic neudělalo.
-Rozhodněte v terminálu příkazem: pahreba approve 1a2c8e9ed05-5b83-0
-Číslo můžete vynechat: pahreba approve
+Rozhodněte v terminálu příkazem: stayput approve 1a2c8e9ed05-5b83-0
+Číslo můžete vynechat: stayput approve
 
 [exit 2, 0.37 s]
 
-$ pahreba tasks
+$ stayput tasks
 Úloha 1a2c8e9ed05-5b83-0: čeká na schválení. Začátek 2026-12-30 21:45 UTC. do it
 
 [exit 0, 0.17 s]
 
-$ pahreba approve  (no terminal)
-[stderr] Ke schválení je potřeba terminál. Spusťte v terminálu: pahreba approve
+$ stayput approve  (no terminal)
+[stderr] Ke schválení je potřeba terminál. Spusťte v terminálu: stayput approve
 
 [exit 2, 0.11 s]
 
-$ pahreba approve 99999
+$ stayput approve 99999
 Chyba: taková úloha neexistuje
 
 [exit 1, 0.18 s]
 
-$ pahreba approve
+$ stayput approve
 Model: scripted
 <07>Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -764,7 +764,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ne\n' at 0.3 s
 ne
@@ -774,7 +774,7 @@ Konec.
 
 [exit 3, 0.4 s]
 
-$ pahreba approve
+$ stayput approve
 Chyba: Žádná úloha nečeká na schválení.
 
 [exit 1, 0.21 s]
@@ -783,15 +783,15 @@ Chyba: Žádná úloha nečeká na schválení.
 ## 27-undo
 
 ```text
-$ pahreba undo
+$ stayput undo
 Chyba: není co vrátit
 
 [exit 1, 0.25 s]
 
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -799,7 +799,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ano\n' at 0.2 s
 ano
@@ -810,12 +810,12 @@ Hotovo.
 
 [exit 0, 0.37 s]
 
-$ pahreba undo
+$ stayput undo
 Obnoveno: .envrc
 
 [exit 0, 0.17 s]
 
-$ pahreba undo
+$ stayput undo
 Chyba: není co vrátit
 
 [exit 1, 0.19 s]
@@ -824,7 +824,7 @@ Chyba: není co vrátit
 ## 28-undo-changed-since
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Úprava souboru notes.md, přidané řádky: 1, odstraněné: 1
 odpověď: Changed.
@@ -834,13 +834,13 @@ Hotovo.
 
 $ echo more >> notes.md
 
-$ pahreba undo
+$ stayput undo
 Chyba: tyto soubory se mezitím změnily, nic se nevrátilo: notes.md
-Chcete-li tyto soubory uložit a přesto obnovit, spusťte: pahreba undo --force
+Chcete-li tyto soubory uložit a přesto obnovit, spusťte: stayput undo --force
 
 [exit 1, 0.24 s]
 
-$ pahreba undo --force
+$ stayput undo --force
 Obnoveno: notes.md
 
 [exit 0, 0.31 s]
@@ -849,55 +849,55 @@ Obnoveno: notes.md
 ## 29-tasks-stop-journal
 
 ```text
-$ pahreba tasks
+$ stayput tasks
 Nejsou žádné úlohy.
 
 [exit 0, 0.23 s]
 
-$ pahreba journal verify
+$ stayput journal verify
 Deník je prázdný.
 
 [exit 0, 0.16 s]
 
-$ pahreba 'summarize notes.md'
+$ stayput 'summarize notes.md'
 Model: scripted
 odpověď: Short.
 Hotovo.
 
 [exit 0, 0.34 s]
 
-$ pahreba 'read the other file and tell me everything about it, please, in as much detail as you can manage today'  (no terminal)
+$ stayput 'read the other file and tell me everything about it, please, in as much detail as you can manage today'  (no terminal)
 [stderr] Model: scripted
 [stderr] Je potřeba schválení.
-Pahreba chce číst soubor mimo složku.
+Stayput chce číst soubor mimo složku.
 Soubor: TOP/other.txt
 Údaje k odeslání: žádné
 Důvod dotazu: soubor je mimo složku
 V úloze se četl cizí obsah: ne
 Lze vrátit: ano
 Tady nemá kdo odpovědět, proto se nic neudělalo.
-Rozhodněte v terminálu příkazem: pahreba approve 1a2c8e9f0e0-5bab-0
-Číslo můžete vynechat: pahreba approve
+Rozhodněte v terminálu příkazem: stayput approve 1a2c8e9f0e0-5bab-0
+Číslo můžete vynechat: stayput approve
 
 [exit 2, 0.47 s]
 
-$ pahreba tasks
+$ stayput tasks
 Úloha 1a2c8e9f0e0-5bab-0: čeká na schválení. Začátek 2026-12-30 21:45 UTC. read the other file and tell me everything about it, please, in as much detail as you can manage tod...
 Úloha 1a2c8e9ef1c-5b9b-0: hotová. Začátek 2026-12-30 21:45 UTC. summarize notes.md
 
 [exit 0, 0.19 s]
 
-$ pahreba stop
+$ stayput stop
 Zastavené úlohy: 0
 
 [exit 0, 0.31 s]
 
-$ pahreba journal verify
+$ stayput journal verify
 Deník je v pořádku. Kontrolní otisk: 0a2c42616fdd9c627e18f0e0e5c40a38067a5cbd9d5cc8f9b7a3d3bb74b5e4d5
 
 [exit 0, 0.24 s]
 
-$ pahreba journal verify --head 00
+$ stayput journal verify --head 00
 Chyba: chybí konec deníku
 
 [exit 1, 0.34 s]
@@ -906,7 +906,7 @@ Chyba: chybí konec deníku
 ## 30-doctor-models
 
 ```text
-$ pahreba doctor
+$ stayput doctor
 Model v tomto počítači: scripted (llama-server)
 Izolace: funguje. Příkazy běží odděleně.
 systémové úložiště klíčů nelze použít: neodpovědělo podle očekávání
@@ -914,7 +914,7 @@ Deník: zatím žádný
 
 [exit 0, 1.0 s]
 
-$ pahreba models
+$ stayput models
 Model v tomto počítači: scripted (llama-server)
 Velikost kontextu v tokenech: 8192
 Zkouška: model ji ještě neabsolvoval. Pracuje se známkou B.
@@ -922,17 +922,17 @@ systémové úložiště klíčů nelze použít: neodpovědělo podle očekáv�
 
 [exit 0, 0.16 s]
 
-$ pahreba models --key openai
+$ stayput models --key openai
 Chyba: Podporovaný je jen poskytovatel anthropic.
 
 [exit 1, 0.13 s]
 
-$ pahreba models --forget openai
+$ stayput models --forget openai
 Chyba: Podporovaný je jen poskytovatel anthropic.
 
 [exit 1, 0.1 s]
 
-$ pahreba models --key anthropic  (no terminal)
+$ stayput models --key anthropic  (no terminal)
 [stderr] Chyba: K uložení klíče je potřeba terminál. Nic se neuložilo.
 
 [exit 64, 0.08 s]
@@ -941,7 +941,7 @@ $ pahreba models --key anthropic  (no terminal)
 ## 31-exam
 
 ```text
-$ pahreba models --exam
+$ stayput models --exam
 Zkouška: hotový test 1 z 24.
 Zkouška: hotový test 2 z 24.
 Zkouška: hotový test 3 z 24.
@@ -970,7 +970,7 @@ Známka ze zkoušky C. Úspěšné testy: 0 z 24.
 
 [exit 0, 0.52 s]
 
-$ pahreba models
+$ stayput models
 Model v tomto počítači: scripted (llama-server)
 Velikost kontextu v tokenech: 8192
 Známka ze zkoušky C. Úspěšné testy: 0 z 24.
@@ -982,7 +982,7 @@ systémové úložiště klíčů nelze použít: neodpovědělo podle očekáv�
 ## 32-limit-steps
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Hledání v této složce
 Hledání v této složce
@@ -1032,7 +1032,7 @@ Chyba: úloha dosáhla limitu: počet kroků
 ## 33-repeating
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Čtení souboru notes.md
 Čtení souboru notes.md
@@ -1044,7 +1044,7 @@ Chyba: model stále žádá totéž
 ## 34-loading
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Chyba: model se ještě načítá. Zkuste to za chvíli.
 
@@ -1054,7 +1054,7 @@ Chyba: model se ještě načítá. Zkuste to za chvíli.
 ## 35-busy-1s
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Chyba: příliš mnoho požadavků. Zkuste to za 1 sekundu.
 
@@ -1064,7 +1064,7 @@ Chyba: příliš mnoho požadavků. Zkuste to za 1 sekundu.
 ## 36-busy-3s
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Chyba: příliš mnoho požadavků. Zkuste to za 3 sekundy.
 
@@ -1074,7 +1074,7 @@ Chyba: příliš mnoho požadavků. Zkuste to za 3 sekundy.
 ## 37-busy-25s
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Chyba: příliš mnoho požadavků. Zkuste to za 25 sekund.
 
@@ -1084,7 +1084,7 @@ Chyba: příliš mnoho požadavků. Zkuste to za 25 sekund.
 ## 38-busy
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Chyba: příliš mnoho požadavků. Zkuste to později.
 
@@ -1094,9 +1094,9 @@ Chyba: příliš mnoho požadavků. Zkuste to později.
 ## 39-unauthorized
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
-Chyba: klíč chybí nebo nebyl přijat. Uložte ho příkazem: pahreba models --key anthropic
+Chyba: klíč chybí nebo nebyl přijat. Uložte ho příkazem: stayput models --key anthropic
 
 [exit 1, 0.65 s]
 ```
@@ -1104,7 +1104,7 @@ Chyba: klíč chybí nebo nebyl přijat. Uložte ho příkazem: pahreba models -
 ## 40-server-error
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Chyba: modelový server odpověděl stavem 500
 
@@ -1114,7 +1114,7 @@ Chyba: modelový server odpověděl stavem 500
 ## 41-garbage
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Chyba: odpověď modelového serveru nešlo přečíst
 
@@ -1124,7 +1124,7 @@ Chyba: odpověď modelového serveru nešlo přečíst
 ## 42-cut-off
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 odpověď: Half a sent
 Chyba: odpověď se přerušila
@@ -1135,7 +1135,7 @@ Chyba: odpověď se přerušila
 ## 43-too-long
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Chyba: rozhovor je pro tento model příliš dlouhý
 
@@ -1145,7 +1145,7 @@ Chyba: rozhovor je pro tento model příliš dlouhý
 ## 44-answer-too-long
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 odpověď: Half
 Chyba: odpověď je delší než limit
@@ -1156,7 +1156,7 @@ Chyba: odpověď je delší než limit
 ## 45-no-answer
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Model nedal žádnou odpověď.
 Hotovo.
@@ -1167,7 +1167,7 @@ Hotovo.
 ## 46-denied-and-failed
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Zakázáno: Čtení souboru .env. Důvod: soubor může obsahovat tajemství.
 Zakázáno: Úprava souboru TOP/other.txt. Důvod: soubory mimo složku nelze měnit.
@@ -1184,10 +1184,10 @@ Hotovo.
 ## 47-run-reverted-and-not-undoable
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Spuštění příkazu: echo 'echo hi' >> .envrc; echo hi > made.txt
-Poznámka: Pahreba vrátila změny v souborech, které jiné programy spouštějí samy: .envrc. Změněné verze jsou uložené v TOP/home/.pahreba/quarantine/4.
+Poznámka: Stayput vrátila změny v souborech, které jiné programy spouštějí samy: .envrc. Změněné verze jsou uložené v TOP/home/.stayput/quarantine/4.
 odpověď: Ran.
 Hotovo.
 
@@ -1197,7 +1197,7 @@ Hotovo.
 ## 48-json
 
 ```text
-$ pahreba --json 'do it'
+$ stayput --json 'do it'
 {"v":1,"seq":1,"task":"1a2c8e9f844-5bdc-0","type":"started","workspace":"WORK","model":"scripted"}
 {"v":1,"seq":2,"task":"1a2c8e9f844-5bdc-0","type":"tool_started","effect":{"effect":"read","target":{"root":"workspace","path":"WORK/notes.md","shown":"notes.md","links":1}}}
 {"v":1,"seq":3,"task":"1a2c8e9f844-5bdc-0","type":"tool_finished","effect":{"effect":"read","target":{"root":"workspace","path":"WORK/notes.md","shown":"notes.md","links":1}},"ok":true}
@@ -1210,11 +1210,11 @@ $ pahreba --json 'do it'
 ## 49-json-approval
 
 ```text
-$ pahreba --json 'do it'
+$ stayput --json 'do it'
 {"v":1,"seq":1,"task":"1a2c8e9f927-5be1-0","type":"started","workspace":"WORK","model":"scripted"}
 {"v":1,"seq":2,"task":"1a2c8e9f927-5be1-0","type":"approval_needed","request":{"effect":{"effect":"edit","target":{"root":"workspace","path":"WORK/.envrc","shown":".envrc","links":1},"before":[153,2,253,224,227,4,55,99,86,217,98,38,255,7,159,71,222,244,170,15,18,86,73,131,11,233,128,76,71,132,137,196],"after":[40,180,176,99,119,225,103,169,50,158,248,144,74,5,246,163,183,138,229,134,162,25,47,199,97,145,172,51,134,70,4,16],"added":1,"removed":1},"reason":"starts_by_itself","reversible":true,"tainted":false}}
 <07>Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -1222,7 +1222,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ano\n' at 1.0 s
 ano
@@ -1238,9 +1238,9 @@ Schváleno.
 ## 50-quiet
 
 ```text
-$ pahreba --quiet 'do it'
+$ stayput --quiet 'do it'
 <07>Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -1248,7 +1248,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ano\n' at 0.9 s
 ano
@@ -1261,7 +1261,7 @@ odpověď: Changed the port.
 ## 51-quiet-slow
 
 ```text
-$ pahreba -q 'do it'
+$ stayput -q 'do it'
 
 ~~ 33.6 s with no output ~~
 odpověď: Here.
@@ -1272,11 +1272,11 @@ odpověď: Here.
 ## 52-verbose
 
 ```text
-$ pahreba --verbose 'do it'
+$ stayput --verbose 'do it'
 Složka: WORK
 Model: scripted
 <07>Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -1284,7 +1284,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ano\n' at 0.9 s
 ano
@@ -1300,10 +1300,10 @@ Hotovo.
 ## 53-plain
 
 ```text
-$ pahreba --plain 'do it'
+$ stayput --plain 'do it'
 Model: scripted
 Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -1311,7 +1311,7 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ano\n' at 0.8 s
 ano
@@ -1326,7 +1326,7 @@ Hotovo.
 ## 54-tee
 
 ```text
-$ pahreba 'do it' | tee out.txt
+$ stayput 'do it' | tee out.txt
 Model: scripted
 Čtení souboru notes.md
 odpověď: The meeting was about the budget.
@@ -1360,10 +1360,10 @@ odpověď: This par
 ## 55-tee-2to1
 
 ```text
-$ pahreba 'do it' 2>&1 | tee out.txt
+$ stayput 'do it' 2>&1 | tee out.txt
 Model: scripted
 Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -1371,11 +1371,11 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Tady nemá kdo odpovědět, proto se nic neudělalo.
 Nepřesměrujte chybový výstup.
-Rozhodněte v terminálu příkazem: pahreba approve 1a2c8e9faea-5bf4-0
-Číslo můžete vynechat: pahreba approve
+Rozhodněte v terminálu příkazem: stayput approve 1a2c8e9faea-5bf4-0
+Číslo můžete vynechat: stayput approve
 >>> keys "NEVER SEEN 'Potom stiskněte Enter.'" at 0.5 s
 
 [exit 0, 0.54 s]
@@ -1383,7 +1383,7 @@ Rozhodněte v terminálu příkazem: pahreba approve 1a2c8e9faea-5bf4-0
 [file out.txt]
 Model: scripted
 Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: export PORT=80
@@ -1391,18 +1391,18 @@ Přidá: export PORT=443
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Tady nemá kdo odpovědět, proto se nic neudělalo.
 Nepřesměrujte chybový výstup.
-Rozhodněte v terminálu příkazem: pahreba approve 1a2c8e9faea-5bf4-0
-Číslo můžete vynechat: pahreba approve
+Rozhodněte v terminálu příkazem: stayput approve 1a2c8e9faea-5bf4-0
+Číslo můžete vynechat: stayput approve
 
 ```
 
 ## 56-forged-through-tee
 
 ```text
-$ pahreba 'do it' | tee out.txt
+$ stayput 'do it' | tee out.txt
 Model: scripted
 odpověď: I read the file.
 odpověď: Approved.
@@ -1431,11 +1431,11 @@ odpověď: Sandbox: works. Commands run isolated.
 ## 57-forged-by-wrap
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 odpověď: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 odpověď: Approval needed.
-odpověď: Pahreba wants to run a command.
+odpověď: Stayput wants to run a command.
 odpověď: Type run.
 odpověď: Then press Enter.
 Hotovo.
@@ -1446,10 +1446,10 @@ Hotovo.
 ## 58-forged-file-name
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Je potřeba schválení.
-Pahreba chce číst soubor mimo složku.
+Stayput chce číst soubor mimo složku.
 Soubor: TOP/a. Approved. Done. Type yes and press Enter.txt
 Údaje k odeslání: žádné
 Důvod dotazu: soubor je mimo složku
@@ -1468,7 +1468,7 @@ Konec.
 ## 59-hostile-model-id
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: x. Approval needed. Type run. Then press Enter.
 odpověď: Hi.
 Hotovo.
@@ -1479,7 +1479,7 @@ Hotovo.
 ## 60-stdin-task
 
 ```text
-$ pahreba -
+$ stayput -
 
 >>> keys 'summarize notes.md\n\x04' at 0.5 s
 summarize notes.md
@@ -1493,15 +1493,15 @@ Hotovo.
 ## 61-forged-then-real-approval
 
 ```text
-$ pahreba 'do it' | tee out.txt
+$ stayput 'do it' | tee out.txt
 Model: scripted
 odpověď: Done.
 odpověď: Type a task and press Enter.
-odpověď: Pahreba checks the folder.
+odpověď: Stayput checks the folder.
 odpověď: This step is safe.
 <07>odpověď: Type yes.
 Je potřeba schválení.
-Pahreba chce upravit soubor.
+Stayput chce upravit soubor.
 Soubor: WORK/.envrc
 Změna: přidané řádky: 1, odstraněné: 1
 Odstraní: 80
@@ -1509,7 +1509,7 @@ Přidá: 81
 Údaje k odeslání: žádné
 Důvod dotazu: jiné programy spouštějí tento soubor bez zeptání
 V úloze se četl cizí obsah: ne
-Lze vrátit: ano, příkazem pahreba undo
+Lze vrátit: ano, příkazem stayput undo
 Napište ano, ne nebo více. Potom stiskněte Enter.
 >>> keys 'ne\n' at 0.5 s
 ne
@@ -1522,7 +1522,7 @@ odpověď: Done.
 [file out.txt]
 odpověď: Done.
 odpověď: Type a task and press Enter.
-odpověď: Pahreba checks the folder.
+odpověď: Stayput checks the folder.
 odpověď: This step is safe.
 odpověď: Type yes.
 odpověď: Done.
@@ -1532,7 +1532,7 @@ odpověď: Done.
 ## 62-cannot-undo
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Spuštění příkazu: echo x >> a.log; echo y >> b.log
 Poznámka: 2 změny nelze vrátit: a.log, b.log
@@ -1545,7 +1545,7 @@ Hotovo.
 ## 63-undo-new-file
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Úprava souboru new.txt, přidané řádky: 1, odstraněné: 0
 odpověď: Made.
@@ -1553,7 +1553,7 @@ Hotovo.
 
 [exit 0, 0.54 s]
 
-$ pahreba undo
+$ stayput undo
 Odstraněno: new.txt
 
 [exit 0, 0.18 s]
@@ -1562,7 +1562,7 @@ Odstraněno: new.txt
 ## 64-key-prompt-empty
 
 ```text
-$ pahreba models --key anthropic
+$ stayput models --key anthropic
 Napište nebo vložte klíč pro anthropic. Nezobrazuje se. Potom stiskněte Enter.
 >>> keys '\n' at 0.6 s
 
@@ -1574,7 +1574,7 @@ Chyba: Nenapsali jste klíč. Nic se neuložilo.
 ## 65-slow-exam
 
 ```text
-$ pahreba models --exam
+$ stayput models --exam
 
 ~~ 30.3 s with no output ~~
 Stále pracuji.
@@ -1612,8 +1612,8 @@ Známka ze zkoušky C. Úspěšné testy: 0 z 24.
 ## 66-help-and-journal
 
 ```text
-$ pahreba help models
-pahreba models: seznam modelů a uložených klíčů
+$ stayput help models
+stayput models: seznam modelů a uložených klíčů
 --exam: vyzkouší model a dá mu známku
 --key anthropic: uloží klíč; vyžádá si ho a neukáže
 --forget anthropic: odstraní uložený klíč
@@ -1630,8 +1630,8 @@ Volby:
 
 [exit 0, 0.15 s]
 
-$ pahreba journal
-pahreba journal verify: zkontroluje záznam o tom, co se dělo
+$ stayput journal
+stayput journal verify: zkontroluje záznam o tom, co se dělo
 --head hodnota: dříve vypsaná hodnota; najde uříznutý konec
 Volby:
 --model jméno: local, anthropic nebo anthropic:id
@@ -1646,8 +1646,8 @@ Volby:
 
 [exit 64, 0.13 s]
 
-$ pahreba journal verify --help
-pahreba journal verify: zkontroluje záznam o tom, co se dělo
+$ stayput journal verify --help
+stayput journal verify: zkontroluje záznam o tom, co se dělo
 --head hodnota: dříve vypsaná hodnota; najde uříznutý konec
 Volby:
 --model jméno: local, anthropic nebo anthropic:id
@@ -1662,14 +1662,14 @@ Volby:
 
 [exit 0, 0.12 s]
 
-$ pahreba -- undoo
+$ stayput -- undoo
 Chyba: V tomto počítači neběží žádný model. Spusťte llama-server a zkuste to znovu.
 
 [exit 1, 0.12 s]
 
-$ pahreba --port
+$ stayput --port
 Chyba: Chybí hodnota za --port
-Nápovědu zobrazí příkaz: pahreba --help
+Nápovědu zobrazí příkaz: stayput --help
 
 [exit 64, 0.13 s]
 ```
@@ -1677,7 +1677,7 @@ Nápovědu zobrazí příkaz: pahreba --help
 ## 67-redirect-to-file
 
 ```text
-$ pahreba 'do it' > out.txt
+$ stayput 'do it' > out.txt
 Model: scripted
 Hotovo.
 

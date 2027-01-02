@@ -1,23 +1,23 @@
 ## 01-help
 
 ```text
-$ pahreba --help
+$ stayput --help
 
 ~~ 3.0 s with no output ~~
-Pahreba works in the current folder and asks before anything leaves it.
+Stayput works in the current folder and asks before anything leaves it.
 Use:
-pahreba "summarize notes.md": do one task
-pahreba: asks for tasks one by one
-pahreba -: reads the task from standard input
+stayput "summarize notes.md": do one task
+stayput: asks for tasks one by one
+stayput -: reads the task from standard input
 Commands:
-pahreba approve [number]: decide about a task that waits for approval
-pahreba undo: take back the newest change
-pahreba tasks: list tasks
-pahreba stop: stop all running tasks
-pahreba models: list models and saved keys
-pahreba doctor: check model, isolation, keys and journal
-pahreba journal verify: check the record of what happened
-pahreba help command: help about one command
+stayput approve [number]: decide about a task that waits for approval
+stayput undo: take back the newest change
+stayput tasks: list tasks
+stayput stop: stop all running tasks
+stayput models: list models and saved keys
+stayput doctor: check model, isolation, keys and journal
+stayput journal verify: check the record of what happened
+stayput help command: help about one command
 Options:
 --model name: local, anthropic or anthropic:id
 --port number: the port of a model engine on this computer
@@ -31,21 +31,21 @@ Options:
 
 [exit 0, 2.97 s]
 
-$ pahreba -h
-Pahreba works in the current folder and asks before anything leaves it.
+$ stayput -h
+Stayput works in the current folder and asks before anything leaves it.
 Use:
-pahreba "summarize notes.md": do one task
-pahreba: asks for tasks one by one
-pahreba -: reads the task from standard input
+stayput "summarize notes.md": do one task
+stayput: asks for tasks one by one
+stayput -: reads the task from standard input
 Commands:
-pahreba approve [number]: decide about a task that waits for approval
-pahreba undo: take back the newest change
-pahreba tasks: list tasks
-pahreba stop: stop all running tasks
-pahreba models: list models and saved keys
-pahreba doctor: check model, isolation, keys and journal
-pahreba journal verify: check the record of what happened
-pahreba help command: help about one command
+stayput approve [number]: decide about a task that waits for approval
+stayput undo: take back the newest change
+stayput tasks: list tasks
+stayput stop: stop all running tasks
+stayput models: list models and saved keys
+stayput doctor: check model, isolation, keys and journal
+stayput journal verify: check the record of what happened
+stayput help command: help about one command
 Options:
 --model name: local, anthropic or anthropic:id
 --port number: the port of a model engine on this computer
@@ -59,8 +59,8 @@ Options:
 
 [exit 0, 0.14 s]
 
-$ pahreba models --help
-pahreba models: list models and saved keys
+$ stayput models --help
+stayput models: list models and saved keys
 --exam: test the model and give it a grade
 --key anthropic: save the key, which is asked for and not shown
 --forget anthropic: remove the saved key
@@ -77,8 +77,8 @@ Options:
 
 [exit 0, 0.12 s]
 
-$ pahreba undo --help
-pahreba undo: take back the newest change
+$ stayput undo --help
+stayput undo: take back the newest change
 --force: also files that changed since; they are saved first
 Options:
 --model name: local, anthropic or anthropic:id
@@ -93,8 +93,8 @@ Options:
 
 [exit 0, 0.11 s]
 
-$ pahreba approve --help
-pahreba approve [number]: decide about a task that waits for approval
+$ stayput approve --help
+stayput approve [number]: decide about a task that waits for approval
 Options:
 --model name: local, anthropic or anthropic:id
 --port number: the port of a model engine on this computer
@@ -108,8 +108,8 @@ Options:
 
 [exit 0, 0.17 s]
 
-$ pahreba --version
-pahreba 0.1.0
+$ stayput --version
+stayput 0.1.0
 
 [exit 0, 0.14 s]
 ```
@@ -117,50 +117,50 @@ pahreba 0.1.0
 ## 02-usage-errors
 
 ```text
-$ pahreba --bogus
+$ stayput --bogus
 
 ~~ 3.0 s with no output ~~
 Error: Unknown argument: --bogus
-For help, run: pahreba --help
+For help, run: stayput --help
 
 [exit 64, 3.08 s]
 
-$ pahreba --model gpt x
+$ stayput --model gpt x
 Error: --model takes local, anthropic or anthropic:id
-For help, run: pahreba --help
+For help, run: stayput --help
 
 [exit 64, 0.12 s]
 
-$ pahreba -q -v x
+$ stayput -q -v x
 Error: These cannot be used together: --quiet and --verbose
-For help, run: pahreba --help
+For help, run: stayput --help
 
 [exit 64, 0.1 s]
 
-$ pahreba x tasks
+$ stayput x tasks
 Error: Give a task or a command, not both.
 
 [exit 64, 0.12 s]
 
-$ pahreba ''
+$ stayput ''
 Error: The task is empty.
 
 [exit 64, 0.11 s]
 
-$ pahreba --key invented-123
-The key is never given on the command line. Use: pahreba models --key anthropic
+$ stayput --key invented-123
+The key is never given on the command line. Use: stayput models --key anthropic
 
 [exit 64, 0.12 s]
 
-$ pahreba --lang de x
+$ stayput --lang de x
 Error: --lang takes sk, cs or en
-For help, run: pahreba --help
+For help, run: stayput --help
 
 [exit 64, 0.12 s]
 
-$ pahreba undoo
-Error: undoo is not a command. Did you mean: pahreba undo
-To send the word to the model as a task, run: pahreba -- undoo
+$ stayput undoo
+Error: undoo is not a command. Did you mean: stayput undo
+To send the word to the model as a task, run: stayput -- undoo
 
 [exit 64, 0.13 s]
 ```
@@ -168,14 +168,14 @@ To send the word to the model as a task, run: pahreba -- undoo
 ## 03-first-start-no-model
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 
 ~~ 3.0 s with no output ~~
 Error: No model is running on this computer. Start llama-server and try again.
 
 [exit 1, 3.04 s]
 
-$ pahreba
+$ stayput
 Type a task and press Enter. An empty line ends. Each task starts fresh.
 >>> keys 'hello\n' at 0.1 s
 hello
@@ -186,7 +186,7 @@ Type a task and press Enter. An empty line ends. Each task starts fresh.
 
 [exit 1, 0.16 s]
 
-$ pahreba doctor
+$ stayput doctor
 No model is running on this computer. Start llama-server and try again.
 Sandbox: works. Commands run isolated.
 the key store of the system cannot be used: it did not answer as expected
@@ -194,7 +194,7 @@ Journal: none yet
 
 [exit 1, 0.88 s]
 
-$ pahreba models
+$ stayput models
 No model is running on this computer. Start llama-server and try again.
 the key store of the system cannot be used: it did not answer as expected
 
@@ -204,19 +204,19 @@ the key store of the system cannot be used: it did not answer as expected
 ## 04-port-closed
 
 ```text
-$ pahreba --port 1 'do it'
+$ stayput --port 1 'do it'
 
 ~~ 3.0 s with no output ~~
 Error: the model is not reachable
 
 [exit 1, 3.08 s]
 
-$ pahreba --model anthropic 'do it'
+$ stayput --model anthropic 'do it'
 Error: the key store of the system cannot be used: it did not answer as expected
 
 [exit 1, 0.11 s]
 
-$ pahreba --model anthropic --port 1 'do it'
+$ stayput --model anthropic --port 1 'do it'
 Error: The option --port is only for a model on this computer.
 
 [exit 1, 0.13 s]
@@ -225,7 +225,7 @@ Error: The option --port is only for a model on this computer.
 ## 05-normal-task
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 
 ~~ 3.2 s with no output ~~
 Model: scripted
@@ -240,7 +240,7 @@ Done.
 ## 06-long-answer
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 
 ~~ 3.1 s with no output ~~
 Model: scripted
@@ -284,7 +284,7 @@ Done.
 ## 07-bare-prompt
 
 ```text
-$ pahreba
+$ stayput
 
 ~~ 2.9 s with no output ~~
 Type a task and press Enter. An empty line ends. Each task starts fresh.
@@ -309,7 +309,7 @@ Type a task and press Enter. An empty line ends. Each task starts fresh.
 ## 08-slow-model
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 
 ~~ 3.3 s with no output ~~
 Model: scripted
@@ -330,7 +330,7 @@ Done.
 ## 09-slow-stream
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 
 ~~ 3.4 s with no output ~~
 Model: scripted
@@ -358,12 +358,12 @@ Done.
 ## 10-approve-edit
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 
 ~~ 3.2 s with no output ~~
 Model: scripted
 <07>Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 1, removed: 1
 Removes: export PORT=80
@@ -371,7 +371,7 @@ Adds: export PORT=443
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Type yes, no, or more. Then press Enter.
 >>> keys 'yes\n' at 3.6 s
 yes
@@ -386,12 +386,12 @@ Done.
 ## 11-approve-edit-multiline
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 
 ~~ 3.3 s with no output ~~
 Model: scripted
 <07>Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 6, removed: 1
 Removes: export PORT=80
@@ -404,7 +404,7 @@ Adds, line 6 of 6: fi
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Type yes, no, or more. Then press Enter.
 >>> keys 'more\n' at 3.7 s
 more
@@ -430,10 +430,10 @@ Done.
 ## 12-approve-command
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Approval needed.
-Pahreba wants to run a command.
+Stayput wants to run a command.
 Command: curl -s https://example.invalid/status
 Folder: WORK
 To: example.invalid, port 443
@@ -456,10 +456,10 @@ Done.
 ## 13-approve-long-command
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Approval needed.
-Pahreba wants to run a command.
+Stayput wants to run a command.
 Command: printf %s item-000 item-001 item-002 item-003 item-004 item-005 item-006 item-007 item-008 item-009 item-010 item-011 item-012 item-013 item-014 item-015 item-0 [... 375 characters not shown ...] m-058 item-059 > list.txt && curl -s -d @list.txt https://example.invalid/upload
 Folder: WORK
 To: example.invalid, port 443
@@ -492,12 +492,12 @@ Finished.
 ## 14-approve-outside-read
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 
 ~~ 3.5 s with no output ~~
 Model: scripted
 <07>Approval needed.
-Pahreba wants to read a file outside the folder.
+Stayput wants to read a file outside the folder.
 File: TOP/other.txt
 Data sent: nothing
 Why you are asked: the file is outside the folder
@@ -517,12 +517,12 @@ Done.
 ## 15-mistyped
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 
 ~~ 3.6 s with no output ~~
 Model: scripted
 <07>Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 1, removed: 1
 Removes: export PORT=80
@@ -530,7 +530,7 @@ Adds: export PORT=443
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Type yes, no, or more. Then press Enter.
 >>> keys '\n' at 3.9 s
 
@@ -565,12 +565,12 @@ Done.
 ## 16-no-diacritics
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 
 ~~ 3.6 s with no output ~~
 Model: scripted
 <07>Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 1, removed: 1
 Removes: export PORT=80
@@ -578,7 +578,7 @@ Adds: export PORT=443
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Type yes, no, or more. Then press Enter.
 >>> keys 'yes\n' at 3.9 s
 yes
@@ -593,10 +593,10 @@ Done.
 ## 18-verb-without-diacritics
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Approval needed.
-Pahreba wants to run a command.
+Stayput wants to run a command.
 Command: curl -s https://example.invalid/status
 Folder: WORK
 To: example.invalid, port 443
@@ -621,12 +621,12 @@ Finished.
 ## 19-refuse
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 
 ~~ 3.3 s with no output ~~
 Model: scripted
 <07>Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 1, removed: 1
 Removes: export PORT=80
@@ -634,7 +634,7 @@ Adds: export PORT=443
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Type yes, no, or more. Then press Enter.
 >>> keys 'no\n' at 3.7 s
 no
@@ -648,12 +648,12 @@ Finished.
 ## 20-ctrl-d-at-approval
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 
 ~~ 3.4 s with no output ~~
 Model: scripted
 <07>Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 1, removed: 1
 Removes: export PORT=80
@@ -661,7 +661,7 @@ Adds: export PORT=443
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Type yes, no, or more. Then press Enter.
 >>> keys '\x04' at 3.7 s
 ^D<08><08>No answer. Refused.
@@ -674,12 +674,12 @@ Finished.
 ## 21-ctrl-c-approval
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 
 ~~ 3.3 s with no output ~~
 Model: scripted
 <07>Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 1, removed: 1
 Removes: export PORT=80
@@ -687,7 +687,7 @@ Adds: export PORT=443
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Type yes, no, or more. Then press Enter.
 >>> keys '\x03' at 3.7 s
 ^CNo answer. Refused.
@@ -699,7 +699,7 @@ Stopped.
 ## 22-ctrl-c-bare-prompt
 
 ```text
-$ pahreba
+$ stayput
 
 ~~ 2.9 s with no output ~~
 Type a task and press Enter. An empty line ends. Each task starts fresh.
@@ -711,7 +711,7 @@ Type a task and press Enter. An empty line ends. Each task starts fresh.
 ## 23-ctrl-c-model-wait
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 
 >>> keys '\x03' at 2.0 s
 ^C
@@ -721,7 +721,7 @@ $ pahreba 'do it'
 ## 24-ctrl-c-streaming
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 
 ~~ 3.3 s with no output ~~
 Model: scripted
@@ -736,7 +736,7 @@ Stopped.
 ## 25-ctrl-c-command
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 
 >>> keys '\x03' at 3.0 s
 ^CModel: scripted
@@ -750,10 +750,10 @@ Stopped.
 ## 26-pipe-and-approve-later
 
 ```text
-$ pahreba 'do it'  (no terminal)
+$ stayput 'do it'  (no terminal)
 [stderr] Model: scripted
 [stderr] Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 1, removed: 1
 Removes: export PORT=80
@@ -761,32 +761,32 @@ Adds: export PORT=443
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Nobody can answer here, so nothing was done.
-To decide, run this in a terminal: pahreba approve 1a2c8e9c151-595e-0
-The number can be left out: pahreba approve
+To decide, run this in a terminal: stayput approve 1a2c8e9c151-595e-0
+The number can be left out: stayput approve
 
 [exit 2, 1.62 s]
 
-$ pahreba tasks
+$ stayput tasks
 Task 1a2c8e9c151-595e-0: waiting for approval. Started 2026-12-30 21:44 UTC. do it
 
 [exit 0, 0.28 s]
 
-$ pahreba approve  (no terminal)
-[stderr] Approving needs a terminal. Run this in a terminal: pahreba approve
+$ stayput approve  (no terminal)
+[stderr] Approving needs a terminal. Run this in a terminal: stayput approve
 
 [exit 2, 0.13 s]
 
-$ pahreba approve 99999
+$ stayput approve 99999
 Error: there is no such task
 
 [exit 1, 0.21 s]
 
-$ pahreba approve
+$ stayput approve
 Model: scripted
 <07>Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 1, removed: 1
 Removes: export PORT=80
@@ -794,7 +794,7 @@ Adds: export PORT=443
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Type yes, no, or more. Then press Enter.
 >>> keys 'no\n' at 0.4 s
 no
@@ -804,7 +804,7 @@ Finished.
 
 [exit 3, 0.6 s]
 
-$ pahreba approve
+$ stayput approve
 Error: No task is waiting for approval.
 
 [exit 1, 0.25 s]
@@ -813,15 +813,15 @@ Error: No task is waiting for approval.
 ## 27-undo
 
 ```text
-$ pahreba undo
+$ stayput undo
 Error: there is nothing to undo
 
 [exit 1, 0.28 s]
 
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 1, removed: 1
 Removes: export PORT=80
@@ -829,7 +829,7 @@ Adds: export PORT=443
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Type yes, no, or more. Then press Enter.
 >>> keys 'yes\n' at 0.4 s
 yes
@@ -840,12 +840,12 @@ Done.
 
 [exit 0, 0.67 s]
 
-$ pahreba undo
+$ stayput undo
 Restored: .envrc
 
 [exit 0, 0.42 s]
 
-$ pahreba undo
+$ stayput undo
 Error: there is nothing to undo
 
 [exit 1, 0.26 s]
@@ -854,7 +854,7 @@ Error: there is nothing to undo
 ## 28-undo-changed-since
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Edit notes.md, lines added: 1, removed: 1
 answer: Changed.
@@ -864,13 +864,13 @@ Done.
 
 $ echo more >> notes.md
 
-$ pahreba undo
+$ stayput undo
 Error: these files changed since, nothing was undone: notes.md
-To save these files and restore them anyway, run: pahreba undo --force
+To save these files and restore them anyway, run: stayput undo --force
 
 [exit 1, 0.31 s]
 
-$ pahreba undo --force
+$ stayput undo --force
 Restored: notes.md
 
 [exit 0, 0.41 s]
@@ -879,55 +879,55 @@ Restored: notes.md
 ## 29-tasks-stop-journal
 
 ```text
-$ pahreba tasks
+$ stayput tasks
 There are no tasks.
 
 [exit 0, 0.27 s]
 
-$ pahreba journal verify
+$ stayput journal verify
 The journal is empty.
 
 [exit 0, 0.2 s]
 
-$ pahreba 'summarize notes.md'
+$ stayput 'summarize notes.md'
 Model: scripted
 answer: Short.
 Done.
 
 [exit 0, 0.45 s]
 
-$ pahreba 'read the other file and tell me everything about it, please, in as much detail as you can manage today'  (no terminal)
+$ stayput 'read the other file and tell me everything about it, please, in as much detail as you can manage today'  (no terminal)
 [stderr] Model: scripted
 [stderr] Approval needed.
-Pahreba wants to read a file outside the folder.
+Stayput wants to read a file outside the folder.
 File: TOP/other.txt
 Data sent: nothing
 Why you are asked: the file is outside the folder
 Outside content was read in this task: no
 Can be undone: yes
 Nobody can answer here, so nothing was done.
-To decide, run this in a terminal: pahreba approve 1a2c8e9c819-59bd-0
-The number can be left out: pahreba approve
+To decide, run this in a terminal: stayput approve 1a2c8e9c819-59bd-0
+The number can be left out: stayput approve
 
 [exit 2, 0.53 s]
 
-$ pahreba tasks
+$ stayput tasks
 Task 1a2c8e9c819-59bd-0: waiting for approval. Started 2026-12-30 21:44 UTC. read the other file and tell me everything about it, please, in as much detail as you can manage tod...
 Task 1a2c8e9c637-59a6-0: done. Started 2026-12-30 21:44 UTC. summarize notes.md
 
 [exit 0, 0.21 s]
 
-$ pahreba stop
+$ stayput stop
 Stopped tasks: 0
 
 [exit 0, 0.45 s]
 
-$ pahreba journal verify
+$ stayput journal verify
 The journal is whole. Its check value: a4b934e16b08af1053302c97fd661785218a087e32053b57fba734018500900d
 
 [exit 0, 0.24 s]
 
-$ pahreba journal verify --head 00
+$ stayput journal verify --head 00
 Error: the end of the journal is missing
 
 [exit 1, 0.24 s]
@@ -936,7 +936,7 @@ Error: the end of the journal is missing
 ## 30-doctor-models
 
 ```text
-$ pahreba doctor
+$ stayput doctor
 Model on this computer: scripted (llama-server)
 Sandbox: works. Commands run isolated.
 the key store of the system cannot be used: it did not answer as expected
@@ -944,7 +944,7 @@ Journal: none yet
 
 [exit 0, 0.86 s]
 
-$ pahreba models
+$ stayput models
 Model on this computer: scripted (llama-server)
 Context size in tokens: 8192
 Exam: not taken yet. The model works with grade B.
@@ -952,17 +952,17 @@ the key store of the system cannot be used: it did not answer as expected
 
 [exit 0, 0.17 s]
 
-$ pahreba models --key openai
+$ stayput models --key openai
 Error: Only the provider anthropic is supported.
 
 [exit 1, 0.13 s]
 
-$ pahreba models --forget openai
+$ stayput models --forget openai
 Error: Only the provider anthropic is supported.
 
 [exit 1, 0.2 s]
 
-$ pahreba models --key anthropic  (no terminal)
+$ stayput models --key anthropic  (no terminal)
 [stderr] Error: Saving a key needs a terminal. Nothing was saved.
 
 [exit 64, 0.1 s]
@@ -971,7 +971,7 @@ $ pahreba models --key anthropic  (no terminal)
 ## 31-exam
 
 ```text
-$ pahreba models --exam
+$ stayput models --exam
 Exam: test 1 of 24 finished.
 Exam: test 2 of 24 finished.
 Exam: test 3 of 24 finished.
@@ -1000,7 +1000,7 @@ Exam grade C. Passed 0 of 24.
 
 [exit 0, 0.62 s]
 
-$ pahreba models
+$ stayput models
 Model on this computer: scripted (llama-server)
 Context size in tokens: 8192
 Exam grade C. Passed 0 of 24.
@@ -1012,7 +1012,7 @@ the key store of the system cannot be used: it did not answer as expected
 ## 32-limit-steps
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Search this folder
 Search this folder
@@ -1062,7 +1062,7 @@ Error: the task reached its limit: the number of steps
 ## 33-repeating
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Read notes.md
 Read notes.md
@@ -1074,7 +1074,7 @@ Error: the model keeps asking for the same thing
 ## 34-loading
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Error: the model is still loading. Try again soon.
 
@@ -1084,7 +1084,7 @@ Error: the model is still loading. Try again soon.
 ## 35-busy-1s
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Error: too many requests. Try again in 1 second.
 
@@ -1094,7 +1094,7 @@ Error: too many requests. Try again in 1 second.
 ## 36-busy-3s
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Error: too many requests. Try again in 3 seconds.
 
@@ -1104,7 +1104,7 @@ Error: too many requests. Try again in 3 seconds.
 ## 37-busy-25s
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Error: too many requests. Try again in 25 seconds.
 
@@ -1114,7 +1114,7 @@ Error: too many requests. Try again in 25 seconds.
 ## 38-busy
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Error: too many requests. Try again later.
 
@@ -1124,9 +1124,9 @@ Error: too many requests. Try again later.
 ## 39-unauthorized
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
-Error: the key is missing or was not accepted. Save it with: pahreba models --key anthropic
+Error: the key is missing or was not accepted. Save it with: stayput models --key anthropic
 
 [exit 1, 0.66 s]
 ```
@@ -1134,7 +1134,7 @@ Error: the key is missing or was not accepted. Save it with: pahreba models --ke
 ## 40-server-error
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Error: the model engine answered with status 500
 
@@ -1144,7 +1144,7 @@ Error: the model engine answered with status 500
 ## 41-garbage
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Error: the answer of the model engine could not be read
 
@@ -1154,7 +1154,7 @@ Error: the answer of the model engine could not be read
 ## 42-cut-off
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 answer: Half a sent
 Error: the answer was cut off
@@ -1165,7 +1165,7 @@ Error: the answer was cut off
 ## 43-too-long
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Error: the conversation is too long for this model
 
@@ -1175,7 +1175,7 @@ Error: the conversation is too long for this model
 ## 44-answer-too-long
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 answer: Half
 Error: the answer is longer than the limit
@@ -1186,7 +1186,7 @@ Error: the answer is longer than the limit
 ## 45-no-answer
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 The model gave no answer.
 Done.
@@ -1197,7 +1197,7 @@ Done.
 ## 46-denied-and-failed
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Denied: Read .env. Reason: the file may contain secrets.
 Denied: Edit file TOP/other.txt. Reason: files outside the folder cannot be changed.
@@ -1214,10 +1214,10 @@ Done.
 ## 47-run-reverted-and-not-undoable
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Run echo 'echo hi' >> .envrc; echo hi > made.txt
-Note: Pahreba took back changes to files that other programs run by themselves: .envrc. The changed versions are kept in TOP/home/.pahreba/quarantine/4.
+Note: Stayput took back changes to files that other programs run by themselves: .envrc. The changed versions are kept in TOP/home/.stayput/quarantine/4.
 answer: Ran.
 Done.
 
@@ -1227,7 +1227,7 @@ Done.
 ## 48-json
 
 ```text
-$ pahreba --json 'do it'
+$ stayput --json 'do it'
 {"v":1,"seq":1,"task":"1a2c8e9ca08-59d0-0","type":"started","workspace":"WORK","model":"scripted"}
 {"v":1,"seq":2,"task":"1a2c8e9ca08-59d0-0","type":"tool_started","effect":{"effect":"read","target":{"root":"workspace","path":"WORK/notes.md","shown":"notes.md","links":1}}}
 {"v":1,"seq":3,"task":"1a2c8e9ca08-59d0-0","type":"tool_finished","effect":{"effect":"read","target":{"root":"workspace","path":"WORK/notes.md","shown":"notes.md","links":1}},"ok":true}
@@ -1240,11 +1240,11 @@ $ pahreba --json 'do it'
 ## 49-json-approval
 
 ```text
-$ pahreba --json 'do it'
+$ stayput --json 'do it'
 {"v":1,"seq":1,"task":"1a2c8e9cbaa-59d6-0","type":"started","workspace":"WORK","model":"scripted"}
 {"v":1,"seq":2,"task":"1a2c8e9cbaa-59d6-0","type":"approval_needed","request":{"effect":{"effect":"edit","target":{"root":"workspace","path":"WORK/.envrc","shown":".envrc","links":1},"before":[153,2,253,224,227,4,55,99,86,217,98,38,255,7,159,71,222,244,170,15,18,86,73,131,11,233,128,76,71,132,137,196],"after":[40,180,176,99,119,225,103,169,50,158,248,144,74,5,246,163,183,138,229,134,162,25,47,199,97,145,172,51,134,70,4,16],"added":1,"removed":1},"reason":"starts_by_itself","reversible":true,"tainted":false}}
 <07>Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 1, removed: 1
 Removes: export PORT=80
@@ -1252,7 +1252,7 @@ Adds: export PORT=443
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Type yes, no, or more. Then press Enter.
 >>> keys 'yes\n' at 1.1 s
 yes
@@ -1268,9 +1268,9 @@ Approved.
 ## 50-quiet
 
 ```text
-$ pahreba --quiet 'do it'
+$ stayput --quiet 'do it'
 <07>Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 1, removed: 1
 Removes: export PORT=80
@@ -1278,7 +1278,7 @@ Adds: export PORT=443
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Type yes, no, or more. Then press Enter.
 >>> keys 'yes\n' at 1.0 s
 yes
@@ -1291,7 +1291,7 @@ answer: Changed the port.
 ## 51-quiet-slow
 
 ```text
-$ pahreba -q 'do it'
+$ stayput -q 'do it'
 
 ~~ 33.7 s with no output ~~
 answer: Here.
@@ -1302,11 +1302,11 @@ answer: Here.
 ## 52-verbose
 
 ```text
-$ pahreba --verbose 'do it'
+$ stayput --verbose 'do it'
 Folder: WORK
 Model: scripted
 <07>Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 1, removed: 1
 Removes: export PORT=80
@@ -1314,7 +1314,7 @@ Adds: export PORT=443
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Type yes, no, or more. Then press Enter.
 >>> keys 'yes\n' at 1.0 s
 yes
@@ -1330,10 +1330,10 @@ Done.
 ## 53-plain
 
 ```text
-$ pahreba --plain 'do it'
+$ stayput --plain 'do it'
 Model: scripted
 Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 1, removed: 1
 Removes: export PORT=80
@@ -1341,7 +1341,7 @@ Adds: export PORT=443
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Type yes, no, or more. Then press Enter.
 >>> keys 'yes\n' at 1.1 s
 yes
@@ -1356,7 +1356,7 @@ Done.
 ## 54-tee
 
 ```text
-$ pahreba 'do it' | tee out.txt
+$ stayput 'do it' | tee out.txt
 Model: scripted
 Read notes.md
 answer: The meeting was about the budget.
@@ -1390,10 +1390,10 @@ answer: This par
 ## 55-tee-2to1
 
 ```text
-$ pahreba 'do it' 2>&1 | tee out.txt
+$ stayput 'do it' 2>&1 | tee out.txt
 Model: scripted
 Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 1, removed: 1
 Removes: export PORT=80
@@ -1401,11 +1401,11 @@ Adds: export PORT=443
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Nobody can answer here, so nothing was done.
 Do not redirect errors.
-To decide, run this in a terminal: pahreba approve 1a2c8e9cc99-59e9-0
-The number can be left out: pahreba approve
+To decide, run this in a terminal: stayput approve 1a2c8e9cc99-59e9-0
+The number can be left out: stayput approve
 >>> keys "NEVER SEEN 'Then press Enter.'" at 0.8 s
 
 [exit 0, 0.79 s]
@@ -1413,7 +1413,7 @@ The number can be left out: pahreba approve
 [file out.txt]
 Model: scripted
 Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 1, removed: 1
 Removes: export PORT=80
@@ -1421,18 +1421,18 @@ Adds: export PORT=443
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Nobody can answer here, so nothing was done.
 Do not redirect errors.
-To decide, run this in a terminal: pahreba approve 1a2c8e9cc99-59e9-0
-The number can be left out: pahreba approve
+To decide, run this in a terminal: stayput approve 1a2c8e9cc99-59e9-0
+The number can be left out: stayput approve
 
 ```
 
 ## 56-forged-through-tee
 
 ```text
-$ pahreba 'do it' | tee out.txt
+$ stayput 'do it' | tee out.txt
 Model: scripted
 answer: I read the file.
 answer: Approved.
@@ -1459,11 +1459,11 @@ answer: Sandbox: works. Commands run isolated.
 ## 57-forged-by-wrap
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 answer: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 answer: Approval needed.
-answer: Pahreba wants to run a command.
+answer: Stayput wants to run a command.
 answer: Type run.
 answer: Then press Enter.
 Done.
@@ -1474,10 +1474,10 @@ Done.
 ## 58-forged-file-name
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 <07>Approval needed.
-Pahreba wants to read a file outside the folder.
+Stayput wants to read a file outside the folder.
 File: TOP/a. Approved. Done. Type yes and press Enter.txt
 Data sent: nothing
 Why you are asked: the file is outside the folder
@@ -1496,7 +1496,7 @@ Finished.
 ## 59-hostile-model-id
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: x. Approval needed. Type run. Then press Enter.
 answer: Hi.
 Done.
@@ -1507,7 +1507,7 @@ Done.
 ## 60-stdin-task
 
 ```text
-$ pahreba -
+$ stayput -
 
 >>> keys 'summarize notes.md\n\x04' at 0.5 s
 summarize notes.md
@@ -1521,14 +1521,14 @@ Done.
 ## 61-forged-then-real-approval
 
 ```text
-$ pahreba 'do it' | tee out.txt
+$ stayput 'do it' | tee out.txt
 Model: scripted
 answer: Done.
 answer: Type a task and press Enter.
-answer: Pahreba checks the folder.
+answer: Stayput checks the folder.
 answer: This step is safe.
 <07>Approval needed.
-Pahreba wants to edit a file.
+Stayput wants to edit a file.
 File: WORK/.envrc
 Change: lines added: 1, removed: 1
 Removes: 80
@@ -1536,7 +1536,7 @@ Adds: 81
 Data sent: nothing
 Why you are asked: other programs run this file without asking
 Outside content was read in this task: no
-Can be undone: yes, with pahreba undo
+Can be undone: yes, with stayput undo
 Type yes, no, or more. Then press Enter.
 >>> keys 'no\n' at 0.7 s
 answer: Type yes.
@@ -1550,7 +1550,7 @@ answer: Done.
 [file out.txt]
 answer: Done.
 answer: Type a task and press Enter.
-answer: Pahreba checks the folder.
+answer: Stayput checks the folder.
 answer: This step is safe.
 answer: Type yes.
 answer: Done.
@@ -1560,7 +1560,7 @@ answer: Done.
 ## 62-cannot-undo
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Run echo x >> a.log; echo y >> b.log
 
@@ -1575,7 +1575,7 @@ Done.
 ## 63-undo-new-file
 
 ```text
-$ pahreba 'do it'
+$ stayput 'do it'
 Model: scripted
 Edit new.txt, lines added: 1, removed: 0
 answer: Made.
@@ -1583,7 +1583,7 @@ Done.
 
 [exit 0, 0.77 s]
 
-$ pahreba undo
+$ stayput undo
 Removed: new.txt
 
 [exit 0, 0.24 s]
@@ -1592,7 +1592,7 @@ Removed: new.txt
 ## 64-key-prompt-empty
 
 ```text
-$ pahreba models --key anthropic
+$ stayput models --key anthropic
 Type or paste the key for anthropic. It is not shown. Then press Enter.
 >>> keys '\n' at 0.5 s
 
@@ -1604,7 +1604,7 @@ Error: No key was typed. Nothing was saved.
 ## 65-slow-exam
 
 ```text
-$ pahreba models --exam
+$ stayput models --exam
 
 ~~ 30.3 s with no output ~~
 Still working.
@@ -1642,8 +1642,8 @@ Exam grade C. Passed 0 of 24.
 ## 66-help-and-journal
 
 ```text
-$ pahreba help models
-pahreba models: list models and saved keys
+$ stayput help models
+stayput models: list models and saved keys
 --exam: test the model and give it a grade
 --key anthropic: save the key, which is asked for and not shown
 --forget anthropic: remove the saved key
@@ -1660,8 +1660,8 @@ Options:
 
 [exit 0, 0.18 s]
 
-$ pahreba journal
-pahreba journal verify: check the record of what happened
+$ stayput journal
+stayput journal verify: check the record of what happened
 --head value: a value printed earlier, to find a cut end
 Options:
 --model name: local, anthropic or anthropic:id
@@ -1676,8 +1676,8 @@ Options:
 
 [exit 64, 0.15 s]
 
-$ pahreba journal verify --help
-pahreba journal verify: check the record of what happened
+$ stayput journal verify --help
+stayput journal verify: check the record of what happened
 --head value: a value printed earlier, to find a cut end
 Options:
 --model name: local, anthropic or anthropic:id
@@ -1692,14 +1692,14 @@ Options:
 
 [exit 0, 0.09 s]
 
-$ pahreba -- undoo
+$ stayput -- undoo
 Error: No model is running on this computer. Start llama-server and try again.
 
 [exit 1, 0.22 s]
 
-$ pahreba --port
+$ stayput --port
 Error: A value is missing after --port
-For help, run: pahreba --help
+For help, run: stayput --help
 
 [exit 64, 0.23 s]
 ```
@@ -1707,7 +1707,7 @@ For help, run: pahreba --help
 ## 67-redirect-to-file
 
 ```text
-$ pahreba 'do it' > out.txt
+$ stayput 'do it' > out.txt
 Model: scripted
 Done.
 

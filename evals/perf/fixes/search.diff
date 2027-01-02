@@ -1,7 +1,7 @@
-diff --git a/crates/pahreba-core/src/tools/search.rs b/crates/pahreba-core/src/tools/search.rs
+diff --git a/crates/stayput-core/src/tools/search.rs b/crates/stayput-core/src/tools/search.rs
 index 9b0d05e..b5430fe 100644
---- a/crates/pahreba-core/src/tools/search.rs
-+++ b/crates/pahreba-core/src/tools/search.rs
+--- a/crates/stayput-core/src/tools/search.rs
++++ b/crates/stayput-core/src/tools/search.rs
 @@ -97,7 +97,12 @@ fn search(target: &Target, text: &str) -> String {
              out.push_str("[Stopped: too many files. Search a smaller folder.]\n");
              break;
@@ -12,7 +12,7 @@ index 9b0d05e..b5430fe 100644
 +        if !raw.contains(text) {
 +            continue;
 +        }
-+        let content = redact(&raw, pahreba_guard::scan_secrets);
++        let content = redact(&raw, stayput_guard::scan_secrets);
          for (number, line) in content.lines().enumerate().filter(|(_, line)| line.contains(text)) {
              matches += 1;
              if matches > MAX_MATCHES {
@@ -20,6 +20,6 @@ index 9b0d05e..b5430fe 100644
      if bytes.contains(&0) {
          return None;
      }
--    Some(redact(&String::from_utf8_lossy(&bytes), pahreba_guard::scan_secrets))
+-    Some(redact(&String::from_utf8_lossy(&bytes), stayput_guard::scan_secrets))
 +    Some(String::from_utf8_lossy(&bytes).into_owned())
  }

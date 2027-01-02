@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Pahreba",
-  "mainBinaryName": "pahreba-window",
+  "productName": "Stayput",
+  "mainBinaryName": "stayput-window",
   "version": "0.1.0",
-  "identifier": "dev.pahreba.window",
+  "identifier": "dev.stayput.window",
   "app": {
     "windows": [],
     "withGlobalTauri": false,

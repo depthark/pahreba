@@ -1,0 +1,12 @@
+Treba schválenie.
+Stayput chce odoslať údaje.
+Komu: api.example.net
+Údaje na odoslanie: 12288 bajtov
+Obsah: Hello Bob
+Dôvod otázky: posiela údaje preč z tohto počítača
+V úlohe sa čítal cudzí obsah: áno
+Dá sa vrátiť: nie
+Napíšte odoslať, nie alebo viac. Potom stlačte Enter.
+Nepotvrdené.
+Napíšte odoslať, nie alebo viac. Potom stlačte Enter.
+Bez odpovede. Zamietnuté.

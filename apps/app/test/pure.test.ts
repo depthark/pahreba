@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { ApprovalRequest, Effect } from "@pahreba/protocol";
+import type { ApprovalRequest, Effect } from "@stayput/protocol";
 import { diff, runQuestion, seeds, sendQuestion } from "../../../packages/client/fake/seed.ts";
 import { languages, translator } from "../src/i18n/index.ts";
 import { allowKey, mcpServer, notice, where } from "../src/lib/describe.ts";

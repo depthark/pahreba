@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use pahreba_window::{
+use stayput_window::{
     address::{self, Decision},
     link,
     page::{self, Problem},
@@ -73,7 +73,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     let start = WebviewUrl::CustomProtocol(page::STARTING.parse().map_err(tauri::Error::InvalidUrl)?);
     let (navigation, popup) = (app.clone(), app.clone());
     let builder = WebviewWindowBuilder::new(app, WINDOW, start)
-        .title("Pahreba")
+        .title("Stayput")
         .inner_size(1200.0, 800.0)
         .min_inner_size(360.0, 480.0)
         // The page moves its panes by drag and drop. A dropped file would navigate, which is refused.
@@ -207,7 +207,7 @@ fn open_in_browser(url: &Url) {
 }
 
 fn stamp() -> Vec<u8> {
-    home().and_then(|home| fs::read(home.join(".pahreba/gateway/window.json")).ok()).unwrap_or_default()
+    home().and_then(|home| fs::read(home.join(".stayput/gateway/window.json")).ok()).unwrap_or_default()
 }
 
 /// Is the gateway we got the link from gone or replaced?
@@ -303,7 +303,7 @@ pub fn command(app: &AppHandle, name: &str, fallback: &str) {
 /// `name` and `fallback` are constants of this program.
 fn press(name: &str, fallback: &str) -> String {
     format!(
-        "(() => {{ let keys; try {{ keys = JSON.parse(localStorage.getItem('pahreba.settings')).shortcuts.{name} }} catch {{}} \
+        "(() => {{ let keys; try {{ keys = JSON.parse(localStorage.getItem('stayput.settings')).shortcuts.{name} }} catch {{}} \
          const parts = (typeof keys === 'string' ? keys : '{fallback}').split('+'); const code = parts.pop(); \
          const mac = /Mac/.test(navigator.platform); const has = (part) => parts.includes(part); \
          window.dispatchEvent(new KeyboardEvent('keydown', {{ code, altKey: has('Alt'), shiftKey: has('Shift'), \

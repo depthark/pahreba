@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { pageNames, folder } from "../src/page.ts";
+import { folder, pageNames } from "../src/page.ts";
 import { langs } from "../src/sources.ts";
 
 const paths = langs.flatMap((lang) => pageNames.map((name) => ({ lang, path: `/${folder(lang, name)}` })));
@@ -48,16 +48,34 @@ test("text at 200 % makes no page scroll sideways", async ({ page }) => {
   expect(wide).toEqual([]);
 });
 
-/** Texts of the picture that are wider than their place. Runs in the page. */
+/** Words of the picture that are wider than their room or that the window cuts. Runs in the page. */
 function crowded(): string[] {
   return [...document.querySelectorAll<SVGTextElement>(".picture text")].flatMap((text) => {
-    const { x, width, y } = text.getBBox();
-    const boxed = y > 284 && y < 372;
-    const centre = x + width / 2;
-    const room = boxed ? 108 : text.classList.contains("start") ? 360 : 2 * Math.min(centre, 360 - centre);
-    return width > room || x < 0 || x + width > 360 ? [`${text.textContent}: ${Math.round(width)} of ${room}`] : [];
+    const { left, right } = text.getBoundingClientRect();
+    const { width } = text.getBBox();
+    const outside = text.classList.contains("p-outside");
+    return width > 166 || (!outside && (left < 0 || right > window.innerWidth)) ? [`${text.textContent}: ${Math.round(width)}`] : [];
   });
 }
+
+test("the picture never lies under the words", async ({ page }) => {
+  for (const width of [320, 390, 640, 820, 900, 1100, 1440, 2200]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ["/", "/sk/", "/cs/"]) {
+      await page.goto(path);
+      const under = await page.evaluate(() => {
+        const words = [...document.querySelectorAll(".words > *")].map((one) => {
+          const range = document.createRange();
+          range.selectNodeContents(one);
+          return range.getBoundingClientRect();
+        });
+        const parts = [...document.querySelectorAll(".picture :is(.p-roof, .p-roof-shade, .p-wall, .p-sun, .p-cloud, .p-tree, .p-hedge)")].map((one) => one.getBoundingClientRect());
+        return words.filter((a) => parts.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length;
+      });
+      expect(`${path} at ${width}: ${under}`).toBe(`${path} at ${width}: 0`);
+    }
+  }
+});
 
 test("the keyboard reaches the content first", async ({ page }) => {
   await page.goto("/");
@@ -73,8 +91,8 @@ test("reads without JavaScript", async ({ browser, baseURL, viewport, colorSchem
   const context = await browser.newContext({ javaScriptEnabled: false, viewport, colorScheme: colorScheme ?? null });
   const page = await context.newPage();
   await page.goto(`${baseURL}/`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pahreba");
-  await expect(page.locator("pre").first()).toContainText("pahreba");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The AI agent that stays in its folder");
+  await expect(page.locator(".how pre").first()).toContainText("stayput");
   await context.close();
 });
 

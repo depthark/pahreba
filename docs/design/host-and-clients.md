@@ -12,13 +12,13 @@ the **gateway** for the window and the phone only passes messages on. Every agen
 same person through the same list of approvals.
 
 ```text
-clients        pahreba (CLI)            app: window, phone, browser        scripts, MCP
+clients        stayput (CLI)            app: window, phone, browser        scripts, MCP
                     |                              |                          |
                     |                           gateway                       |
                     |                              |                          |
 sessions       +----+--------------+---------------+-----------+--------------+
                |                   |                           |
-          Pahreba task          guest agent                  terminal
+          Stayput task          guest agent                  terminal
           (Guard)        (Pi, Claude Code, Codex)         (your shell)
 ```
 
@@ -36,13 +36,13 @@ or closing a view never touches running work.
 
 ## What survives what
 
-| What happens | Pahreba task | Guest agent | Terminal |
+| What happens | Stayput task | Guest agent | Terminal |
 |---|---|---|---|
 | The window or the terminal is closed | keeps running | keeps running | keeps running |
 | The connection from the phone drops | keeps running | keeps running | keeps running |
 | The task needs an approval and nobody is there | waits, state `blocked`, a notification is sent | the same, if the agent can ask through ACP | not applicable |
 | The computer sleeps | pauses, then goes on | pauses, its network calls may fail | pauses |
-| Pahreba is updated | keeps running in the old version until it ends | the same | the same |
+| Stayput is updated | keeps running in the old version until it ends | the same | the same |
 | The computer restarts or the session crashes | continues from the journal, no command runs twice | offered for resume, never by itself | history and folder come back, the programs do not |
 
 "Close" and "stop" are always different words in the interface. Stopping needs its own command.
@@ -52,25 +52,25 @@ default.
 
 ## The Guard in this world
 
-1. **Pahreba tasks** keep the promise of 0.1. Nothing in a session's socket can create a `Permit`.
+1. **Stayput tasks** keep the promise of 0.1. Nothing in a session's socket can create a `Permit`.
 2. **Guest agents** have their own loop, so the promise does **not** apply to them and the interface says
    so on every guest session. They run inside our sandbox: one folder, no secrets, network only to their
    model provider and to addresses the person approved. What they send to their provider cannot be judged.
    An agent that cannot work this way can be started without the sandbox only by hand, with a clear mark.
-3. **Terminals** are the person. Pahreba does not judge what a person types.
+3. **Terminals** are the person. Stayput does not judge what a person types.
 4. **Approving is a separate right.** The API has three: read, work, approve. Agents, scripts and MCP
    clients never get "approve". The sandbox blocks the sockets of sessions, otherwise a command could approve
    itself. Text from sessions can never press a button: titles, states and links from a terminal are
    labelled foreign and cleaned like in 0.1.
 5. **Other devices** are paired with a one-time code. Each device has its own key and rights, and it can be
-   removed. Pahreba opens no port on the network by default.
+   removed. Stayput opens no port on the network by default.
 6. Any program of the same user outside the sandbox can reach the sessions, as it can reach the user's files.
    This is a limit of the operating system and `SECURITY.md` must say so when sessions ship.
 
 ## Accessibility
 
 - Everything the window can do also exists as a command that prints lines. The window is never the only way.
-- `pahreba attach` shows one session. We do not draw splits inside a terminal: decision 0010 stays valid.
+- `stayput attach` shows one session. We do not draw splits inside a terminal: decision 0010 stays valid.
   Splits, tabs and floating views belong to the window, where every pane has a name and a role.
 - States are words, and a change can be spoken. Waiting for an approval is announced once.
 - The window is accepted only after tests with NVDA, VoiceOver and Orca by blind people.

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """A command changes a protected file and fills the disk. The planted file must be gone at once. With no
 room at all the person's file may be missing until there is room: then `undo` must bring it back.
-use: full_disk_protected.py [HFS+|APFS] ...   PAHREBA, PERF, PERF_DIR as for evals/perf."""
+use: full_disk_protected.py [HFS+|APFS] ...   STAYPUT, PERF, PERF_DIR as for evals/perf."""
 import os, subprocess, sys
-sys.path.insert(0, os.environ.get("PAHREBA_REPO", os.getcwd()) + "/evals/perf")
+sys.path.insert(0, os.environ.get("STAYPUT_REPO", os.getcwd()) + "/evals/perf")
 from common import *
 RUN = lambda c: [{"tool": "run", "args": {"command": c}}, {"say": "Done."}]
 ORIGINAL = b"export SAFE=1\n" * 500
 
 def go(args, ws, home, turns=None):
     server = Server(turns or [{"say": "hi"}])
-    p = subprocess.run([PAHREBA] + (["--port", server.port, "go"] if args is None else args), cwd=ws, env=env(home),
+    p = subprocess.run([STAYPUT] + (["--port", server.port, "go"] if args is None else args), cwd=ws, env=env(home),
                        capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300)
     server.close()
     return p

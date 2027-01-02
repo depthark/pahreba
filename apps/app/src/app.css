@@ -1,6 +1,6 @@
 /* biome-ignore-all lint/complexity/noImportantStyles: hidden and reduced motion must beat every component */
 @import "tailwindcss";
-@import "@pahreba/ui/tokens.css";
+@import "@stayput/ui/tokens.css";
 
 @layer base {
   html { font-family: var(--font); background: var(--bg); color: var(--text); }
@@ -12,7 +12,7 @@
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   input:not([type="checkbox"], [type="radio"]), textarea, select {
     font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line-strong);
-    border-radius: 0.25rem; padding: 0.3rem 0.5rem; max-width: 100%; min-width: 0;
+    border-radius: 0.5rem; padding: 0.4rem 0.65rem; max-width: 100%; min-width: 0;
   }
   input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width: 1rem; height: 1rem; }
   textarea { resize: vertical; }
@@ -26,10 +26,11 @@
 @layer components {
   .btn {
     font: inherit; font-size: 0.875rem; color: var(--text); background: var(--raised); border: 1px solid var(--line-strong);
-    border-radius: 0.25rem; padding: 0.25rem 0.65rem; cursor: pointer; white-space: nowrap;
+    border-radius: 0.5rem; padding: 0.3rem 0.8rem; cursor: pointer; white-space: nowrap;
   }
-  .btn:hover { border-color: var(--text); }
+  .btn:hover { border-color: var(--text); background: var(--surface); }
   .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .btn-primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); border-color: transparent; }
   .btn-danger { color: var(--danger); border-color: var(--danger); }
   .btn-quiet { background: transparent; border-color: transparent; }
   .btn[aria-disabled="true"] { background: var(--surface); color: var(--dim); border-style: dashed; border-color: var(--line-strong); cursor: default; }
@@ -49,12 +50,14 @@
   .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
   .toolbar fieldset { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-right: auto; }
   .answers { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 0.75rem; }
-  .count { display: inline-block; min-width: 1.35em; border-radius: 1em; background: var(--accent); color: var(--on-accent); font-size: 0.75rem; font-weight: 700; text-align: center; }
+  .count { display: inline-block; min-width: 1.35em; border-radius: 1em; background: var(--notice); color: var(--on-notice); font-size: 0.75rem; font-weight: 700; text-align: center; }
+  .brand { display: inline-flex; align-items: center; gap: 0.45rem; }
+  .brand svg { width: 1.5rem; height: 1.5rem; flex: none; }
 
   .state { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8125rem; white-space: nowrap; }
   .state-mark { width: 0.55rem; height: 0.55rem; border-radius: 50%; border: 2px solid var(--dim); }
-  .state-blocked { color: var(--accent); font-weight: 700; }
-  .state-blocked .state-mark { border-color: var(--accent); background: var(--accent); border-radius: 1px; }
+  .state-blocked { color: var(--text); font-weight: 700; }
+  .state-blocked .state-mark { border-color: var(--text); background: var(--notice); border-radius: 2px; }
   .state-working .state-mark { border-color: var(--ok); background: var(--ok); }
   .state-done .state-mark { border-color: var(--dim); background: var(--dim); }
   .state-error .state-mark, .state-lost .state-mark { border-color: var(--danger); border-radius: 0; transform: rotate(45deg); }
@@ -63,16 +66,16 @@
   .enter form { display: flex; flex-direction: column; gap: 0.75rem; align-items: stretch; }
 
   .desk { display: grid; grid-template: auto minmax(0, 1fr) / minmax(14rem, 18rem) minmax(0, 1fr); height: 100dvh; }
-  .desk > header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--line); background: var(--surface); }
+  .desk > header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.55rem 1rem; border-bottom: 1px solid var(--line); background: var(--surface); }
   .desk > nav { overflow: auto; border-right: 1px solid var(--line); background: var(--surface); }
   .desk > main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .statusline { font-size: 0.8125rem; color: var(--dim); padding: 0 0.75rem; min-height: 1.3rem; border-top: 1px solid var(--line); }
 
-  .list > input { width: calc(100% - 1rem); margin: 0.5rem; }
-  .list h2 { padding: 0.5rem 0.75rem 0.15rem; color: var(--dim); font-size: 0.8125rem; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; width: 100%; text-align: left; padding: 0.35rem 0.75rem; border-left: 3px solid transparent; cursor: pointer; }
+  .list > input { width: calc(100% - 1.5rem); margin: 0.75rem 0.75rem 0.25rem; }
+  .list h2 { padding: 0.75rem 1rem 0.2rem; color: var(--dim); font-size: 0.8125rem; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; width: calc(100% - 1rem); margin-inline: 0.5rem; text-align: left; padding: 0.5rem 0.65rem; border: 1px solid transparent; border-radius: 0.6rem; cursor: pointer; }
   .row:hover { background: var(--raised); }
-  .row[aria-current="true"] { border-left-color: var(--accent); background: var(--raised); }
+  .row[aria-current="true"] { border-color: var(--line-strong); background: var(--raised); }
   /* Names and states wrap: at a large text size a cut name says nothing. */
   .row-name { flex: 1 1 8rem; min-width: 0; font-size: 0.875rem; font-weight: 500; overflow-wrap: anywhere; }
   .row .state { white-space: normal; }
@@ -85,7 +88,7 @@
   .panes { position: relative; flex: 1; min-height: 0; }
   .pane { position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   .pane-floating { position: fixed; right: 1rem; bottom: 2rem; width: min(28rem, 90vw); height: min(30rem, 70vh); z-index: 5; border: 1px solid var(--line-strong); box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.35); }
-  .pane-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0.5rem; border-bottom: 1px solid var(--line); }
+  .pane-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 1rem; border-bottom: 1px solid var(--line); }
   .pane-focused > .pane-head { box-shadow: inset 0 2px var(--accent); }
   .pane-head h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pane-head [role="toolbar"] { display: flex; }
@@ -96,16 +99,18 @@
   .divider-column { height: 9px; margin-top: -5px; cursor: row-resize; }
   .divider:hover, .divider:focus-visible { background: color-mix(in srgb, var(--accent) 50%, transparent); }
 
-  .session { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
+  /* Words, question and message box share one column, so the eye does not jump. */
+  .session { --column: max(1rem, calc(50% - 24rem)); display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
   .session > :is(.meta, .banner, p) { flex-shrink: 0; }
-  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; padding: 0.35rem 0.75rem; font-size: 0.8125rem; color: var(--dim); border-bottom: 1px solid var(--line); }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; padding: 0.5rem 1rem; font-size: 0.8125rem; color: var(--dim); border-bottom: 1px solid var(--line); }
   .meta .state { color: var(--text); white-space: normal; }
-  .meta .state-blocked { color: var(--accent); }
-  .banner { padding: 0.35rem 0.75rem; font-size: 0.8125rem; font-weight: 600; border-left: 3px solid var(--accent); background: var(--surface); }
-  .history { flex: 1 0 auto; height: 0; min-height: min(6rem, 45dvh); overflow: auto; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  .meta .state-blocked { color: var(--on-notice); background: var(--notice); border-radius: 1rem; padding: 0.1rem 0.6rem; }
+  .meta .state-blocked .state-mark { border-color: var(--on-notice); background: var(--on-notice); }
+  .banner { padding: 0.5rem 1rem; font-size: 0.8125rem; font-weight: 600; background: var(--notice); color: var(--on-notice); }
+  .history { flex: 1 0 auto; height: 0; min-height: min(6rem, 45dvh); overflow: auto; padding: 1rem var(--column); display: flex; flex-direction: column; gap: 0.9rem; }
   .history > * { flex-shrink: 0; max-width: 46rem; }
   .who { font-size: 0.75rem; font-weight: 700; color: var(--dim); }
-  .said { border-left: 3px solid var(--line-strong); padding-left: 0.6rem; }
+  .said { align-self: flex-end; background: var(--surface); border-radius: 1rem 1rem 0.25rem; padding: 0.5rem 0.9rem; }
   .said .foreign-block, .answer .foreign-block { font-family: var(--font); font-size: 0.9375rem; }
   .thought { color: var(--dim); }
   .steps { font-size: 0.8125rem; color: var(--dim); }
@@ -118,30 +123,32 @@
   .stack-empty { min-height: 0; }
   .stack.page { flex: 1; max-height: none; padding-bottom: 0.5rem; }
   .stack.page > p { padding: 0.75rem; }
-  .approval { border-top: 2px solid var(--accent); padding: 0.6rem 0.75rem 0.75rem; background: var(--surface); overflow-wrap: anywhere; }
-  .approval + .approval { margin-top: 0.5rem; }
-  .approval :is(h2, h3) { font-size: 0.95rem; }
+  .approval { margin: 0.25rem var(--column, 0.75rem) 0.75rem; border: 1px solid var(--line-strong); border-top: 0.5rem solid var(--notice); border-radius: 0.75rem; padding: 0.7rem 1rem 1rem; background: var(--raised); overflow-wrap: anywhere; }
+    .approval :is(h2, h3) { font-size: 0.95rem; }
   /* Focus is put here when a question closes; it must be seen. */
   .approval :is(h2, h3):focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .approval > .btn-quiet { padding-inline: 0; color: var(--dim); text-decoration: underline; white-space: normal; text-align: left; }
-  .facts { display: grid; grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr); gap: 0.2rem 0.75rem; font-size: 0.875rem; margin-top: 0.25rem; }
+  .facts { display: grid; grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr); gap: 0.3rem 1rem; font-size: 0.875rem; margin-top: 0.4rem; }
   .facts dt { color: var(--dim); }
   /* Narrow for the size of the text: the answer goes under its question, not out of sight. */
   @media (max-width: 22rem) {
     .facts { grid-template-columns: minmax(0, 1fr); }
     .facts dd { margin-bottom: 0.4rem; }
   }
-  .facts dd .foreign-block { background: var(--raised); border: 1px solid var(--line); border-radius: 0.25rem; padding: 0.35rem 0.5rem; }
+  .facts dd .foreign-block { background: var(--surface); border-radius: 0.5rem; padding: 0.5rem 0.75rem; }
+  /* In its own session the question does not have to say which one it is from. */
+  .session .approval > .btn-quiet { display: none; }
   .preview figcaption { font-size: 0.75rem; font-weight: 700; }
 
-  .composer { flex-shrink: 0; display: flex; flex-direction: column; gap: 0.3rem; padding: 0.5rem 0.75rem; border-top: 1px solid var(--line); }
+  .composer { flex-shrink: 0; display: flex; flex-direction: column; gap: 0.3rem; padding: 0.5rem var(--column, 1rem) 0.75rem; }
   .composer textarea { width: 100%; }
+  .session:has(.approval) .composer textarea { height: 2.5rem; }
   .composer > p.warning:empty { display: none; }
-  .new { display: flex; flex-direction: column; gap: 0.75rem; padding: 0.75rem; overflow: auto; flex: 1; min-height: 0; max-width: 36rem; width: 100%; }
+  .new { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; overflow: auto; flex: 1; min-height: 0; max-width: 36rem; width: 100%; }
   .new > .btn { align-self: flex-start; }
   .new > .check, .new > .btn { flex-shrink: 0; }
 
-  .changes { flex: 1; min-height: 0; overflow: auto; padding: 0.5rem 0.75rem 1rem; }
+  .changes { flex: 1; min-height: 0; overflow: auto; padding: 0.75rem 1rem 1rem; }
   .changes .file { margin: 0.9rem 0 0.25rem; font-family: var(--mono); }
   .diff { width: 100%; border-collapse: collapse; font-size: 0.8125rem; margin-bottom: 0.5rem; border: 1px solid var(--line); }
   .diff caption { text-align: left; color: var(--dim); font-size: 0.75rem; padding: 0.15rem 0; }
@@ -161,11 +168,11 @@
   .screen { border: 1px solid var(--line); padding-left: 0.35rem; }
   .screen-text { overflow: auto; font-size: 0.875rem; white-space: pre-wrap; }
 
-  .dialog { margin: 10vh auto auto; width: min(34rem, 94vw); max-height: 80vh; padding: 1rem; background: var(--raised); color: var(--text); border: 1px solid var(--line-strong); border-radius: 0.4rem; }
+  .dialog { margin: 10vh auto auto; width: min(34rem, 94vw); max-height: 80vh; padding: 1.25rem; background: var(--raised); color: var(--text); border: 1px solid var(--line-strong); border-radius: 1rem; }
   .dialog[open] { display: flex; flex-direction: column; gap: 0.6rem; }
   .dialog::backdrop { background: rgb(0 0 0 / 0.5); }
   .options { overflow: auto; min-height: 0; }
-  .options [role="option"] { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; overflow-wrap: anywhere; padding: 0.3rem 0.5rem; cursor: pointer; font-size: 0.875rem; }
+  .options [role="option"] { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; overflow-wrap: anywhere; padding: 0.45rem 0.65rem; border-radius: 0.5rem; cursor: pointer; font-size: 0.875rem; }
   .options [aria-selected="true"] { background: var(--surface); box-shadow: inset 3px 0 var(--accent); }
   .keys { overflow: auto; min-height: 0; font-size: 0.875rem; }
   .keys li { display: flex; flex-wrap: wrap; gap: 0 0.75rem; align-items: center; justify-content: flex-end; padding: 0.15rem 0; }
@@ -183,6 +190,8 @@
   /* Four in a row, or two rows when the words are large. Spacing in px, so that it is the words that grow. */
   .phone > nav .btn { flex: 1 1 4.5rem; max-width: 100%; min-height: max(44px, 2rem); white-space: normal; line-height: 1.2; padding: 2px; }
   .phone .answers .btn { flex: 1; }
+  @media (min-width: 22.01rem) { .phone .facts { grid-template-columns: minmax(0, 7rem) minmax(0, 1fr); column-gap: 0.75rem; } }
+  .phone .approval { margin-inline: 0.5rem; padding-inline: 0.75rem; }
   .phone .history { min-height: min(12rem, 45dvh); }
   .phone .session:has(.approval) .history { height: auto; min-height: 0; flex: 0 1 auto; max-height: 25%; }
   .phone .session:has(.approval) .stack { flex: 1; max-height: none; }

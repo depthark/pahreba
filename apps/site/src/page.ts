@@ -1,5 +1,5 @@
 import { escapeHtml } from "./html.ts";
-import { repository } from "./markdown.ts";
+import { repository, site } from "./markdown.ts";
 import { type Lang, langs } from "./sources.ts";
 import { strings } from "./strings.ts";
 
@@ -17,17 +17,17 @@ export function link(from: { lang: Lang; page: PageName }, lang: Lang, page: Pag
 
 export const up = (lang: Lang, page: PageName) => "../".repeat(folder(lang, page).split("/").length - 1);
 
-export const policy = "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'";
+export const policy = "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'";
 
 export function page(lang: Lang, name: PageName, title: string, main: string): string {
   const s = strings[lang];
   const here = { lang, page: name };
-  const nav = pageNames
-    .map((to) => `<li><a href="${link(here, lang, to)}"${to === name ? ' aria-current="page"' : ""}>${s[to]}</a></li>`)
-    .join("");
+  const items = (names: readonly PageName[]) =>
+    names.map((to) => `<li><a href="${link(here, lang, to)}"${to === name ? ' aria-current="page"' : ""}>${s[to]}</a></li>`).join("");
   const languages = langs
     .map((to) => `<li><a href="${link(here, to, name)}" hreflang="${to}" lang="${to}"${to === lang ? ' aria-current="true"' : ""}>${strings[to].name}</a></li>`)
     .join("");
+  const root = up(lang, name);
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -38,20 +38,26 @@ export function page(lang: Lang, name: PageName, title: string, main: string): s
 <meta name="color-scheme" content="light dark">
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(s.homeDescription)}">
-<link rel="icon" href="${up(lang, name)}fire.svg" type="image/svg+xml">
-<link rel="stylesheet" href="${up(lang, name)}style.css">
+<meta property="og:title" content="${escapeHtml(title)}">
+<meta property="og:description" content="${escapeHtml(s.homeDescription)}">
+<meta property="og:image" content="${site}images/card.png">
+<link rel="icon" href="${root}mark.svg" type="image/svg+xml">
+<link rel="preload" href="${root}fonts/gabarito-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="${root}style.css">
 </head>
 <body class="${name}">
 <a class="skip" href="#content">${s.skip}</a>
 <header class="top">
-<a class="brand" href="${link(here, lang, "home")}">Pahreba</a>
-<nav aria-label="${s.nav}"><ul>${nav}</ul></nav>
-<nav aria-label="${s.languages}" class="languages"><ul>${languages}</ul></nav>
+<a class="brand" href="${link(here, lang, "home")}"><img src="${root}mark.svg" alt="" width="36" height="36">Stayput</a>
+<nav aria-label="${s.nav}"><ul>${items(pageNames.slice(1))}<li><a href="${repository}">GitHub</a></li></ul></nav>
+<details class="languages"><summary><span class="sr-only">${s.languages}: </span>${s.name}</summary><ul>${languages}</ul></details>
 </header>
 <main id="content" tabindex="-1">
 ${main}
 </main>
-<footer><p>${s.footer}</p><p><a href="${repository}">${s.source}</a></p></footer>
+<footer><div class="wide"><p class="brand"><img src="${root}mark.svg" alt="" width="36" height="36">Stayput</p>
+<ul>${items(pageNames)}<li><a href="${repository}">${s.source}</a></li></ul>
+<p>${s.licence}<br>${s.colophon}</p></div></footer>
 </body>
 </html>
 `;

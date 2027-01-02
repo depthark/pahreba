@@ -1,8 +1,9 @@
 // The licences of everything that ends up in the program: `bun scripts/licences.ts > file`.
 // Crates of the computer it runs on, and the packages of the app inside the program.
-import { $ } from "bun";
+
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { $ } from "bun";
 
 const root = resolve(import.meta.dir, "..");
 type Part = { name: string; version: string; licence: string; folder: string; home: string };
@@ -11,7 +12,7 @@ type Part = { name: string; version: string; licence: string; folder: string; ho
 const PACKAGES = ["react", "react-dom", "scheduler", "@xterm/xterm", "@xterm/addon-fit", "@xterm/addon-search", "tailwindcss"];
 
 async function crates(): Promise<Part[]> {
-  const tree = await $`cargo tree --locked -p pahreba-cli -e normal --prefix none -f ${"{p}"}`.cwd(root).quiet().text();
+  const tree = await $`cargo tree --locked -p stayput-cli -e normal --prefix none -f ${"{p}"}`.cwd(root).quiet().text();
   const used = new Set(tree.split("\n").map((line) => line.split(" ").slice(0, 2).join(" ")));
   const all = JSON.parse(await $`cargo metadata --locked --format-version 1`.cwd(root).quiet().text());
   return all.packages
@@ -55,7 +56,7 @@ for (const part of parts) {
 if (parts.length < 50) throw new Error("too few parts: the list cannot be complete");
 
 const line = "=".repeat(80);
-const out = [`Pahreba contains ${parts.length} parts made by others. These are their licences.`];
+const out = [`Stayput contains ${parts.length} parts made by others. These are their licences.`];
 if (without.length) out.push(`These bring no text of their own; the licence they name is meant:\n${without.map((one) => `  ${one}`).join("\n")}`);
 for (const [text, who] of texts) out.push(`${line}\n${[...new Set(who)].join("\n")}\n${line}\n\n${text}`);
 console.log(out.join("\n\n"));

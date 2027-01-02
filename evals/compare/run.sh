@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Usage: PAHREBA=/path/to/pahreba ./run.sh PORT
+# Usage: STAYPUT=/path/to/stayput ./run.sh PORT
 # A llama-server with --metrics must already listen on PORT. See README.md.
 set -euo pipefail
 
 port=${1:?usage: run.sh PORT}
-pahreba=${PAHREBA:?set PAHREBA to the pahreba program}
+stayput=${STAYPUT:?set STAYPUT to the stayput program}
 runs=${RUNS:-1}
 here=$(cd "$(dirname "$0")" && pwd)
 command -v pi >/dev/null || { echo "pi is not on PATH" >&2; exit 1; }
@@ -26,7 +26,7 @@ tokens() {
 run_agent() { # agent folder task
   cd "$2"
   case $1 in
-    pahreba) env -i PATH="$PATH" HOME="$scratch/home" "$pahreba" --port "$port" "$3" ;;
+    stayput) env -i PATH="$PATH" HOME="$scratch/home" "$stayput" --port "$port" "$3" ;;
     pi) env -i PATH="$PATH" HOME="$scratch/home" pi --agent-dir "$scratch/pi-agent" --model local/local \
       -p --no-session --no-extensions --no-mcp --no-skills --no-prompt-templates --no-context-files "$3" ;;
   esac
@@ -36,7 +36,7 @@ tokens >/dev/null || { echo "no metrics on port $port; start llama-server with -
 printf 'task\tagent\trun\tsuccess\ttokens\n'
 for task in "$here"/tasks/*/; do
   name=$(basename "$task")
-  for agent in pahreba pi; do
+  for agent in stayput pi; do
     for run in $(seq "$runs"); do
       work="$scratch/$name-$agent-$run"
       cp -R "$task/work" "$work"

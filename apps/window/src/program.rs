@@ -1,4 +1,4 @@
-//! Where the `pahreba` program is: next to this one (as in a bundle), then on the `PATH`.
+//! Where the `stayput` program is: next to this one (as in a bundle), then on the `PATH`.
 
 use std::{
     ffi::{OsStr, OsString},
@@ -9,7 +9,7 @@ use std::{
 
 use crate::link::finish;
 
-pub const NAME: &str = if cfg!(windows) { "pahreba.exe" } else { "pahreba" };
+pub const NAME: &str = if cfg!(windows) { "stayput.exe" } else { "stayput" };
 
 /// Entries of `PATH` that are not absolute are skipped: they would run whatever lies in the current
 /// folder.
@@ -23,7 +23,7 @@ pub fn find(own_folder: Option<&Path>, path: Option<&OsStr>) -> Option<PathBuf> 
 const BARE: &str = "/usr/bin:/bin:/usr/sbin:/sbin";
 const LIMIT: Duration = Duration::from_secs(5);
 
-/// The `PATH` for `pahreba` and its sessions. From the Finder it is the bare one, without the tools of the
+/// The `PATH` for `stayput` and its sessions. From the Finder it is the bare one, without the tools of the
 /// person, so their shell is asked for its own, as other editors do.
 #[must_use]
 pub fn person_path(own: Option<OsString>, shell: Option<&OsStr>) -> Option<OsString> {

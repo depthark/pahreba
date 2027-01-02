@@ -1726,204 +1726,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pahreba-cli"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "clap",
- "fluent-bundle",
- "libc",
- "pahreba-contracts",
- "pahreba-core",
- "pahreba-evals",
- "pahreba-gateway",
- "pahreba-guard",
- "pahreba-guests",
- "pahreba-host",
- "pahreba-mcp",
- "pahreba-models",
- "pahreba-sandbox",
- "pahreba-terminal",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
- "unic-langid",
- "unicode-segmentation",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "pahreba-contracts"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 2.0.27",
- "ts-rs",
- "url",
-]
-
-[[package]]
-name = "pahreba-core"
-version = "0.1.0"
-dependencies = [
- "ignore",
- "libc",
- "pahreba-contracts",
- "pahreba-guard",
- "reflink-copy",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror 2.0.27",
- "tokio",
- "winapi-util",
-]
-
-[[package]]
-name = "pahreba-evals"
-version = "0.1.0"
-dependencies = [
- "clap",
- "pahreba-contracts",
- "pahreba-core",
- "pahreba-guard",
- "pahreba-models",
- "pahreba-sandbox",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "pahreba-gateway"
-version = "0.1.0"
-dependencies = [
- "axum",
- "futures-util",
- "getrandom 0.4.4",
- "libc",
- "pahreba-contracts",
- "pahreba-guard",
- "pahreba-host",
- "rustix",
- "serde",
- "serde_json",
- "sha2",
- "subtle",
- "tempfile",
- "thiserror 2.0.27",
- "tokio",
- "tungstenite",
- "winapi-util",
-]
-
-[[package]]
-name = "pahreba-guard"
-version = "0.1.0"
-dependencies = [
- "pahreba-contracts",
- "tempfile",
- "thiserror 2.0.27",
- "url",
-]
-
-[[package]]
-name = "pahreba-guests"
-version = "0.1.0"
-dependencies = [
- "pahreba-contracts",
- "pahreba-guard",
- "pahreba-sandbox",
- "serde",
- "serde_json",
- "thiserror 2.0.27",
-]
-
-[[package]]
-name = "pahreba-host"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "interprocess",
- "libc",
- "pahreba-contracts",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.27",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "pahreba-mcp"
-version = "0.1.0"
-dependencies = [
- "pahreba-contracts",
- "pahreba-core",
- "pahreba-guard",
- "pahreba-guests",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "pahreba-models"
-version = "0.1.0"
-dependencies = [
- "keyring",
- "pahreba-contracts",
- "reqwest",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror 2.0.27",
- "tokio",
-]
-
-[[package]]
-name = "pahreba-sandbox"
-version = "0.1.0"
-dependencies = [
- "landlock",
- "libc",
- "pahreba-contracts",
- "pahreba-guard",
- "seccompiler",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.27",
-]
-
-[[package]]
-name = "pahreba-terminal"
-version = "0.1.0"
-dependencies = [
- "alacritty_terminal",
- "base64 0.23.1",
- "libc",
- "pahreba-contracts",
- "portable-pty",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror 2.0.27",
- "unicode-width",
-]
-
-[[package]]
 name = "parking"
 version = "2.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2700,6 +2502,204 @@ name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
+
+[[package]]
+name = "stayput-cli"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "clap",
+ "fluent-bundle",
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "stayput-contracts",
+ "stayput-core",
+ "stayput-evals",
+ "stayput-gateway",
+ "stayput-guard",
+ "stayput-guests",
+ "stayput-host",
+ "stayput-mcp",
+ "stayput-models",
+ "stayput-sandbox",
+ "stayput-terminal",
+ "tempfile",
+ "tokio",
+ "unic-langid",
+ "unicode-segmentation",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "stayput-contracts"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+ "ts-rs",
+ "url",
+]
+
+[[package]]
+name = "stayput-core"
+version = "0.1.0"
+dependencies = [
+ "ignore",
+ "libc",
+ "reflink-copy",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "stayput-contracts",
+ "stayput-guard",
+ "tempfile",
+ "thiserror 2.0.27",
+ "tokio",
+ "winapi-util",
+]
+
+[[package]]
+name = "stayput-evals"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "serde",
+ "serde_json",
+ "sha2",
+ "stayput-contracts",
+ "stayput-core",
+ "stayput-guard",
+ "stayput-models",
+ "stayput-sandbox",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "stayput-gateway"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "futures-util",
+ "getrandom 0.4.4",
+ "libc",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "stayput-contracts",
+ "stayput-guard",
+ "stayput-host",
+ "subtle",
+ "tempfile",
+ "thiserror 2.0.27",
+ "tokio",
+ "tungstenite",
+ "winapi-util",
+]
+
+[[package]]
+name = "stayput-guard"
+version = "0.1.0"
+dependencies = [
+ "stayput-contracts",
+ "tempfile",
+ "thiserror 2.0.27",
+ "url",
+]
+
+[[package]]
+name = "stayput-guests"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "stayput-contracts",
+ "stayput-guard",
+ "stayput-sandbox",
+ "thiserror 2.0.27",
+]
+
+[[package]]
+name = "stayput-host"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "interprocess",
+ "libc",
+ "serde",
+ "serde_json",
+ "stayput-contracts",
+ "tempfile",
+ "thiserror 2.0.27",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "stayput-mcp"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "stayput-contracts",
+ "stayput-core",
+ "stayput-guard",
+ "stayput-guests",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "stayput-models"
+version = "0.1.0"
+dependencies = [
+ "keyring",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "stayput-contracts",
+ "tempfile",
+ "thiserror 2.0.27",
+ "tokio",
+]
+
+[[package]]
+name = "stayput-sandbox"
+version = "0.1.0"
+dependencies = [
+ "landlock",
+ "libc",
+ "seccompiler",
+ "serde",
+ "serde_json",
+ "stayput-contracts",
+ "stayput-guard",
+ "tempfile",
+ "thiserror 2.0.27",
+]
+
+[[package]]
+name = "stayput-terminal"
+version = "0.1.0"
+dependencies = [
+ "alacritty_terminal",
+ "base64 0.23.1",
+ "libc",
+ "portable-pty",
+ "serde",
+ "serde_json",
+ "sha2",
+ "stayput-contracts",
+ "tempfile",
+ "thiserror 2.0.27",
+ "unicode-width",
+]
 
 [[package]]
 name = "strsim"
